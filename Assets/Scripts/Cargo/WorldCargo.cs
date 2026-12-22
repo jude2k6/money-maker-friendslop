@@ -125,8 +125,8 @@ namespace Downhill.Cargo
 
         void FixedUpdate()
         {
-            // Off the edge of the world. There's no other way to get it back.
-            if (Simulate && IsLoose && transform.position.y < -30f) Release(home, homeRotation, Vector3.zero);
+            // Off the edge of the world, and well below any ravine. There's no other way to get it back.
+            if (Simulate && IsLoose && transform.position.y < -100f) Release(home, homeRotation, Vector3.zero);
         }
 
         void OnCollisionEnter(Collision collision)

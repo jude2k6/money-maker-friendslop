@@ -60,11 +60,14 @@ namespace Downhill.EditorTools
             BuildLocalScene(mountain, mats, localPrefab, BuildCargoPrefabs(mats, network: false));
 
             // NetTest first: it's what the Linux build opens into.
-            EditorBuildSettings.scenes = new[]
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>
             {
                 new EditorBuildSettingsScene(NetScenePath, true),
                 new EditorBuildSettingsScene(ScenePath, true),
             };
+            foreach (var other in EditorBuildSettings.scenes) // such as MountainTest
+                if (other.path != NetScenePath && other.path != ScenePath) scenes.Add(other);
+            EditorBuildSettings.scenes = scenes.ToArray();
             AssetDatabase.SaveAssets();
             Debug.Log($"Built {NetScenePath} and {ScenePath}. Open TowTest for split-screen, or NetTest to host or join.");
         }
@@ -353,6 +356,20 @@ namespace Downhill.EditorTools
         }
 
         // ---------- Car ----------
+
+        /// <summary>
+        /// The offline junk car, built if it isn't there yet. An existing one is left alone, because building it
+        /// again replaces materials that the networked car shares.
+        /// </summary>
+        internal static GameObject JunkCarPrefab()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (existing != null) return existing;
+            EnsureFolder("Assets", "Generated");
+            EnsureFolder("Assets", "Prefabs");
+            var mats = new Materials();
+            return BuildCarPrefab(mats, PrefabPath, BuildWalkerPrefab(mats, WalkerPath, network: false), network: false);
+        }
 
         static GameObject BuildCarPrefab(Materials mats, string path, GameObject walker, bool network)
         {
@@ -723,7 +740,7 @@ namespace Downhill.EditorTools
             return asset;
         }
 
-        static void EnsureFolder(string parent, string name)
+        internal static void EnsureFolder(string parent, string name)
         {
             if (!AssetDatabase.IsValidFolder($"{parent}/{name}")) AssetDatabase.CreateFolder(parent, name);
         }

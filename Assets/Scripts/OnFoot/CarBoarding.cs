@@ -98,7 +98,7 @@ namespace Downhill.OnFoot
             if (!Car.Simulate || !Car.Driverless) return;
             if (Walker == null) { GetIn(); return; } // lost somehow, so don't strand the player
             if (!Car.parked && Car.Velocity.magnitude < 1f && !BeingTowed()) Car.parked = true;
-            if (Walker.transform.position.y < -30f) Walker.MoveTo(FreeSpot()); // off the edge of the world
+            if (Walker.transform.position.y < -100f) Walker.MoveTo(FreeSpot()); // off the edge of the world, and well below any ravine
         }
 
         bool BeingTowed()

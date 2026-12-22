@@ -57,7 +57,14 @@ Last updated: 2026-12-22
 - [ ] Rebuild the test scenes and try every build from F10: models in place, springs following the wheels, a short car with a lift kit flipping, rocket misfires
 - [ ] Check builds online: a client sees the host change them, and so does someone who joins later
 - [ ] Call `CarDamageCopy` and set `CarFitter.Build` from the host object that owns the garages
-- [ ] Build Unity terrain and props from `MountainLayout`, one terrain per stage
+- [x] Build Unity terrain and props from `MountainLayout`, one terrain per stage (compiles, sampling and placement tested, not run yet)
+- [ ] Run **Downhill > Build Mountain Scene** and press Play: check seams, ramps, sign directions, surface colours, load time, and frame rate with all the trees
+- [ ] Check the mountain in a Linux build (terrain shaders and tree instancing not stripped), and add a way to open it from the menu
+- [ ] Drive to the bottom, 7-8 km from the origin, and check for jitter
+- [ ] Drive a car-killer route: do the ledges feel sharp enough?
+- [ ] Build the mountain from the host's seed in the online game, and compare `Checksum()` when a client joins
+- [x] Grass, trees and scree grip less than the trail (`SurfaceGrip`; placeholder numbers, not run yet)
+- [ ] Make signs and trail markers fall over when hit (the models already have the joints)
 - [ ] Make the modifiers do something: fog, ice, night, rockslides, logging truck
 - [ ] Set par and storm times from each generated stage's `DriveSeconds` (they are fixed placeholders now)
 
@@ -130,6 +137,7 @@ Last updated: 2026-12-22
 - [ ] Art direction, camera and tone
 - [ ] What happens to a player who dies again on foot (right now they would hold up the whole team at camp)
 - [ ] What the storm does when it catches the team
+- [ ] Which shortcuts get signs (for now, the easier ones to spot: visibility 0.5 and up)
 - [ ] Whether crewmates can load and unload each other's cars (only the owner can now)
 - [ ] What happens to cargo lost off the mountain (it goes back to where it started for now)
 - [ ] Whether a straggler quitting should let the others keep the full crew bonus (right now it does)

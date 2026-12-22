@@ -137,7 +137,7 @@ Sources:
 - **Always worked out from stock.** `CarFitter` never multiplies what is on the car, so builds can't compound. The F10 panel changes the stock numbers and the build goes back on top.
 - **A build is one 32-bit number** (`CarBuild`), where 0 is the stock car. Clients get it in the spawn message, so late joiners see it, and fit the same build for looks. Mods are stored by their place in `ModKind`, so only add to the end.
 - **Rolling over** depends on how far below the balance point the tyres pull. `rolloverResistance` moves that point. The stock car can't tip from cornering alone on flat ground (it would need about 3.7 g and the tyres give 1.1), but a short car with a lift kit can (about 1.0 g).
-- **Loose ground:** set `CarController.SurfaceUnder` to say which `Surface` a wheel is on. Until then everything grips like the trail. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
+- **Loose ground:** `MountainBuilder` sets `CarController.SurfaceUnder` to say which `Surface` a wheel is on. In the hand-made test scenes nothing sets it, so everything grips like the trail. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
 - **Copying damage loses nothing** if you copy into the existing `CarDamageSummary`, not a new one: the car doesn't know about the windshield or being totalled. The garage bills all loose panels as one line, and `loosePanels` remembers which they were.
 
 ## Game rules
@@ -147,8 +147,16 @@ Sources:
 - **Player ids must survive a reconnect.** Netcode client ids don't, and a rejoining player would lose their wallet.
 - **Loaners are tracked twice:** `RunState` (`Ride`) and `PlayerGarage` (`hasLoaner`). Calling code has to update both.
 - **Mountain numbers differ:** `RunState.mountain` starts at 0 and `MountainGenerator.Build` counts from 1.
-- **Host and clients build the mountain from the seed.** The generator avoids Sin and Pow, so 64-bit PC builds should match exactly. That is only tested on .NET, not Mono or IL2CPP, so compare `MountainLayout.Checksum()` when a client joins. One test pins a checksum; update it when the generator or its defaults change on purpose.
-- **Stage size:** about 2,800-3,900 m of trail on an area 560 m wide and 1.8-3.0 km long. Car-killer ledges may look soft at terrain resolution 2049.
+- **Host and clients build the mountain from the seed.** The generator avoids Sin and Pow, so 64-bit PC builds should match exactly. The checksum, terrain samples and prop list came out the same on .NET and on the editor's bundled Mono (two mountains, 2026-12-22). IL2CPP is untested, so compare `MountainLayout.Checksum()` when a client joins. One test pins a checksum; update it when the generator or its defaults change on purpose.
+- **Stage size:** about 2,800-3,900 m of trail on an area 560 m wide and 1.8-3.0 km long.
+
+## Mountain terrain
+
+- **Heightmap 2049, surfaces 1024, one terrain per stage.** Samples are 0.27 m apart across and 0.9-1.5 m down. Measured on 113 car-killer routes, the median steepest half metre of a ledge is 0.86 by design, 0.82 at 2049, 0.58 at 1025 and 0.86 at 4097. The lip is rounder at 2049 than designed (slope change 0.53 against 0.79), but 4097 only gets that to 0.56 for four times the cost.
+- **Time to sample a stage** on 7 threads: about 0.7 s on .NET and 1.7 s on Mono, which the player uses. It runs off the main thread. Unity's own part (setting heights, making colliders, placing 3,000-8,000 props) hasn't been measured.
+- **Seams:** Unity stores heights as whole steps, 0 to 32766. All stages share one step size (1-2 cm) and start on a multiple of it, so both sides of a seam are exactly equal.
+- **Shaders in builds:** the catalogue refers to a terrain material, so the terrain shader ships. Terrain is not drawn instanced, because five layers need a second hidden shader whose instanced version might be stripped. Scenery materials do have instancing on, for the trees.
+- **Far from the origin:** the bottom of a mountain is 7-8 km out, where positions are only accurate to about half a millimetre. If cars jitter there, move the world's origin.
 
 ## Not done yet
 
