@@ -307,6 +307,10 @@ def main(models):
         parts = build()
         if len({p.name for p in parts}) != len(parts):
             sys.exit(f"{name}: two parts share a name")
+        roots = [p for p in parts if p.parent is None]
+        if len(roots) == 1 and roots[0].joints:
+            # Unity merges a lone root into the model itself, so its joint would move the whole placed object.
+            sys.exit(f"{name}: the only root part has a joint. Parent it to an empty Part")
         objects = {}
         for p in parts:
             p._build(objects, space=TO_FBX)

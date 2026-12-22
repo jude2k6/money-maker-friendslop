@@ -87,10 +87,26 @@ namespace Downhill.EditorTools
         void OnPostprocessMaterial(Material material)
         {
             if (!assetPath.StartsWith(Models.Folder + "/")) return;
+            if (material.name.StartsWith("Glass")) MakeSeeThrough(material);
             if (!material.name.StartsWith(Glow.Headlight) && !material.name.StartsWith(Glow.Taillight)) return;
             material.EnableKeyword("_EMISSION");
             material.SetColor("_EmissionColor", Color.black);
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        }
+
+        /// <summary>What the Standard shader's inspector does when you pick Transparent.</summary>
+        static void MakeSeeThrough(Material material)
+        {
+            Color c = material.color;
+            c.a = 0.35f;
+            material.color = c;
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.SetFloat("_Mode", 3f);
+            material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetInt("_ZWrite", 0);
+            material.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
 
         // The model kit stores each moving part's joints as a custom property called "joint".

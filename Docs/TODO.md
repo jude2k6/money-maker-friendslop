@@ -61,6 +61,10 @@ Last updated: 2026-12-22
 
 - [x] Junk car, wheel, three loaners, all 11 mods, cargo, rides, animals, scenery and camp props
 - [ ] Look over **Downhill > Build Model Gallery**: size, direction, colours
+- [x] Joints on everything that should move: vehicles, animals, cargo, rides, signs and camp props
+- [ ] Check in Unity that the joints import (gallery > Play), the glass is see-through and the lamps glow
+- [ ] Animate them: steering wheel, aerial, doors flying open in crashes, animal walk and panic, cargo wobble, campfire
+- [ ] Player character
 - [ ] Show the fitted mods and the loaner bodies on the car
 - [ ] Use the car's separate doors, bonnet and windscreen for damage
 - [ ] Ramp width: the model is 6 m wide but `MountainConfig` plans for 5 m, so scale one to match
