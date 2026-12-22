@@ -1,0 +1,280 @@
+#if ENABLE_INPUT_SYSTEM
+using System.Collections.Generic;
+using Downhill.Cars;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Utilities;
+
+namespace Downhill.Controls
+{
+    /// <summary>
+    /// One driving action: its name in the action map, the label the Controls screen shows, and
+    /// whether a player must always have it bound (see <see cref="DriverProfile.Actions"/>).
+    /// </summary>
+    public sealed class DriveActionDef
+    {
+        public readonly string name;
+        public readonly string label;
+        public readonly bool required;
+        public readonly InputActionType type;
+        public readonly string controlType;
+
+        public DriveActionDef(string name, string label, bool required, InputActionType type, string controlType)
+        {
+            this.name = name;
+            this.label = label;
+            this.required = required;
+            this.type = type;
+            this.controlType = controlType;
+        }
+    }
+
+    /// <summary>Default keys for one half of the keyboard.</summary>
+    public sealed class KeyboardDefaults
+    {
+        /// <summary>Short tag used in the stable binding IDs. Never change it, or saved rebinds stop matching.</summary>
+        public string tag;
+        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip;
+
+        public static readonly KeyboardDefaults Wasd = new KeyboardDefaults
+        {
+            tag = "wasd", throttle = "<Keyboard>/w", brake = "<Keyboard>/s", steerLeft = "<Keyboard>/a", steerRight = "<Keyboard>/d",
+            handbrake = "<Keyboard>/space", tow = "<Keyboard>/e", flip = "<Keyboard>/r",
+        };
+
+        public static readonly KeyboardDefaults Arrows = new KeyboardDefaults
+        {
+            tag = "arrows", throttle = "<Keyboard>/upArrow", brake = "<Keyboard>/downArrow", steerLeft = "<Keyboard>/leftArrow",
+            steerRight = "<Keyboard>/rightArrow", handbrake = "<Keyboard>/rightCtrl", tow = "<Keyboard>/rightShift", flip = "<Keyboard>/backspace",
+        };
+    }
+
+    /// <summary>
+    /// One player's driving controls: a code-built <see cref="InputActionAsset"/> with the six
+    /// driving actions, keyboard and gamepad bindings in the "Keyboard" and "Gamepad" binding
+    /// groups (one control scheme each), and the devices this player may use. Each split-screen
+    /// player and the online player get their own instance, so rebinding one never changes another.
+    ///
+    /// Bindings get stable IDs (<see cref="BindingRules.StableId"/>) because the Input System matches
+    /// saved overrides to bindings by ID, and IDs made at runtime would otherwise be new every launch.
+    /// </summary>
+    public sealed class DriverProfile
+    {
+        public const string MapName = "Drive";
+        public const string KeyboardGroup = "Keyboard";
+        public const string GamepadGroup = "Gamepad";
+
+        /// <summary>
+        /// The driving actions, in the order the Controls screen lists them. <c>required</c> marks the
+        /// ones a player can't drive without, so the Controls screen won't save while one is unbound:
+        /// Throttle, Brake and Steer obviously, and Flip because without it a car on its roof is stuck.
+        /// Handbrake and Tow are optional: driving still works without them.
+        /// </summary>
+        public static readonly DriveActionDef[] Actions =
+        {
+            new DriveActionDef("Throttle", "Accelerate", required: true, InputActionType.Value, "Axis"),
+            new DriveActionDef("Brake", "Brake / reverse", required: true, InputActionType.Value, "Axis"),
+            new DriveActionDef("Steer", "Steer (and roll in the air)", required: true, InputActionType.Value, "Axis"),
+            new DriveActionDef("Handbrake", "Handbrake", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Tow", "Tie / untie tow rope", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Flip", "Flip upright", required: true, InputActionType.Button, "Button"),
+        };
+
+        public static IEnumerable<ActionRule> Rules
+        {
+            get { foreach (var a in Actions) yield return new ActionRule(a.name, a.required); }
+        }
+
+        static readonly DeviceFamily[] BothFamilies = { DeviceFamily.Keyboard, DeviceFamily.Gamepad };
+
+        /// <summary>Key in the save file. Never change it, or saved rebinds for this player are lost.</summary>
+        public readonly string id;
+        /// <summary>Shown in the Controls screen and in messages, e.g. "Player 1".</summary>
+        public readonly string label;
+        public readonly InputActionAsset asset;
+        public readonly InputActionMap map;
+        public readonly InputAction throttle, brake, steer, handbrake, tow, flip;
+
+        /// <summary>True while an interactive rebind on this profile is listening, so reads don't re-enable it.</summary>
+        public bool rebinding;
+
+        /// <summary>Set the first time a car reads this profile, so the Controls screen can show the players in use.</summary>
+        public bool used;
+
+        Keyboard boundKeyboard;
+        Gamepad boundPad;
+        bool devicesSet;
+
+        public DriverProfile(string id, string label, params KeyboardDefaults[] keyboards)
+        {
+            this.id = id;
+            this.label = label;
+            asset = ScriptableObject.CreateInstance<InputActionAsset>();
+            asset.name = "DriverControls_" + id;
+            asset.hideFlags = HideFlags.HideAndDontSave;
+            asset.AddControlScheme(KeyboardGroup).WithBindingGroup(KeyboardGroup).WithRequiredDevice("<Keyboard>");
+            asset.AddControlScheme(GamepadGroup).WithBindingGroup(GamepadGroup).WithRequiredDevice("<Gamepad>");
+            map = asset.AddActionMap(MapName);
+
+            InputAction Add(string name)
+            {
+                foreach (var def in Actions)
+                    if (def.name == name) return map.AddAction(def.name, def.type, expectedControlLayout: def.controlType);
+                throw new KeyNotFoundException(name);
+            }
+            throttle = Add("Throttle");
+            brake = Add("Brake");
+            steer = Add("Steer");
+            handbrake = Add("Handbrake");
+            tow = Add("Tow");
+            flip = Add("Flip");
+
+            foreach (var k in keyboards)
+            {
+                string kb = "kb-" + k.tag;
+                Bind(throttle, kb, k.throttle, KeyboardGroup);
+                Bind(brake, kb, k.brake, KeyboardGroup);
+                steer.AddCompositeBinding("1DAxis");
+                BindPart(steer, kb, "negative", k.steerLeft);
+                BindPart(steer, kb, "positive", k.steerRight);
+                Bind(handbrake, kb, k.handbrake, KeyboardGroup);
+                Bind(tow, kb, k.tow, KeyboardGroup);
+                Bind(flip, kb, k.flip, KeyboardGroup);
+            }
+
+            // Gamepad (Xbox names; PlayStation and Switch pads use the same positions). Triggers and
+            // stick already have Unity's default deadzones; the stick also gets the steering curve.
+            Bind(throttle, "pad", "<Gamepad>/rightTrigger", GamepadGroup);
+            Bind(brake, "pad", "<Gamepad>/leftTrigger", GamepadGroup);
+            Bind(steer, "pad", "<Gamepad>/leftStick/x", GamepadGroup, SteerCurveProcessor.Name);
+            Bind(steer, "pad-dpad", "<Gamepad>/dpad/x", GamepadGroup);
+            Bind(handbrake, "pad", "<Gamepad>/buttonSouth", GamepadGroup);
+            Bind(tow, "pad", "<Gamepad>/buttonWest", GamepadGroup);
+            Bind(flip, "pad", "<Gamepad>/buttonNorth", GamepadGroup);
+        }
+
+        static void Bind(InputAction action, string slot, string path, string group, string processors = null)
+        {
+            action.AddBinding(new InputBinding
+            {
+                path = path,
+                groups = group,
+                processors = processors,
+                id = BindingRules.StableId($"{action.name}/{slot}"),
+            });
+        }
+
+        static void BindPart(InputAction action, string slot, string part, string path)
+        {
+            action.AddBinding(new InputBinding
+            {
+                name = part,
+                path = path,
+                groups = KeyboardGroup,
+                isPartOfComposite = true,
+                id = BindingRules.StableId($"{action.name}/{slot}/{part}"),
+            });
+        }
+
+        public InputAction Action(string name) => map.FindAction(name, throwIfNotFound: true);
+
+        /// <summary>
+        /// Limit this player to the keyboard and one gamepad. Without this, every connected pad
+        /// would drive every split-screen car. Only re-resolves bindings when the devices change.
+        /// </summary>
+        public void UseDevices(Gamepad pad)
+        {
+            var keyboard = Keyboard.current;
+            if (devicesSet && keyboard == boundKeyboard && pad == boundPad) return;
+            boundKeyboard = keyboard;
+            boundPad = pad;
+            devicesSet = true;
+            var list = new List<InputDevice>(2);
+            if (keyboard != null) list.Add(keyboard);
+            if (pad != null) list.Add(pad);
+            asset.devices = new ReadOnlyArray<InputDevice>(list.ToArray());
+        }
+
+        public CarInputState Read(Gamepad pad)
+        {
+            used = true;
+            UseDevices(pad);
+            if (rebinding) return default;
+            if (!asset.enabled) asset.Enable();
+
+            return new CarInputState
+            {
+                throttle = DriveMath.Throttle(throttle.ReadValue<float>(), brake.ReadValue<float>()),
+                steer = DriveMath.Clamp(steer.ReadValue<float>(), -1f, 1f),
+                handbrake = handbrake.IsPressed(),
+                towPressed = tow.WasPressedThisFrame(),
+                resetPressed = flip.WasPressedThisFrame(),
+            };
+        }
+
+        public static DeviceFamily FamilyOf(InputBinding b) =>
+            InputBinding.MaskByGroup(GamepadGroup).Matches(b) ? DeviceFamily.Gamepad : DeviceFamily.Keyboard;
+
+        /// <summary>Every binding in the form <see cref="BindingRules"/> checks, using the current (possibly overridden) paths.</summary>
+        public List<BindingPath> BindingPaths()
+        {
+            var result = new List<BindingPath>();
+            var bindings = map.bindings;
+            int composite = -1;
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                var b = bindings[i];
+                if (b.isComposite) { composite = i; continue; }
+                var family = FamilyOf(b);
+                result.Add(b.isPartOfComposite
+                    ? BindingPath.Part(b.action, family, composite, PartLabel(b.name), b.effectivePath)
+                    : BindingPath.Plain(b.action, family, b.effectivePath));
+            }
+            return result;
+        }
+
+        public List<MissingBinding> FindMissing() => BindingRules.FindMissing(Rules, BindingPaths(), BothFamilies);
+
+        /// <summary>"left" and "right" for the 1D axis composite's parts, which the Input System calls negative and positive.</summary>
+        public static string PartLabel(string partName) =>
+            partName == "negative" ? "left" : partName == "positive" ? "right" : partName;
+
+        public bool IsMissing(string action, DeviceFamily family)
+        {
+            foreach (var m in FindMissing())
+                if (m.action == action && m.family == family) return true;
+            return false;
+        }
+
+        /// <summary>Put every binding of one action in one family back to its default.</summary>
+        public void ResetAction(InputAction action, DeviceFamily family)
+        {
+            var bindings = action.bindings;
+            for (int i = 0; i < bindings.Count; i++)
+                if (!bindings[i].isComposite && FamilyOf(bindings[i]) == family) action.RemoveBindingOverride(i);
+        }
+
+        /// <summary>The live bindings of one action in one family, as the player would read them, e.g. "A/D" or "W / Up Arrow".</summary>
+        public string Display(InputAction action, DeviceFamily family)
+        {
+            var parts = new List<string>();
+            var bindings = action.bindings;
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                var b = bindings[i];
+                if (b.isPartOfComposite) continue;
+                int first = b.isComposite ? i + 1 : i;
+                if (first >= bindings.Count || FamilyOf(bindings[first]) != family) continue;
+                string s = action.GetBindingDisplayString(i);
+                parts.Add(string.IsNullOrEmpty(s) ? "(none)" : s);
+            }
+            return parts.Count == 0 ? "(none)" : string.Join(" / ", parts);
+        }
+
+        /// <summary>One help line, e.g. "W accelerate, S brake/reverse, A/D steer, ...", built from the live bindings.</summary>
+        public string Describe(DeviceFamily family) =>
+            $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
+            $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright";
+    }
+}
+#endif

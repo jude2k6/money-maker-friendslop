@@ -1,0 +1,404 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Downhill.Cars
+{
+    /// <summary>
+    /// Floaty arcade car on raycast suspension. Damage in <see cref="damage"/> is read every
+    /// physics tick, so it changes how the car drives rather than draining a health bar.
+    /// Wheel order is FL, FR, RL, RR, matching <see cref="CarDamageState"/>.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody))]
+    public class CarController : MonoBehaviour
+    {
+        [Serializable]
+        public class Wheel
+        {
+            public string name = "Wheel";
+            [Tooltip("Suspension mount point, in the car's local space.")]
+            public Vector3 localPosition;
+            public bool steers;
+            public bool driven;
+            [Tooltip("Pivot that gets moved and rotated to show the wheel. Its child holds the mesh.")]
+            public Transform visual;
+
+            [NonSerialized] public bool grounded;
+            [NonSerialized] public float compression;
+            [NonSerialized] public float lastCompression;
+            [NonSerialized] public float spin;
+            [NonSerialized] public RaycastHit hit;
+        }
+
+        [Header("Wheels (FL, FR, RL, RR)")]
+        public Wheel[] wheels = new Wheel[4];
+        public float wheelRadius = 0.35f;
+
+        [Header("Suspension")]
+        public float restLength = 0.45f;
+        public float springStiffness = 15000f;
+        public float springDamping = 2200f;
+
+        [Header("Engine and brakes")]
+        public float motorForce = 9000f;
+        public float maxSpeed = 30f;
+        public float maxReverseSpeed = 8f;
+        public float brakeForce = 14000f;
+        [Tooltip("Speed drag along the wheel's rolling direction, per second.")]
+        public float rollingResistance = 0.05f;
+
+        [Header("Grip")]
+        [Tooltip("How fast sideways sliding is cancelled, per second. Lower is floatier.")]
+        public float lateralGrip = 9f;
+        [Tooltip("Caps grip at load times this, so the car slides instead of sticking.")]
+        public float frictionCoefficient = 1.1f;
+        [Range(0f, 1f)] public float handbrakeRearGrip = 0.3f;
+
+        [Header("Steering")]
+        public float maxSteerAngle = 32f;
+        public float highSpeedSteerAngle = 10f;
+        public float steerSpeed = 5f;
+
+        [Header("Feel")]
+        public Vector3 centerOfMass = new Vector3(0f, 0.15f, 0f);
+        [Tooltip("Rotation from input while airborne, rad/s^2.")]
+        public float airControl = 2.5f;
+        [Tooltip("Extra push into the ground per m/s of speed, m/s^2.")]
+        public float downforce = 0.1f;
+
+        [Header("Damage effects")]
+        public float maxAxleToe = 6f;
+        public float maxWheelWobble = 9f;
+
+        [Header("Tow points")]
+        public Transform frontHitch;
+        public Transform rearHitch;
+
+        [Header("State")]
+        public CarDamageState damage = new CarDamageState();
+        [Tooltip("Wheels resist rolling, so an abandoned car stays put on a slope. Cleared when it gets towed.")]
+        public bool parked;
+
+        public Rigidbody Body { get; private set; }
+
+        /// <summary>
+        /// False on network clients: the host simulates every car, and here the car only shows
+        /// what the host sends (wheels, spin) without applying forces or reading input.
+        /// </summary>
+        public bool Simulate { get; set; } = true;
+
+        /// <summary>World velocity. On clients it's estimated from movement, since the body is kinematic there.</summary>
+        public Vector3 Velocity => Simulate ? Body.linearVelocity : remoteVelocity;
+        public CarInputState Input => input;
+        public float ForwardSpeed { get; private set; }
+
+        /// <summary>-1..1, after smoothing and jammed steering. Network clients set it to show the host's steering.</summary>
+        public float CurrentSteer { get => currentSteer; set => currentSteer = value; }
+        public int GroundedWheelCount { get; private set; }
+
+        /// <summary>Raised on the physics tick after the driver presses the tow button.</summary>
+        public event Action TowToggleRequested;
+        public event Action<int> WheelDetached;
+
+        static readonly List<CarController> all = new List<CarController>();
+
+        /// <summary>Every enabled car in the scene.</summary>
+        public static IReadOnlyList<CarController> All => all;
+
+        CarInputState input;
+        float currentSteer;
+        Vector3 remoteVelocity;
+        Vector3 lastRemotePosition;
+
+        void OnEnable() => all.Add(this);
+        void OnDisable() => all.Remove(this);
+
+        void Awake()
+        {
+            Body = GetComponent<Rigidbody>();
+            Body.centerOfMass = centerOfMass;
+            damage.EnsureArrays();
+        }
+
+        void Start()
+        {
+            // Wheels that start off (a pre-wrecked car, or damage carried over) have no visual.
+            for (int i = 0; i < wheels.Length; i++)
+                if (IsDetached(i)) HideWheel(i);
+            lastRemotePosition = transform.position;
+        }
+
+        /// <summary>Mark a wheel as already gone, with no flying-off effect.</summary>
+        public void HideWheel(int i)
+        {
+            damage.EnsureArrays();
+            damage.wheelDetached[i] = true;
+            wheels[i].grounded = false;
+            if (wheels[i].visual != null)
+            {
+                wheels[i].visual.gameObject.SetActive(false);
+                wheels[i].visual = null;
+            }
+        }
+
+        /// <summary>Set the driver's input. One-shot buttons are kept until the next physics tick reads them.</summary>
+        public void SetInput(CarInputState state)
+        {
+            state.towPressed |= input.towPressed;
+            state.resetPressed |= input.resetPressed;
+            input = state;
+        }
+
+        void FixedUpdate()
+        {
+            if (!Simulate) return;
+            float dt = Time.fixedDeltaTime;
+            ForwardSpeed = Vector3.Dot(Body.linearVelocity, transform.forward);
+
+            if (input.resetPressed)
+            {
+                input.resetPressed = false;
+                ResetUpright();
+            }
+            if (input.towPressed)
+            {
+                input.towPressed = false;
+                TowToggleRequested?.Invoke();
+            }
+
+            UpdateSteering(dt);
+
+            int drivenGrounded = 0;
+            GroundedWheelCount = 0;
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                if (!IsDetached(i) && CastWheel(wheels[i]))
+                {
+                    GroundedWheelCount++;
+                    if (wheels[i].driven) drivenGrounded++;
+                }
+            }
+
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                if (!IsDetached(i) && wheels[i].grounded) ApplyWheelForces(i, drivenGrounded, dt);
+            }
+
+            if (GroundedWheelCount == 0) ApplyAirControl();
+            else Body.AddForce(-transform.up * downforce * Body.linearVelocity.magnitude, ForceMode.Acceleration);
+        }
+
+        void LateUpdate()
+        {
+            if (!Simulate) UpdateRemote(Time.deltaTime);
+            for (int i = 0; i < wheels.Length; i++) UpdateWheelVisual(i);
+        }
+
+        /// <summary>Client side: estimate speed from the synced movement and find the ground for the wheels.</summary>
+        void UpdateRemote(float dt)
+        {
+            if (dt <= 0f) return;
+            Vector3 v = (transform.position - lastRemotePosition) / dt;
+            lastRemotePosition = transform.position;
+            remoteVelocity = Vector3.Lerp(remoteVelocity, v, 1f - Mathf.Exp(-15f * dt));
+            ForwardSpeed = Vector3.Dot(remoteVelocity, transform.forward);
+
+            GroundedWheelCount = 0;
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                if (IsDetached(i) || !CastWheel(wheels[i])) continue;
+                GroundedWheelCount++;
+                wheels[i].spin += ForwardSpeed / wheelRadius * Mathf.Rad2Deg * dt;
+            }
+        }
+
+        void UpdateSteering(float dt)
+        {
+            float target = Mathf.Clamp(input.steer, -1f, 1f);
+
+            // Jammed steering: turning toward the jammed side barely works.
+            float jam = damage.steeringJam;
+            if (jam != 0f && Mathf.Sign(target) == Mathf.Sign(jam))
+                target *= 1f - Mathf.Abs(jam) * 0.85f;
+
+            currentSteer = Mathf.MoveTowards(currentSteer, target, steerSpeed * dt);
+        }
+
+        float SteerAngleNow()
+        {
+            float speed01 = Mathf.Clamp01(Mathf.Abs(ForwardSpeed) / maxSpeed);
+            return currentSteer * Mathf.Lerp(maxSteerAngle, highSpeedSteerAngle, speed01);
+        }
+
+        bool CastWheel(Wheel w)
+        {
+            Vector3 origin = transform.TransformPoint(w.localPosition);
+            float length = restLength + wheelRadius;
+            w.lastCompression = w.compression;
+            w.grounded = Physics.Raycast(origin, -transform.up, out w.hit, length, ~0, QueryTriggerInteraction.Ignore)
+                         && !w.hit.collider.transform.IsChildOf(transform);
+            w.compression = w.grounded ? Mathf.Clamp(restLength - (w.hit.distance - wheelRadius), 0f, restLength) : 0f;
+            return w.grounded;
+        }
+
+        /// <summary>The direction the wheel rolls, in world space, including steering and damage.</summary>
+        Vector3 WheelForward(int i)
+        {
+            Wheel w = wheels[i];
+            float angle = 0f;
+            if (w.steers) angle += SteerAngleNow();
+
+            // Bent axle: front toe pulls the car, rear toe makes it crab.
+            angle += damage.axleBend * maxAxleToe * (w.steers ? 1f : 0.5f);
+
+            // Loose wheel: wobbles faster and harder with speed.
+            float loose = damage.wheelLoose[i];
+            if (loose > 0f)
+            {
+                float speed = Mathf.Abs(ForwardSpeed);
+                angle += loose * maxWheelWobble * Mathf.Min(1f, speed / 10f) * Mathf.Sin(Time.time * (6f + speed * 0.8f) + i);
+            }
+
+            return Quaternion.AngleAxis(angle, transform.up) * transform.forward;
+        }
+
+        void ApplyWheelForces(int i, int drivenGrounded, float dt)
+        {
+            Wheel w = wheels[i];
+            Vector3 point = transform.TransformPoint(w.localPosition);
+            Vector3 normal = w.hit.normal;
+
+            // Suspension.
+            float springVel = (w.compression - w.lastCompression) / dt;
+            float load = Mathf.Max(0f, w.compression * springStiffness + springVel * springDamping);
+            Body.AddForceAtPosition(transform.up * load, point);
+
+            Vector3 fwd = Vector3.ProjectOnPlane(WheelForward(i), normal).normalized;
+            Vector3 right = Vector3.Cross(normal, fwd);
+            Vector3 vel = Body.GetPointVelocity(point);
+            float fwdSpeed = Vector3.Dot(vel, fwd);
+            float sideSpeed = Vector3.Dot(vel, right);
+            float massPerWheel = Body.mass / wheels.Length;
+            bool rear = i >= 2;
+
+            // Sideways grip, capped by load so the car can slide.
+            float grip = lateralGrip * (1f - damage.wheelLoose[i] * 0.3f);
+            if (rear && input.handbrake) grip *= handbrakeRearGrip;
+            float lateral = -sideSpeed * massPerWheel * grip;
+            float maxGrip = load * frictionCoefficient * (rear && input.handbrake ? handbrakeRearGrip : 1f);
+            lateral = Mathf.Clamp(lateral, -maxGrip, maxGrip);
+
+            // Drive, brakes and rolling resistance.
+            float longitudinal = -fwdSpeed * massPerWheel * rollingResistance;
+            float throttle = Mathf.Clamp(input.throttle, -1f, 1f);
+            bool braking = (throttle < 0f && ForwardSpeed > 1f) || (throttle > 0f && ForwardSpeed < -1f);
+
+            if (braking)
+            {
+                longitudinal -= Mathf.Clamp(fwdSpeed, -1f, 1f) * brakeForce / wheels.Length * Mathf.Abs(throttle) * BrakeEfficiency();
+            }
+            else if (w.driven && drivenGrounded > 0 && throttle != 0f)
+            {
+                float limit = throttle > 0f ? maxSpeed : maxReverseSpeed;
+                float headroom = 1f - Mathf.Clamp01(Mathf.Abs(ForwardSpeed) / limit);
+                longitudinal += throttle * motorForce / drivenGrounded * headroom;
+            }
+
+            if (input.handbrake && rear)
+                longitudinal -= Mathf.Clamp(fwdSpeed, -1f, 1f) * brakeForce * 0.25f;
+
+            if (parked)
+                longitudinal = Mathf.Clamp(-fwdSpeed * massPerWheel * lateralGrip, -load * frictionCoefficient, load * frictionCoefficient);
+
+            Body.AddForceAtPosition(fwd * longitudinal + right * lateral, w.hit.point);
+            w.spin += fwdSpeed / wheelRadius * Mathf.Rad2Deg * dt;
+        }
+
+        /// <summary>1 is full brakes. Faded brakes are worst nose-down on steep sections.</summary>
+        public float BrakeEfficiency()
+        {
+            float steepness = Mathf.Clamp01(-transform.forward.y / 0.4f);
+            return 1f - damage.brakeFade * Mathf.Lerp(0.3f, 0.9f, steepness);
+        }
+
+        void ApplyAirControl()
+        {
+            Vector3 torque = transform.right * input.throttle + transform.up * input.steer * 0.6f - transform.forward * input.steer * 0.4f;
+            Body.AddTorque(torque * airControl, ForceMode.Acceleration);
+        }
+
+        void UpdateWheelVisual(int i)
+        {
+            Wheel w = wheels[i];
+            if (w.visual == null || IsDetached(i)) return;
+
+            float drop = w.grounded ? w.hit.distance - wheelRadius : restLength;
+            w.visual.position = transform.TransformPoint(w.localPosition) - transform.up * drop;
+
+            float yaw = Vector3.SignedAngle(transform.forward, WheelForward(i), transform.up);
+            float wobbleCamber = damage.wheelLoose[i] * 12f * Mathf.Sin(Time.time * 9f + i);
+            w.visual.rotation = transform.rotation * Quaternion.Euler(0f, yaw, wobbleCamber) * Quaternion.Euler(w.spin, 0f, 0f);
+        }
+
+        public bool IsDetached(int i) => damage.wheelDetached != null && i < damage.wheelDetached.Length && damage.wheelDetached[i];
+
+        /// <summary>Knock a wheel off. The visual becomes a loose physics object left on the mountain.</summary>
+        public void DetachWheel(int i)
+        {
+            if (IsDetached(i)) return;
+            damage.wheelDetached[i] = true;
+            damage.wheelLoose[i] = 1f;
+            wheels[i].grounded = false;
+
+            Transform visual = wheels[i].visual;
+            if (visual != null)
+            {
+                visual.SetParent(null, true);
+                var col = visual.GetComponentInChildren<Collider>(true);
+                if (col == null)
+                {
+                    var mesh = visual.GetComponentInChildren<MeshFilter>();
+                    col = (mesh != null ? mesh.gameObject : visual.gameObject).AddComponent<CapsuleCollider>();
+                }
+                col.enabled = true;
+                foreach (var own in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, own);
+
+                // Cosmetic on every machine: each one simulates its own copy of the loose wheel.
+                var rb = visual.gameObject.AddComponent<Rigidbody>();
+                rb.mass = 20f;
+                rb.linearVelocity = Velocity + transform.right * Mathf.Sign(wheels[i].localPosition.x) * 3f;
+                rb.angularVelocity = Simulate ? Body.angularVelocity : Vector3.zero;
+                wheels[i].visual = null;
+            }
+
+            WheelDetached?.Invoke(i);
+        }
+
+        /// <summary>Flip upright where the car is, keeping its heading. Damage is kept.</summary>
+        public void ResetUpright()
+        {
+            Vector3 heading = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+            if (heading.sqrMagnitude < 0.01f) heading = Vector3.ProjectOnPlane(transform.up, Vector3.up);
+            if (heading.sqrMagnitude < 0.01f) heading = Vector3.forward;
+
+            Body.linearVelocity = Vector3.zero;
+            Body.angularVelocity = Vector3.zero;
+            Body.position = transform.position + Vector3.up * 1.5f;
+            Body.rotation = Quaternion.LookRotation(heading.normalized, Vector3.up);
+            transform.SetPositionAndRotation(Body.position, Body.rotation);
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            if (wheels == null) return;
+            Gizmos.color = Color.yellow;
+            foreach (var w in wheels)
+            {
+                if (w == null) continue;
+                Vector3 p = transform.TransformPoint(w.localPosition);
+                Gizmos.DrawLine(p, p - transform.up * (restLength + wheelRadius));
+                Gizmos.DrawWireSphere(p - transform.up * restLength, wheelRadius);
+            }
+        }
+    }
+}

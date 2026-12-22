@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Run the plain-C# tests (game code with no UnityEngine dependency) on the .NET runtime
+# bundled with the Unity editor. No license and no NuGet needed.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VERSION="${UNITY_VERSION:-$(sed -n 's/^m_EditorVersion: //p' "$ROOT/ProjectSettings/ProjectVersion.txt")}"
+[[ "$VERSION" == UnknownUnityVersion || -z "$VERSION" ]] && VERSION=6000.7.1f1
+SDK="${UNITY_EDITOR_DATA:-$HOME/Unity/Hub/Editor/$VERSION/Editor/Data}/DotNetSdk"
+DOTNET="$SDK/dotnet"
+CSC="$(ls -d "$SDK"/sdk/*/Roslyn/bincore/csc.dll | head -1)"
+RUNTIME="$(ls "$SDK/shared/Microsoft.NETCore.App" | sort -V | tail -1)"
+REFDIR="$(ls -d "$SDK"/packs/Microsoft.NETCore.App.Ref/*/ref/net* | sort -V | tail -1)"
+TFM="$(basename "$REFDIR")"
+OUT="$(mktemp -d)"
+trap 'rm -rf "$OUT"' EXIT
+
+# Code under test: Unity-free files only.
+SOURCES=(
+  "$ROOT/Assets/Scripts/Haptics/Linux/Evdev.cs"
+  "$ROOT/Assets/Scripts/Controls/DriveMath.cs"
+  "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
+  "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
+)
+
+refs=()
+for dll in "$REFDIR"/*.dll; do refs+=(-r:"$dll"); done
+
+"$DOTNET" "$CSC" -nologo -noconfig -nostdlib -target:exe -langversion:latest -nullable:disable -out:"$OUT/tests.dll" \
+  "${refs[@]}" "${SOURCES[@]}" "$ROOT"/Tools/tests/*.cs
+
+cat > "$OUT/tests.runtimeconfig.json" <<JSON
+{ "runtimeOptions": { "tfm": "$TFM", "framework": { "name": "Microsoft.NETCore.App", "version": "$RUNTIME" } } }
+JSON
+
+"$DOTNET" "$OUT/tests.dll"

@@ -1,0 +1,525 @@
+using Downhill.CameraRig;
+using Downhill.Cars;
+using Downhill.Debugging;
+using Downhill.Haptics;
+using Downhill.Networking;
+using Downhill.Towing;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using Unity.Netcode.Transports.UTP;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Downhill.EditorTools
+{
+    /// <summary>
+    /// Builds the towing prototype from code: a test mountain with a trail, off-road bumps,
+    /// trees, a ramp and a ravine; local and networked junk car prefabs; and two scenes:
+    /// NetTest (host or join, one car each) and TowTest (two players split-screen on one
+    /// keyboard). Both have a wreck to tow. Run from Downhill > Build Test Scenes.
+    /// Re-running overwrites the generated assets.
+    /// </summary>
+    public static class TowTestSceneBuilder
+    {
+        const string GenFolder = "Assets/Generated";
+        const string ScenePath = "Assets/Scenes/TowTest.unity";
+        const string NetScenePath = "Assets/Scenes/NetTest.unity";
+        const string PrefabPath = "Assets/Prefabs/JunkCar.prefab";
+        const string NetPrefabPath = "Assets/Prefabs/JunkCarNet.prefab";
+
+        // Mountain shape, in metres.
+        const float Width = 160f, Length = 600f, MaxHeight = 160f, TopHeight = 150f;
+        const int HeightRes = 513, AlphaRes = 256;
+        const float TrailHalfWidth = 6f, TrailBlend = 6f;
+
+        [MenuItem("Downhill/Build Test Scenes")]
+        public static void Build()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            EnsureFolder("Assets", "Generated");
+            EnsureFolder("Assets", "Scenes");
+            EnsureFolder("Assets", "Prefabs");
+
+            var mats = new Materials();
+            TerrainData mountain = BuildMountainData();
+            GameObject localPrefab = BuildCarPrefab(mats, PrefabPath, network: false);
+            GameObject netPrefab = BuildCarPrefab(mats, NetPrefabPath, network: true);
+
+            BuildNetScene(mountain, mats, netPrefab);
+            BuildLocalScene(mountain, mats, localPrefab);
+
+            // NetTest first: it's what the Linux build opens into.
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(NetScenePath, true),
+                new EditorBuildSettingsScene(ScenePath, true),
+            };
+            AssetDatabase.SaveAssets();
+            Debug.Log($"Built {NetScenePath} and {ScenePath}. Open TowTest for split-screen, or NetTest to host or join.");
+        }
+
+        static Terrain BuildEnvironment(TerrainData mountain, Materials mats)
+        {
+            var go = Terrain.CreateTerrainGameObject(mountain);
+            go.name = "TestMountain";
+            go.GetComponent<TerrainCollider>().sharedMaterial = mats.ground;
+            var terrain = go.GetComponent<Terrain>();
+            BuildProps(terrain, mats);
+
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            return terrain;
+        }
+
+        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Terrain terrain = BuildEnvironment(mountain, mats);
+
+            var points = new GameObject("SpawnPoints").transform;
+            var spawns = new Transform[NetSession.MaxPlayers];
+            for (int i = 0; i < spawns.Length; i++)
+                spawns[i] = TrailMarker(terrain, points, "Spawn" + i, 24f - i * 7f, i % 2 == 0 ? -2f : 2f);
+            Transform wreckPoint = TrailMarker(terrain, points, "WreckPoint", 150f, 4f);
+
+            var netGo = new GameObject("NetworkManager");
+            var net = netGo.AddComponent<NetworkManager>();
+            var transport = netGo.AddComponent<UnityTransport>();
+            if (net.NetworkConfig == null) net.NetworkConfig = new NetworkConfig();
+            net.NetworkConfig.NetworkTransport = transport;
+            net.NetworkConfig.PlayerPrefab = netPrefab;
+            net.NetworkConfig.ConnectionApproval = true;
+            var session = netGo.AddComponent<NetSession>();
+            session.spawnPoints = spawns;
+            session.wreckPoint = wreckPoint;
+
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 65f;
+            cam.farClipPlane = 800f;
+            camGo.AddComponent<AudioListener>();
+            camGo.AddComponent<FollowCamera>(); // targets the local car once it spawns
+            camGo.transform.SetPositionAndRotation(spawns[0].position + new Vector3(0f, 6f, -10f), Quaternion.Euler(20f, 0f, 0f));
+
+            var debug = new GameObject("DebugHud");
+            debug.AddComponent<CarDebugHud>();
+            debug.AddComponent<TuningPanel>();
+
+            EditorSceneManager.SaveScene(scene, NetScenePath);
+        }
+
+        static Transform TrailMarker(Terrain terrain, Transform parent, string name, float z, float xOffset)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent);
+            Vector3 dir = new Vector3(TrailCenterX(z + 1f) - TrailCenterX(z), 0f, 1f).normalized;
+            t.SetPositionAndRotation(GroundPoint(terrain, TrailCenterX(z) + xOffset, z) + Vector3.up * 1.2f, Quaternion.LookRotation(dir));
+            return t;
+        }
+
+        static void BuildLocalScene(TerrainData mountain, Materials mats, GameObject prefab)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Terrain terrain = BuildEnvironment(mountain, mats);
+
+            CarController p1 = SpawnCar(prefab, terrain, "Player1", 20f, 0f, mats.red);
+            CarController p2 = SpawnCar(prefab, terrain, "Player2", 12f, 3f, mats.blue);
+            CarController wreck = SpawnCar(prefab, terrain, "Wreck", 150f, 4f, mats.rust);
+
+            // Each player gets a keyboard half and a gamepad: the first gamepad for P1, the second for P2.
+            var in1 = p1.gameObject.AddComponent<LocalCarInput>();
+            in1.scheme = LocalCarInput.Scheme.WASD;
+            in1.gamepadSlot = 0;
+            var in2 = p2.gameObject.AddComponent<LocalCarInput>();
+            in2.scheme = LocalCarInput.Scheme.Arrows;
+            in2.gamepadSlot = 1;
+
+            // The wreck starts broken so there is something worth towing.
+            wreck.damage.EnsureArrays();
+            wreck.damage.axleBend = 0.6f;
+            wreck.damage.wheelLoose[0] = 0.8f;
+            wreck.damage.wheelDetached[3] = true;
+            wreck.parked = true;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(wreck);
+
+            BuildCamera("Camera_P1", p1, new Rect(0f, 0.5f, 1f, 0.5f), true);
+            BuildCamera("Camera_P2", p2, new Rect(0f, 0f, 1f, 0.5f), false);
+
+            var debug = new GameObject("DebugHud");
+            debug.AddComponent<CarDebugHud>().debugCar = p1;
+            debug.AddComponent<TuningPanel>();
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+        }
+
+        // ---------- Mountain ----------
+
+        static float TrailCenterX(float z) => Width * 0.5f + 25f * Mathf.Sin(z / 70f) + 10f * Mathf.Sin(z / 23f + 1f);
+
+        /// <summary>Height of the trail line: gentle at the top, steepest mid-mountain, flat run-out at the bottom.</summary>
+        static float BaseHeight(float z)
+        {
+            float zc = Mathf.Min(z, Length - 40f);
+            float drop = 0.12f * zc + 0.18f * Length / Mathf.PI * (1f - Mathf.Cos(Mathf.PI * zc / Length));
+            return TopHeight - drop * 0.95f;
+        }
+
+        /// <summary>0 on the trail, 1 fully off-road.</summary>
+        static float OffRoad(float x, float z) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TrailHalfWidth, TrailHalfWidth + TrailBlend, Mathf.Abs(x - TrailCenterX(z))));
+
+        static float Height(float x, float z)
+        {
+            float off = OffRoad(x, z);
+            float rolling = (Mathf.PerlinNoise(x / 18f + 10f, z / 18f + 10f) - 0.5f) * 5f;
+            float scree = (Mathf.PerlinNoise(x / 3f + 50f, z / 3f + 50f) - 0.5f) * 0.6f;
+            float h = BaseHeight(z) + off * (rolling + scree);
+
+            // Ravine on the right side through the middle of the mountain: obvious death.
+            float trail = TrailCenterX(z);
+            float ravineX = trail + 28f;
+            float along = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(150f, 190f, z)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(410f, 450f, z)));
+            float across = 1f - Mathf.Clamp01(Mathf.Abs(x - ravineX) / 9f);
+            h -= along * Mathf.SmoothStep(0f, 1f, across) * 30f;
+
+            return Mathf.Clamp(h, 0f, MaxHeight);
+        }
+
+        static TerrainData BuildMountainData()
+        {
+            var data = new TerrainData { heightmapResolution = HeightRes, alphamapResolution = AlphaRes };
+            data.size = new Vector3(Width, MaxHeight, Length);
+
+            var heights = new float[HeightRes, HeightRes];
+            for (int zi = 0; zi < HeightRes; zi++)
+            for (int xi = 0; xi < HeightRes; xi++)
+            {
+                float x = xi / (HeightRes - 1f) * Width;
+                float z = zi / (HeightRes - 1f) * Length;
+                heights[zi, xi] = Height(x, z) / MaxHeight;
+            }
+            data.SetHeights(0, 0, heights);
+
+            data.terrainLayers = new[]
+            {
+                MakeLayer("Grass", new Color(0.32f, 0.5f, 0.24f), new Color(0.28f, 0.45f, 0.2f)),
+                MakeLayer("Trail", new Color(0.55f, 0.43f, 0.3f), new Color(0.5f, 0.38f, 0.26f)),
+            };
+            var alpha = new float[AlphaRes, AlphaRes, 2];
+            for (int zi = 0; zi < AlphaRes; zi++)
+            for (int xi = 0; xi < AlphaRes; xi++)
+            {
+                float off = OffRoad(xi / (AlphaRes - 1f) * Width, zi / (AlphaRes - 1f) * Length);
+                alpha[zi, xi, 0] = off;
+                alpha[zi, xi, 1] = 1f - off;
+            }
+            data.SetAlphamaps(0, 0, alpha);
+
+            return ReplaceAsset(data, $"{GenFolder}/TestMountain.asset");
+        }
+
+        static TerrainLayer MakeLayer(string name, Color a, Color b)
+        {
+            // Checker texture so speed and slope read clearly before there is real art.
+            var tex = new Texture2D(64, 64, TextureFormat.RGBA32, true) { name = name + "Checker" };
+            for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++)
+                tex.SetPixel(x, y, ((x / 32) + (y / 32)) % 2 == 0 ? a : b);
+            tex.Apply();
+            ReplaceAsset(tex, $"{GenFolder}/{name}Checker.asset");
+
+            var layer = new TerrainLayer { diffuseTexture = tex, tileSize = new Vector2(6f, 6f) };
+            ReplaceAsset(layer, $"{GenFolder}/{name}.terrainlayer");
+            return layer;
+        }
+
+        static Vector3 GroundPoint(Terrain t, float x, float z)
+        {
+            var p = new Vector3(x, 0f, z) + t.GetPosition();
+            p.y = t.SampleHeight(p) + t.GetPosition().y;
+            return p;
+        }
+
+        static void BuildProps(Terrain terrain, Materials mats)
+        {
+            var root = new GameObject("Props").transform;
+            var rng = new System.Random(1234);
+
+            // Tree lines: tight slaloms off the trail.
+            var trees = new GameObject("Trees").transform;
+            trees.SetParent(root);
+            for (int i = 0; i < 400; i++)
+            {
+                float z = (float)rng.NextDouble() * (Length - 60f) + 30f;
+                float x = (float)rng.NextDouble() * Width;
+                float clearance = Mathf.Abs(x - TrailCenterX(z));
+                if (clearance < TrailHalfWidth + 4f) continue;
+                if (Mathf.PerlinNoise(x / 30f, z / 30f) < 0.45f) continue; // cluster trees into groves
+
+                var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                trunk.name = "Tree";
+                trunk.transform.SetParent(trees);
+                float h = 3f + (float)rng.NextDouble() * 2f;
+                trunk.transform.localScale = new Vector3(0.5f, h, 0.5f);
+                trunk.transform.position = GroundPoint(terrain, x, z) + Vector3.up * (h - 0.3f);
+                trunk.GetComponent<Renderer>().sharedMaterial = mats.bark;
+                trunk.isStatic = true;
+            }
+
+            // A jump on the trail and a few boulders.
+            AddRamp(terrain, root, 230f, mats.wood);
+            AddRamp(terrain, root, 420f, mats.wood);
+            for (int i = 0; i < 40; i++)
+            {
+                float z = (float)rng.NextDouble() * (Length - 60f) + 30f;
+                float x = TrailCenterX(z) + (rng.Next(2) == 0 ? -1f : 1f) * (TrailHalfWidth + 3f + (float)rng.NextDouble() * 20f);
+                var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                rock.name = "Boulder";
+                rock.transform.SetParent(root);
+                float s = 1f + (float)rng.NextDouble() * 2f;
+                rock.transform.localScale = new Vector3(s, s * 0.7f, s);
+                rock.transform.position = GroundPoint(terrain, x, z);
+                rock.GetComponent<Renderer>().sharedMaterial = mats.rock;
+                rock.isStatic = true;
+            }
+        }
+
+        static void AddRamp(Terrain terrain, Transform parent, float z, Material mat)
+        {
+            float x = TrailCenterX(z);
+            Vector3 ground = GroundPoint(terrain, x, z);
+            Vector3 dir = new Vector3(TrailCenterX(z + 1f) - x, 0f, 1f).normalized;
+            Vector3 normal = terrain.terrainData.GetInterpolatedNormal(x / Width, z / Length);
+
+            var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ramp.name = "Ramp";
+            ramp.transform.SetParent(parent);
+            ramp.transform.localScale = new Vector3(6f, 0.6f, 7f);
+            Quaternion onSlope = Quaternion.LookRotation(Vector3.ProjectOnPlane(dir, normal), normal);
+            ramp.transform.rotation = onSlope * Quaternion.Euler(-14f, 0f, 0f);
+            ramp.transform.position = ground + normal * 0.6f;
+            ramp.GetComponent<Renderer>().sharedMaterial = mat;
+            ramp.isStatic = true;
+        }
+
+        // ---------- Car ----------
+
+        static GameObject BuildCarPrefab(Materials mats, string path, bool network)
+        {
+            var root = new GameObject(network ? "JunkCarNet" : "JunkCar");
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 1200f;
+            rb.linearDamping = 0.05f;
+            rb.angularDamping = 0.6f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+
+            var body = Part(root.transform, "Body", PrimitiveType.Cube, new Vector3(0f, 0.65f, 0f), new Vector3(1.8f, 0.7f, 3.9f), mats.red);
+            body.GetComponent<Collider>().sharedMaterial = mats.carBody;
+            var cabin = Part(root.transform, "Cabin", PrimitiveType.Cube, new Vector3(0f, 1.25f, -0.3f), new Vector3(1.6f, 0.55f, 1.9f), mats.glass);
+            cabin.GetComponent<Collider>().sharedMaterial = mats.carBody;
+
+            var car = root.AddComponent<CarController>();
+            string[] names = { "FL", "FR", "RL", "RR" };
+            car.wheels = new CarController.Wheel[4];
+            for (int i = 0; i < 4; i++)
+            {
+                var pos = new Vector3(i % 2 == 0 ? -0.95f : 0.95f, 0.5f, i < 2 ? 1.3f : -1.3f);
+                var pivot = new GameObject("Wheel_" + names[i]).transform;
+                pivot.SetParent(root.transform, false);
+                pivot.localPosition = pos - Vector3.up * car.restLength;
+
+                var mesh = Part(pivot, "Mesh", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.7f, 0.125f, 0.7f), mats.tire);
+                mesh.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                mesh.GetComponent<Collider>().enabled = false; // turned on only if the wheel is knocked off
+
+                car.wheels[i] = new CarController.Wheel
+                {
+                    name = names[i],
+                    localPosition = pos,
+                    steers = i < 2,
+                    driven = true,
+                    visual = pivot,
+                };
+            }
+
+            car.frontHitch = Marker(root.transform, "FrontHitch", new Vector3(0f, 0.55f, 2.05f));
+            car.rearHitch = Marker(root.transform, "RearHitch", new Vector3(0f, 0.55f, -2.05f));
+
+            root.AddComponent<CarDamage>();
+            root.AddComponent<CarHaptics>();
+
+            var ropeGo = new GameObject("TowRopeLine");
+            ropeGo.transform.SetParent(root.transform, false);
+            var line = ropeGo.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.widthMultiplier = 0.07f;
+            line.sharedMaterial = mats.rope;
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.enabled = false;
+            root.AddComponent<TowRope>().line = line;
+
+            if (TryReadProjectTuning(out var tuning)) tuning.ApplyTo(car);
+
+            if (network)
+            {
+                // The host simulates every car; clients get positions through NetworkTransform,
+                // and NetworkRigidbody makes their copy kinematic.
+                root.AddComponent<NetworkObject>();
+                var nt = root.AddComponent<NetworkTransform>();
+                nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+                nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+                nt.Interpolate = true;
+                root.AddComponent<NetworkRigidbody>();
+                var netCar = root.AddComponent<NetworkCar>();
+                netCar.bodyRenderer = body.GetComponent<Renderer>();
+            }
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            if (network)
+            {
+                // NetworkObject computes its prefab hash in OnValidate on import. Spawning fails with a 0 hash.
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab.GetComponent<NetworkObject>().PrefabIdHash == 0)
+                    Debug.LogError($"{path} has no NetworkObject GlobalObjectIdHash. Right-click it > Reimport, then run Build Test Scenes again.");
+            }
+            return prefab;
+        }
+
+        static CarController SpawnCar(GameObject prefab, Terrain terrain, string name, float z, float xOffset, Material bodyColor)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            go.name = name;
+            float x = TrailCenterX(z) + xOffset;
+            Vector3 dir = new Vector3(TrailCenterX(z + 1f) - TrailCenterX(z), 0f, 1f).normalized;
+            go.transform.SetPositionAndRotation(GroundPoint(terrain, x, z) + Vector3.up * 1.2f, Quaternion.LookRotation(dir));
+            PrefabUtility.RecordPrefabInstancePropertyModifications(go);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
+
+            var body = go.transform.Find("Body").GetComponent<Renderer>();
+            body.sharedMaterial = bodyColor;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(body);
+            return go.GetComponent<CarController>();
+        }
+
+        static GameObject Part(Transform parent, string name, PrimitiveType type, Vector3 pos, Vector3 scale, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        static Transform Marker(Transform parent, string name, Vector3 pos)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.localPosition = pos;
+            return t;
+        }
+
+        static void BuildCamera(string name, CarController target, Rect viewport, bool listener)
+        {
+            var go = new GameObject(name);
+            var cam = go.AddComponent<Camera>();
+            cam.rect = viewport;
+            cam.fieldOfView = 65f;
+            cam.farClipPlane = 800f;
+            if (listener) go.AddComponent<AudioListener>();
+            var follow = go.AddComponent<FollowCamera>();
+            follow.target = target.GetComponent<Rigidbody>();
+            follow.SnapToTarget();
+        }
+
+        // ---------- Tuning ----------
+
+        static bool TryReadProjectTuning(out CarTuning tuning)
+        {
+            tuning = null;
+            if (!System.IO.File.Exists(CarTuning.ProjectPath)) return false;
+            tuning = CarTuning.FromJson(System.IO.File.ReadAllText(CarTuning.ProjectPath));
+            Debug.Log($"Applied tuning from {CarTuning.ProjectPath}");
+            return true;
+        }
+
+        [MenuItem("Downhill/Apply Saved Tuning To Car Prefab")]
+        public static void ApplyTuningToPrefab()
+        {
+            if (!TryReadProjectTuning(out var tuning))
+            {
+                Debug.LogWarning($"No {CarTuning.ProjectPath} yet. Press Save in the F10 tuning panel during play first.");
+                return;
+            }
+            foreach (string path in new[] { PrefabPath, NetPrefabPath })
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) continue;
+                var root = PrefabUtility.LoadPrefabContents(path);
+                tuning.ApplyTo(root.GetComponent<CarController>());
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                PrefabUtility.UnloadPrefabContents(root);
+                Debug.Log($"Applied saved tuning to {path}");
+            }
+        }
+
+        // ---------- Assets ----------
+
+        class Materials
+        {
+            public readonly Material red = Mat("CarRed", new Color(0.75f, 0.15f, 0.12f));
+            public readonly Material blue = Mat("CarBlue", new Color(0.15f, 0.35f, 0.75f));
+            public readonly Material rust = Mat("CarRust", new Color(0.45f, 0.3f, 0.18f));
+            public readonly Material glass = Mat("Glass", new Color(0.6f, 0.75f, 0.8f));
+            public readonly Material tire = Mat("Tire", new Color(0.08f, 0.08f, 0.08f));
+            public readonly Material rope = Mat("Rope", new Color(0.9f, 0.75f, 0.2f));
+            public readonly Material bark = Mat("Bark", new Color(0.35f, 0.24f, 0.15f));
+            public readonly Material rock = Mat("Rock", new Color(0.5f, 0.5f, 0.52f));
+            public readonly Material wood = Mat("RampWood", new Color(0.7f, 0.55f, 0.3f));
+            public readonly PhysicsMaterial carBody = PhysMat("CarBody", 0.25f, 0.1f);
+            public readonly PhysicsMaterial ground = PhysMat("Ground", 0.6f, 0f);
+        }
+
+        static Material Mat(string name, Color color)
+        {
+            if (GraphicsSettings.currentRenderPipeline != null)
+                Debug.LogWarning("TowTestSceneBuilder makes built-in Standard materials; they will render pink under a scriptable render pipeline.");
+            Shader shader = Shader.Find("Standard");
+            var m = new Material(shader) { name = name, color = color };
+            return ReplaceAsset(m, $"{GenFolder}/{name}.mat");
+        }
+
+        static PhysicsMaterial PhysMat(string name, float friction, float bounce)
+        {
+            var m = new PhysicsMaterial(name)
+            {
+                dynamicFriction = friction,
+                staticFriction = friction,
+                bounciness = bounce,
+                frictionCombine = PhysicsMaterialCombine.Average,
+            };
+            return ReplaceAsset(m, $"{GenFolder}/{name}PhysicsMaterial.asset");
+        }
+
+        static T ReplaceAsset<T>(T asset, string path) where T : Object
+        {
+            if (AssetDatabase.LoadAssetAtPath<Object>(path) != null) AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
+        }
+
+        static void EnsureFolder(string parent, string name)
+        {
+            if (!AssetDatabase.IsValidFolder($"{parent}/{name}")) AssetDatabase.CreateFolder(parent, name);
+        }
+
+    }
+}

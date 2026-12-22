@@ -1,1 +1,71 @@
 # money-maker-friendslop
+
+A co-op downhill delivery game (working title TBD). The design is in [Docs/DesignSpec.md](Docs/DesignSpec.md), technical decisions and research are in [Docs/TechNotes.md](Docs/TechNotes.md), and the task list is [Docs/TODO.md](Docs/TODO.md).
+
+Unity 6.7 (6000.7.1f1), built-in render pipeline, Input System plus the legacy Input Manager (Active Input Handling: Both), Netcode for GameObjects 3.2.1. Linux is the main platform.
+
+## Linux
+
+- `Tools/run-tests.sh` runs the plain C# tests (currently the Linux rumble code) on the .NET runtime bundled with the editor. No license needed.
+- `Tools/check-compile.sh` compiles every script with the compiler that ships inside the Unity editor, as both the Linux player and the editor. It doesn't need a license, so run it after any code change.
+- `Tools/build-linux.sh` (add `-dev` for a development build) builds the player headless to `Builds/Linux/money-maker-friendslop.x86_64`. The same build is in the menu under **Downhill > Build Linux Player**. This one needs an activated license.
+- The build enforces these Linux player settings: keeps running when unfocused (so a host doesn't freeze everyone when they alt-tab), borderless fullscreen with a resizable window, Vulkan with OpenGL Core as a fallback, and the Mono scripting backend. Mono is the only Linux backend installed. IL2CPP needs the "Linux Build Support (IL2CPP)" module from Unity Hub.
+- Linux filesystems are case-sensitive, so asset paths in code must match file names exactly.
+- `Tools/run-local-pair.sh [clients]` starts a host and one or more clients of the Linux build, already connected.
+- `Tools/lag.sh on [delay] [jitter] [loss]` adds real lag to the game's UDP port on loopback using the kernel's `netem`, and `Tools/lag.sh off` removes it. It needs sudo and `iproute2`.
+
+## Towing prototype
+
+This is the first prototype from the spec. It tests whether two cars tied together are fun, both locally and online.
+
+**Set up:** open the project and wait for the packages and scripts to import. Then choose **Downhill > Build Test Scenes** from the menu bar. This generates two scenes, their car prefabs (`JunkCar` and `JunkCarNet`) and `Assets/Generated/`:
+
+- `Assets/Scenes/NetTest.unity`: online. Host or join from the menu at the bottom left, and each player drives their own car. This is the scene the Linux build opens into.
+- `Assets/Scenes/TowTest.unity`: two players split-screen on one keyboard, with no networking. The **Split-screen test** button in the NetTest menu also opens it.
+
+Running it again rebuilds everything from code. Make any tweaks you want to keep to the prefab or the scripts, not to the generated scene.
+
+**Online test on one Linux machine:** run `Tools/build-linux.sh`, then `Tools/run-local-pair.sh`. Add `Tools/lag.sh on 60` first to play with about 120 ms ping, the latency the spec says to test towing under. To play with a friend on your LAN, one of you clicks **Host** and the other enters the host's IP address and clicks **Join**. UDP port 7777 must be open on the host. Internet play without port forwarding comes with Steam, which isn't built yet.
+
+The game is host-authoritative. The host simulates every car, including both ends of a tow rope, so the rope can't fall out of sync between players. Clients send their input and see the host's result, so clients feel their ping as steering lag. The host doesn't.
+
+**Gamepad:** Xbox, PlayStation, Switch Pro and most other controllers work.
+
+| Action | Gamepad (Xbox names, same positions on others) |
+| --- | --- |
+| Accelerate / brake, then reverse | Right trigger / left trigger |
+| Steer (pitch and roll in the air) | Left stick or D-pad |
+| Handbrake | A |
+| Tie or untie the tow rope | X |
+| Flip upright | Y |
+
+Online, use any gamepad, WASD or the arrow keys. In split-screen, the first gamepad drives Player 1 and the second drives Player 2, alongside the keyboard keys below.
+
+**Changing controls:** press **F11**, or click **Controls** in the net menu or the help overlay. Every driving action can be rebound: click a binding, then press the new key or button (Esc cancels). Each split-screen player has their own keyboard keys and gamepad buttons, and online there's one set. If the new key is already used by another of that player's actions, the two swap. If the other split-screen player uses it, you get a warning. **x** clears a binding, and there's **Reset** per action, per player and for everyone. Accelerate, brake, steer (both directions) and flip upright are required (marked \*): while one is unbound for a player's keyboard or gamepad, its row turns red, the screen says what's missing, and **Save** is greyed out. Closing the screen saves valid changes. If something required is still unbound, closing reverts to the last saved controls instead. Bindings are saved to `~/.config/unity3d/DefaultCompany/money-maker-friendslop/Controls.json`. A corrupt or unreadable file is ignored with a warning, and a required action the file leaves unbound gets its default back. The tables below are the defaults, and the F1 help overlay shows the current bindings.
+
+**Rumble:** crashes (scaled by how hard), hard landings, a wheel coming off, and the rope tying on or snapping all give a burst. Rough ground, sliding sideways, a loose wheel wobbling and a taut tow rope give a steady rumble. On/off, strength and test buttons are in the F10 panel, which also shows which controller rumble found. On Linux, rumble goes through the kernel's force feedback because Unity's Input System has none there. It needs read/write access to the controller's `/dev/input/event*` device, which desktop Linux grants to the logged-in user automatically.
+
+**Keyboard** (defaults). Split-screen:
+
+| | Player 1 (top) | Player 2 (bottom) |
+| --- | --- | --- |
+| Drive | WASD | Arrow keys |
+| Handbrake | Space | Right Ctrl |
+| Tie or untie the tow rope | E | Right Shift |
+| Flip upright | R | Backspace |
+
+Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F9 repairs everything, F1 hides the help, F10 opens the tuning panel and F11 opens the Controls screen. The F-keys and Escape can't be rebound.
+
+**Tuning:** press F10 in play mode, or in a Linux build, for sliders covering handling and the tow rope. Changes apply live to every car. **Save** writes `~/.config/unity3d/DefaultCompany/money-maker-friendslop/CarTuning.json`, and in the editor also `Assets/Settings/CarTuning.json`. The scene builder bakes that file into the car prefab, and so does **Downhill > Apply Saved Tuning To Car Prefab**.
+
+**What's on the mountain:** a brown trail that weaves down the slope. It's gentle at the top, steepest in the middle and flat at the bottom. Off-road is bumpy grass with groves of trees and boulders. There are two jumps on the trail, a ravine to the right of the trail through the middle section, and a pre-wrecked car on the trail about 150 m down, so there's something to tow.
+
+**How it works**
+
+- `CarController`: arcade raycast suspension. Damage in `CarDamageState` is read every physics tick: a bent axle adds toe so the car pulls and crabs, jammed steering weakens one direction, faded brakes are worst nose-down, and loose wheels wobble. A loose wheel can be knocked off and becomes a physics object. Input arrives as a `CarInputState` struct from the keyboard or the network. On network clients `Simulate` is off, and the car only shows what the host sends.
+- `CarDamage`: turns collision impulses into damage based on which corner was hit. `damageMultiplier` and `axleResistance` are hooks for mods such as the stripped interior and reinforced axles.
+- `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
+- `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage and the tow rope back to clients and tints each player's car a different colour.
+- `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
+- `NetSession`: Host, Join and Leave, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>` and `-port <n>` command-line flags.
+- Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.

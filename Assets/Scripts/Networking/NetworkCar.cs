@@ -1,0 +1,289 @@
+using System;
+using Downhill.CameraRig;
+using Downhill.Cars;
+using Downhill.Controls;
+using Downhill.Haptics;
+using Downhill.Towing;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace Downhill.Networking
+{
+    /// <summary>
+    /// Networks one car with the host simulating all physics.
+    /// <list type="bullet">
+    /// <item>The owner reads its keyboard and sends <see cref="CarInputState"/> to the host: axes unreliably and often, button presses reliably.</item>
+    /// <item>The host drives the car and syncs back position (NetworkTransform), damage and the tow rope.</item>
+    /// <item>Clients don't simulate their copy; they only show it.</item>
+    /// </list>
+    /// The host runs both towed cars together, so the rope can't fall out of sync between them.
+    /// </summary>
+    [RequireComponent(typeof(CarController))]
+    public class NetworkCar : NetworkBehaviour
+    {
+        public LocalCarInput.Scheme scheme = LocalCarInput.Scheme.Both;
+        [Tooltip("Tinted per player so the crew can tell cars apart.")]
+        public Renderer bodyRenderer;
+        public Color[] playerColors =
+        {
+            new Color(0.75f, 0.15f, 0.12f), new Color(0.15f, 0.35f, 0.75f),
+            new Color(0.2f, 0.6f, 0.25f), new Color(0.85f, 0.65f, 0.1f),
+        };
+        public Color unownedColor = new Color(0.45f, 0.3f, 0.18f); // rust, for the wreck
+        [Tooltip("Send the axes at least this often even when nothing changed, seconds. Covers lost packets.")]
+        public float inputResendInterval = 0.1f;
+
+        /// <summary>Damage packed for the network. Changes rarely, so it costs almost nothing.</summary>
+        public struct DamageSync : INetworkSerializable, IEquatable<DamageSync>
+        {
+            public float axleBend, steeringJam, brakeFade;
+            public float loose0, loose1, loose2, loose3;
+            public byte detachedMask;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+            {
+                s.SerializeValue(ref axleBend);
+                s.SerializeValue(ref steeringJam);
+                s.SerializeValue(ref brakeFade);
+                s.SerializeValue(ref loose0);
+                s.SerializeValue(ref loose1);
+                s.SerializeValue(ref loose2);
+                s.SerializeValue(ref loose3);
+                s.SerializeValue(ref detachedMask);
+            }
+
+            public bool Equals(DamageSync o) =>
+                axleBend == o.axleBend && steeringJam == o.steeringJam && brakeFade == o.brakeFade &&
+                loose0 == o.loose0 && loose1 == o.loose1 && loose2 == o.loose2 && loose3 == o.loose3 &&
+                detachedMask == o.detachedMask;
+
+            public override bool Equals(object obj) => obj is DamageSync o && Equals(o);
+            public override int GetHashCode() => HashCode.Combine(axleBend, steeringJam, brakeFade, loose0, loose1, loose2, loose3, detachedMask);
+
+            public static DamageSync From(CarDamageState d)
+            {
+                d.EnsureArrays();
+                byte mask = 0;
+                for (int i = 0; i < CarDamageState.WheelCount; i++) if (d.wheelDetached[i]) mask |= (byte)(1 << i);
+                return new DamageSync
+                {
+                    axleBend = d.axleBend, steeringJam = d.steeringJam, brakeFade = d.brakeFade,
+                    loose0 = d.wheelLoose[0], loose1 = d.wheelLoose[1], loose2 = d.wheelLoose[2], loose3 = d.wheelLoose[3],
+                    detachedMask = mask,
+                };
+            }
+        }
+
+        readonly NetworkVariable<DamageSync> damage = new NetworkVariable<DamageSync>();
+        readonly NetworkVariable<bool> towing = new NetworkVariable<bool>();
+        readonly NetworkVariable<NetworkObjectReference> towTarget = new NetworkVariable<NetworkObjectReference>();
+        readonly NetworkVariable<bool> towToFront = new NetworkVariable<bool>();
+        // Steering, so clients can turn the wheels they see. 8 bits is plenty for a visual.
+        readonly NetworkVariable<sbyte> steer = new NetworkVariable<sbyte>();
+
+        CarController car;
+        TowRope rope;
+        CarHaptics haptics;
+
+        // Owner side: what was last sent.
+        CarInputState lastSent;
+        float lastSendTime;
+        ushort sendSequence;
+
+        // Host side: newest axes received, so a late unreliable packet can't undo a newer one.
+        ushort lastReceivedSequence;
+        bool receivedAny;
+
+        void Awake()
+        {
+            car = GetComponent<CarController>();
+            rope = GetComponent<TowRope>();
+            haptics = GetComponent<CarHaptics>();
+        }
+
+        /// <summary>
+        /// Call on the host before Spawn() for a car that starts with state (the wreck), so the
+        /// first message clients get already has it. Set later, a joiner would see the change
+        /// happen (a wheel flying off) instead of a car that's already broken.
+        /// </summary>
+        public void PrimeStateBeforeSpawn()
+        {
+            if (car == null) car = GetComponent<CarController>();
+            damage.Value = DamageSync.From(car.damage);
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            // Fill in state before the spawn goes out, so joiners see damage that already exists
+            // (for example the wreck's missing wheel) as already there, not happening now.
+            if (IsServer) damage.Value = DamageSync.From(car.damage);
+
+            if (!IsServer)
+            {
+                car.Simulate = false;
+                damage.OnValueChanged += OnDamageChanged;
+                ApplyDamage(damage.Value, initial: true);
+                towing.OnValueChanged += OnTowChanged;
+                towTarget.OnValueChanged += OnTowChanged;
+                towToFront.OnValueChanged += OnTowChanged;
+                ApplyTowVisual();
+            }
+
+            if (bodyRenderer != null)
+            {
+                var block = new MaterialPropertyBlock();
+                Color c = NetworkObject.IsPlayerObject && playerColors.Length > 0
+                    ? playerColors[(int)(OwnerClientId % (ulong)playerColors.Length)]
+                    : unownedColor;
+                block.SetColor("_Color", c);
+                bodyRenderer.SetPropertyBlock(block);
+            }
+
+            if (haptics != null)
+            {
+                bool mine = IsOwner && NetworkObject.IsPlayerObject;
+                haptics.locallyDriven = mine;
+                haptics.gamepadSlot = DriverControls.AnyGamepad;
+                // Crashes and the rope happen on the host. Send their rumble to the player driving.
+                haptics.ForwardToOwner = IsServer && NetworkObject.IsPlayerObject && !mine ? (Action<float, float, float>)SendHapticPulse : null;
+            }
+
+            if (IsOwner && NetworkObject.IsPlayerObject)
+            {
+                var cam = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
+                if (cam != null) cam.SetTarget(car.Body);
+            }
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            damage.OnValueChanged -= OnDamageChanged;
+            towing.OnValueChanged -= OnTowChanged;
+            towTarget.OnValueChanged -= OnTowChanged;
+            towToFront.OnValueChanged -= OnTowChanged;
+        }
+
+        void OnTowChanged<T>(T previous, T current) => ApplyTowVisual();
+
+        void Update()
+        {
+            if (!IsSpawned) return;
+            // Only a player's own car: the host also owns the unowned wreck, and must not drive it.
+            if (IsOwner && NetworkObject.IsPlayerObject) SendInput();
+            if (!IsServer) car.CurrentSteer = steer.Value / 127f;
+            // The towed car may not have spawned here yet when the rope state arrived.
+            if (!IsServer && towing.Value && rope != null && !rope.IsAttached) ApplyTowVisual();
+        }
+
+        void FixedUpdate()
+        {
+            if (!IsSpawned || !IsServer) return;
+
+            // Setting a NetworkVariable to an equal value sends nothing, so this is cheap.
+            damage.Value = DamageSync.From(car.damage);
+            steer.Value = (sbyte)Mathf.RoundToInt(Mathf.Clamp(car.CurrentSteer, -1f, 1f) * 127f);
+            bool tied = rope != null && rope.IsAttached && rope.Towed != null && rope.Towed.TryGetComponent<NetworkObject>(out _);
+            towing.Value = tied;
+            if (tied)
+            {
+                towTarget.Value = rope.Towed.GetComponent<NetworkObject>();
+                towToFront.Value = rope.TowedHitch == rope.Towed.frontHitch;
+            }
+        }
+
+        // ---------- Input: owner to host ----------
+
+        void SendInput()
+        {
+            CarInputState s = DriverControls.Read(scheme, DriverControls.AnyGamepad);
+
+            if (IsServer)
+            {
+                car.SetInput(s); // host drives its own car directly, no round trip
+                return;
+            }
+
+            if (s.towPressed || s.resetPressed) SubmitButtonsRpc(s.towPressed, s.resetPressed);
+
+            bool changed = s.throttle != lastSent.throttle || s.steer != lastSent.steer || s.handbrake != lastSent.handbrake;
+            if (changed || Time.unscaledTime - lastSendTime >= inputResendInterval)
+            {
+                SubmitAxesRpc(++sendSequence, s.throttle, s.steer, s.handbrake);
+                lastSent = s;
+                lastSendTime = Time.unscaledTime;
+            }
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
+        void SubmitAxesRpc(ushort sequence, float throttle, float steer, bool handbrake)
+        {
+            // Drop packets older than the newest one seen (with wrap-around).
+            if (receivedAny && (short)(sequence - lastReceivedSequence) <= 0) return;
+            receivedAny = true;
+            lastReceivedSequence = sequence;
+
+            car.SetInput(new CarInputState
+            {
+                throttle = Sanitize(throttle),
+                steer = Sanitize(steer),
+                handbrake = handbrake,
+            });
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitButtonsRpc(bool tow, bool reset)
+        {
+            CarInputState s = car.Input;
+            s.towPressed = tow;
+            s.resetPressed = reset;
+            car.SetInput(s);
+        }
+
+        void SendHapticPulse(float low, float high, float seconds) =>
+            HapticPulseRpc((byte)(Mathf.Clamp01(low) * 255f), (byte)(Mathf.Clamp01(high) * 255f), (byte)Mathf.Clamp(seconds * 100f, 1f, 255f));
+
+        // Unreliable: a lost rumble isn't worth resending late.
+        [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
+        void HapticPulseRpc(byte low, byte high, byte centiseconds)
+        {
+            if (haptics != null) haptics.PulseLocal(low / 255f, high / 255f, centiseconds / 100f);
+        }
+
+        static float Sanitize(float v) => float.IsNaN(v) ? 0f : Mathf.Clamp(v, -1f, 1f);
+
+        // ---------- State: host to clients ----------
+
+        void OnDamageChanged(DamageSync previous, DamageSync current) => ApplyDamage(current, initial: false);
+
+        void ApplyDamage(DamageSync s, bool initial)
+        {
+            var d = car.damage;
+            d.EnsureArrays();
+            d.axleBend = s.axleBend;
+            d.steeringJam = s.steeringJam;
+            d.brakeFade = s.brakeFade;
+            d.wheelLoose[0] = s.loose0;
+            d.wheelLoose[1] = s.loose1;
+            d.wheelLoose[2] = s.loose2;
+            d.wheelLoose[3] = s.loose3;
+
+            for (int i = 0; i < CarDamageState.WheelCount; i++)
+            {
+                bool gone = (s.detachedMask & (1 << i)) != 0;
+                if (!gone || car.IsDetached(i)) continue;
+                // Gone before we joined: just hide it. Gone just now: let it fly off.
+                if (initial) car.HideWheel(i);
+                else car.DetachWheel(i);
+            }
+        }
+
+        void ApplyTowVisual()
+        {
+            if (rope == null) return;
+            if (towing.Value && towTarget.Value.TryGet(out NetworkObject target) && target.TryGetComponent(out CarController other))
+                rope.ShowRemote(other, towToFront.Value ? other.frontHitch : other.rearHitch);
+            else
+                rope.ShowRemote(null, null);
+        }
+    }
+}

@@ -1,0 +1,99 @@
+# Tech notes
+
+Technical decisions and research for the downhill delivery game. The game design is in [DesignSpec.md](DesignSpec.md).
+
+Last updated: 2026-12-19
+
+## Decided
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Engine | Unity 6.7 (6000.7.1f1) | Already installed and used to create the project |
+| Main platform | Linux, native build (not Windows through Proton) | It's the main OS for development and play |
+| Render pipeline | Built-in | No packages installed yet; it keeps the prototype simple |
+| Input | Input System 6.7.0 and the legacy Input Manager ("Both") | Gamepads come from the Input System, and the keyboard still uses legacy `Input`. Everything ends up in one `CarInputState` struct (`DriverControls`) |
+| Rumble | Linux kernel evdev force feedback on Linux; Input System `SetMotorSpeeds` elsewhere; Steam Input later | Unity's Input System has no rumble on Linux (its gamepad-haptics docs list only Windows, macOS, consoles and mobile) |
+| Scripting backend | Mono | It's the only Linux backend installed. IL2CPP needs the "Linux Build Support (IL2CPP)" module |
+| Linux graphics | Vulkan, with OpenGL Core as a fallback | Vulkan is the modern default, and OpenGL covers older drivers |
+| Car physics | Raycast suspension on a Rigidbody, not WheelColliders | Easier to tune for floaty arcade handling, and damage just changes parameters |
+| Tow rope | `ConfigurableJoint` with a soft linear limit | Goes slack inside its length, stretches past it, and can snap |
+| Netcode | Netcode for GameObjects 3.2.1 over Unity Transport, with Steam to come (decided 2026-12-19) | Certain to work on Linux, free, and bundled with this editor, so everything can be installed and compile-checked here |
+| Network model | Host-authoritative physics | The host simulates both ends of a tow rope, so the rope can't desync. Clients feel their ping as steering lag |
+
+## Linux build
+
+- `Tools/check-compile.sh` compiles every script with the Roslyn compiler that ships inside the Unity editor, as both the Linux player and the editor. It needs no license, so run it after any code change. It's not a full Unity compile: there are no packages, asmdefs or Unity analyzers.
+- `Tools/build-linux.sh [-dev]` builds headless to `Builds/Linux/money-maker-friendslop.x86_64`. The same build is in the editor under **Downhill > Build Linux Player**. It needs an activated license.
+- `BuildScript.ApplyLinuxPlayerSettings()` enforces these on every build:
+  - **Run in background: on.** A host that pauses when unfocused freezes everyone else's game.
+  - **Resizable window, borderless fullscreen.**
+  - **Mono backend, and Vulkan then OpenGL Core.**
+- Linux filesystems are case-sensitive, so asset paths in code must match file names exactly.
+- Any third-party SDK (networking, voice, Steam) must be checked for Linux and Mono support before we commit to it.
+
+## Gamepads and rumble on Linux
+
+- **Gamepad input** goes through the Input System, which reads gamepads on Linux through SDL. Xbox, PS4, PS5 (USB, Unity 6000.4 and later) and Switch Pro pads are supported. A PS5 pad may need a udev rule for `hidraw` access to get its PS5-specific features; without it, it still works as a standard gamepad. See the Input System's `supported-devices-reference.md`.
+- **Rumble** (`Haptics/Linux/Evdev.cs`) uses the kernel's `FF_RUMBLE`: open `/dev/input/eventN`, upload a 250 ms effect with `EVIOCSFF`, play it by writing an `EV_FF` event, and refresh it every 100 ms while rumbling. If the game hangs, rumble stops by itself within 250 ms, and closing the device erases the effect.
+- **Finding the right device:** controllers with rumble are found through sysfs (`/sys/class/input/event*/device/capabilities/ff` has bit 0x50 set). Each one is matched to a Unity gamepad by name, falling back to plug-in order. With one controller there's nothing to match.
+- **Permissions:** systemd's `uaccess` rule gives the logged-in user access to joystick devices. If rumble reports "no permission", that rule is missing on the machine. Adding the user to the `input` group, or a udev rule with `TAG+="uaccess"`, fixes it.
+- **Tests:** `Tools/run-tests.sh` checks the struct layouts (`ff_effect` is 48 bytes, the rumble union is at offset 16, `input_event` is 24 bytes) and the ioctl numbers against `<linux/input.h>`, plus the sysfs parsing. It also calls into the real libc.
+- **Steam Input:** Steamworks' `TriggerVibration` also rumbles on Linux, including on the Steam Deck, but only when the game runs under Steam. It's planned as an extra backend once Steam is in.
+
+## Input and rebinding
+
+- **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F10 debug keys. Active Input Handling stays "Both".
+- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` per player with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake and Tow are optional.
+- **Three profiles** (`Controls/ControlBindings.cs`): Player 1 (WASD and the first gamepad), Player 2 (arrows and the second gamepad), and Online (WASD and arrows, plus whichever gamepad was used last). Split-screen players don't steal each other's pads because each asset's `devices` is set to the keyboard plus that player's gamepad. They share the keyboard, and their bindings keep them apart.
+- **Binding IDs are fixed** (`BindingRules.StableId`, an MD5 of a name like `Steer/kb-wasd/negative`). `LoadBindingOverridesFromJson` matches overrides to bindings by ID only, and a binding made in code gets a new random ID on every run, so saved rebinds wouldn't load without fixed IDs. Don't rename those slot names, or saved rebinds stop matching.
+- **The steering curve** (`sign(x)*|x|^1.6`) is a custom processor, `SteerCurveProcessor`, on the stick binding only. The D-pad and keys stay linear, and the curve stays on that binding when it's rebound.
+- **One-shots:** tow and flip use `WasPressedThisFrame()`, read from `Update`. That relies on the default update mode (dynamic update).
+- **Rebinding** uses `PerformInteractiveRebinding` with the action map disabled, Escape to cancel, and the mouse, pointer, F-keys and Escape excluded. Keyboard bindings only accept keys, and gamepad bindings only accept gamepad controls. If the new control is used by another of the same player's bindings in the same family, the two swap. If the other split-screen player's keyboard uses it, the rebind goes through and the screen shows a warning.
+- **Saving:** `~/.config/unity3d/DefaultCompany/money-maker-friendslop/Controls.json` (`Application.persistentDataPath`) holds a versioned envelope, `{"format":"downhill-controls","version":1,"profiles":{"P1":"<SaveBindingOverridesAsJson>",...}}`. It's written to a `.tmp` file and swapped in. The envelope parser (`ControlsFile.cs`) is plain C#. A corrupt, foreign or newer-version file is ignored with a warning, and defaults are used. If one profile's overrides fail to load, that profile falls back to defaults.
+- **Required bindings:** `BindingRules.FindMissing` (plain C#, tested) checks each player's keyboard and gamepad separately. A path that is empty or `<none>` is unbound. A composite with an empty part (steer left) doesn't count, but another complete binding for the same action does (for example the D-pad when the stick is cleared, or the arrows online). Save is refused while anything required is missing, so the file on disk is always drivable. Closing the Controls screen saves valid changes, and if anything is invalid it reverts to the last saved controls. On load, a required action the file leaves unbound gets its defaults back, for that action and device only, with a warning.
+
+## Status
+
+- As of 2026-12-19, the Unity license isn't activated. `Unity -batchmode` fails with "No valid Unity Editor license found", so nothing has run in play mode or been built yet.
+- All scripts pass `Tools/check-compile.sh` with no errors and no warnings.
+- A review agent found no compile errors. It did find tuning and logic bugs (downforce, rolling resistance, the wreck rolling away, prefab overrides not saving), and those are fixed.
+
+## Networking
+
+**Decided:** Netcode for GameObjects (NGO) 3.2.1 with Steam. Photon was also considered (see below), but its Linux support was less certain.
+
+**NGO 3 notes**, from reading the package source bundled with the editor:
+- NGO 3.x needs Unity 6000.7 and brings in Netcode for Entities, plus Entities, Burst and Collections, as dependencies.
+- The transport's built-in latency simulator is removed in 3.x (`SetDebugSimulatorParameters` is a compile error). Unity points to the Multiplayer Tools package, whose version 2.2.12 is listed for 6.7. We use the Linux kernel's `netem` instead (`Tools/lag.sh`), which adds real lag to any build.
+- `[ServerRpc]` is replaced by `[Rpc(SendTo.Server, InvokePermission = ...)]`.
+- `Object.GetInstanceID()` is a compile error in Unity 6.7. Use `GetEntityId` or your own IDs.
+- `Tools/check-compile.sh` type-checks networking code against signature stubs copied from the 3.2.1 source (`Tools/compile-stubs`). It doesn't run NGO's code generator, so some RPC and NetworkVariable rule violations only show up in Unity.
+
+**How the model works:**
+- The host simulates every car. Clients send `CarInputState`: axes as unreliable RPCs with a sequence number, button presses as reliable RPCs.
+- Positions sync through NetworkTransform (server authority), and NetworkRigidbody makes client copies kinematic. Damage and the tow rope sync through NetworkVariables.
+- The cost is a little steering lag for clients, which floaty handling hides.
+
+**Steam (next):** Unity 6.7's built-in `com.unity.steam.platform` package only adds Steam build profiles. It has no lobbies, peer-to-peer networking or voice. Those need Steamworks.NET (which supports Linux) and a community Steam transport for NGO. Testing can use Valve's shared test App ID 480. A real App ID costs the Steam Direct fee.
+
+### Photon (considered, not chosen)
+
+| | Linux support | Notes |
+| --- | --- | --- |
+| Fusion 2 (netcode) | Not on any official platform list found. Photon's BR200 sample builds and runs on Linux and has a Linux dedicated server. | Very likely works, since Unity builds it like any other package, but needs a Linux test build to confirm. Its client prediction could make towing feel better for clients than host-only physics. Free only up to a player limit, and it ties us to Photon's servers. |
+| Voice 2 (proximity voice and CB radio) | Listed as supported in the current docs. | The docs say Mono is "not fully supported". Older forum threads report a missing Opus library (`DllNotFoundException: opus_egpv`) on Linux. This may push us to IL2CPP. |
+
+Sources:
+- [Photon Fusion BR200 sample (Linux build)](https://doc.photonengine.com/fusion/v2/game-samples/br200/download)
+- [Photon Fusion 2 announcement](https://blog.photonengine.com/?p=5407)
+- [Photon Voice 2 intro (supported platforms)](https://doc.photonengine.com/voice)
+- [Photon Voice version history](https://doc.photonengine.com/voice/v2/reference/version-history)
+- [Photon forum: opus DllNotFoundException](https://forum.photonengine.com/discussion/comment/55571)
+- [Unity Linux manual](https://docs.unity.com/en-us/engine/6000.3/manual/platform-specific/linux)
+
+## Not done yet
+
+- On-foot play, cargo, economy, garage, procedural mountains. Only towing, driving and damage exist.
+- Smashed windshield, a door hanging off, and lost mods from the damage table.
+- Wheelbase presets and mods. `CarDamage` has `damageMultiplier` and `axleResistance` hooks ready for them.
+- Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.

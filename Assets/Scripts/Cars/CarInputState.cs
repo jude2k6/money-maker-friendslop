@@ -1,0 +1,26 @@
+using System;
+
+namespace Downhill.Cars
+{
+    /// <summary>
+    /// Everything a driver can do in one tick. Kept as a plain struct so the same data can come
+    /// from the local keyboard, a network client, or a bot.
+    /// </summary>
+    [Serializable]
+    public struct CarInputState
+    {
+        /// <summary>-1..1. Forward drives, back brakes then reverses.</summary>
+        public float throttle;
+
+        /// <summary>-1..1. Negative is left.</summary>
+        public float steer;
+
+        public bool handbrake;
+
+        /// <summary>One-shot: attach or detach the tow rope.</summary>
+        public bool towPressed;
+
+        /// <summary>One-shot: flip the car upright where it is.</summary>
+        public bool resetPressed;
+    }
+}

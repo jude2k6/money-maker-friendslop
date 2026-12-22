@@ -1,0 +1,59 @@
+using Downhill.Cars;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace Downhill.Controls
+{
+    /// <summary>
+    /// Driving input for one player, keyboard and gamepad together, so either works at any moment.
+    /// All of it goes through the Input System actions in <see cref="DriverProfile"/>, so every
+    /// driving control can be rebound in the Controls screen (F11). Defaults:
+    /// <list type="bullet">
+    /// <item>Keyboard: WASD, Space handbrake, E tow, R flip (Player 1); arrows, Right Ctrl, Right Shift, Backspace (Player 2).</item>
+    /// <item>Gamepad (Xbox names; PlayStation and Switch pads use the same positions): RT accelerate,
+    /// LT brake then reverse, left stick or D-pad steer, A handbrake, X tow rope, Y flip upright.</item>
+    /// </list>
+    /// </summary>
+    public static class DriverControls
+    {
+        /// <summary>Gamepad slot for "whichever gamepad was used last", for a player alone on their machine.</summary>
+        public const int AnyGamepad = -1;
+
+        /// <summary>Stick steering response: 1 is linear, higher gives finer control near the centre. Read live by <see cref="SteerCurveProcessor"/>.</summary>
+        public static float SteerCurve = 1.6f;
+
+        /// <summary>
+        /// This frame's input for the player who drives with these keys and this gamepad slot.
+        /// Tow and flip are one-shots: true on exactly the frame the control is pressed, so call
+        /// this from Update, once per car per frame.
+        /// </summary>
+        public static CarInputState Read(LocalCarInput.Scheme keys, int gamepadSlot)
+        {
+#if ENABLE_INPUT_SYSTEM
+            return ControlBindings.For(keys).Read(GamepadFor(gamepadSlot));
+#else
+            return default;
+#endif
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        /// <summary>The gamepad for a slot: AnyGamepad for the last one used, or 0, 1, ... for split-screen players.</summary>
+        public static Gamepad GamepadFor(int slot)
+        {
+            if (slot < 0) return Gamepad.current;
+            var all = Gamepad.all;
+            return slot < all.Count ? all[slot] : null;
+        }
+
+        /// <summary>Live help line for one player's keyboard, e.g. "W accelerate, S brake/reverse, A/D steer, ...".</summary>
+        public static string KeyboardHelp(LocalCarInput.Scheme keys) => ControlBindings.For(keys).Describe(DeviceFamily.Keyboard);
+
+        /// <summary>Live help line for one player's gamepad.</summary>
+        public static string GamepadHelp(LocalCarInput.Scheme keys) => "Gamepad: " + ControlBindings.For(keys).Describe(DeviceFamily.Gamepad);
+#else
+        public static string KeyboardHelp(LocalCarInput.Scheme keys) => "driving needs the Input System package";
+        public static string GamepadHelp(LocalCarInput.Scheme keys) => "";
+#endif
+    }
+}

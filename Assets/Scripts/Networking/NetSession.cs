@@ -1,0 +1,195 @@
+using System;
+using Downhill.Cars;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Downhill.Networking
+{
+    /// <summary>
+    /// Hosting and joining for the network test: a small on-screen menu, a 4-player cap,
+    /// spawn points on the trail, and a parked wreck spawned by the host. Command-line flags
+    /// let two Linux instances connect without touching the menu:
+    ///   game.x86_64 -host [-port 7777]
+    ///   game.x86_64 -join 127.0.0.1 [-port 7777]
+    /// </summary>
+    [RequireComponent(typeof(NetworkManager))]
+    public class NetSession : MonoBehaviour
+    {
+        public const int MaxPlayers = 4;
+
+        public Transform[] spawnPoints = new Transform[0];
+        [Tooltip("Where the host leaves a broken, parked car for players to tow.")]
+        public Transform wreckPoint;
+        public string address = "127.0.0.1";
+        public ushort port = 7777;
+        [Tooltip("Scene the menu's split-screen button loads.")]
+        public string splitScreenScene = "TowTest";
+
+        NetworkManager net;
+        UnityTransport transport;
+        string portText;
+        string status = "";
+        int nextSpawn;
+
+        void Awake()
+        {
+            net = GetComponent<NetworkManager>();
+            transport = GetComponent<UnityTransport>();
+            portText = port.ToString();
+        }
+
+        void Start()
+        {
+            net.ConnectionApprovalCallback = Approve;
+            net.OnServerStarted += OnServerStarted;
+            net.OnClientDisconnectCallback += OnClientDisconnect;
+
+            string[] args = Environment.GetCommandLineArgs();
+            if (TryArg(args, "-port", out string p) && ushort.TryParse(p, out ushort parsed)) { port = parsed; portText = p; }
+            if (TryArg(args, "-join", out string ip)) { address = ip; Join(); }
+            else if (Array.IndexOf(args, "-host") >= 0) Host();
+        }
+
+        void OnDestroy()
+        {
+            if (net == null) return;
+            net.OnServerStarted -= OnServerStarted;
+            net.OnClientDisconnectCallback -= OnClientDisconnect;
+        }
+
+        public void Host()
+        {
+            nextSpawn = 0; // before StartHost: the host's own approval runs inside it
+            // Force our values over the transport's own -port/-ip command-line handling.
+            transport.SetConnectionData(true, "127.0.0.1", port, "0.0.0.0"); // listen on every interface so LAN friends can join
+            status = net.StartHost() ? $"Hosting on port {port}" : "Couldn't start the host. Is the port in use?";
+        }
+
+        public void Join()
+        {
+            transport.SetConnectionData(true, address, port);
+            status = net.StartClient() ? $"Connecting to {address}:{port}..." : "Couldn't start the client.";
+        }
+
+        public void Leave()
+        {
+            net.Shutdown();
+            status = "Disconnected";
+        }
+
+        void OpenSplitScreen()
+        {
+            // NetworkManager survives scene loads, so remove it or its menu follows us there.
+            Destroy(gameObject);
+            SceneManager.LoadScene(splitScreenScene);
+        }
+
+        // Host side: who gets in, and where they start.
+        void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
+        {
+            if (net.ConnectedClientsIds.Count >= MaxPlayers)
+            {
+                response.Approved = false;
+                response.Reason = $"The crew is full ({MaxPlayers} players).";
+                return;
+            }
+
+            response.Approved = true;
+            response.CreatePlayerObject = true;
+            Transform sp = FreeSpawnPoint();
+            if (sp != null)
+            {
+                response.Position = sp.position;
+                response.Rotation = sp.rotation;
+            }
+        }
+
+        /// <summary>
+        /// The first spawn point with no car near it, so a player who rejoins doesn't land on
+        /// someone. Approvals in the same frame can't see each other's cars yet, so it also
+        /// rotates through the points.
+        /// </summary>
+        Transform FreeSpawnPoint()
+        {
+            if (spawnPoints.Length == 0) return null;
+            for (int n = 0; n < spawnPoints.Length; n++)
+            {
+                Transform sp = spawnPoints[(nextSpawn + n) % spawnPoints.Length];
+                bool taken = false;
+                foreach (var car in CarController.All)
+                    if (car != null && (car.transform.position - sp.position).sqrMagnitude < 9f) { taken = true; break; }
+                if (taken) continue;
+                nextSpawn = (nextSpawn + n + 1) % spawnPoints.Length;
+                return sp;
+            }
+            return spawnPoints[nextSpawn++ % spawnPoints.Length]; // all crowded: best effort
+        }
+
+        void OnServerStarted()
+        {
+            if (wreckPoint == null || net.NetworkConfig.PlayerPrefab == null) return;
+
+            var wreck = Instantiate(net.NetworkConfig.PlayerPrefab, wreckPoint.position, wreckPoint.rotation);
+            wreck.name = "Wreck";
+            var car = wreck.GetComponent<CarController>();
+            car.damage.EnsureArrays();
+            car.damage.axleBend = 0.6f;
+            car.damage.wheelLoose[0] = 0.8f;
+            car.damage.wheelDetached[3] = true;
+            car.parked = true;
+            wreck.GetComponent<NetworkCar>().PrimeStateBeforeSpawn();
+            wreck.GetComponent<NetworkObject>().Spawn(destroyWithScene: true); // owned by the host, nobody drives it
+        }
+
+        void OnClientDisconnect(ulong clientId)
+        {
+            // On a client, this fires for ourselves when the host goes away or rejects us.
+            if (!net.IsServer && clientId == net.LocalClientId)
+                status = string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected from the host" : net.DisconnectReason;
+        }
+
+        void OnGUI()
+        {
+            GUILayout.BeginArea(new Rect(10, Screen.height - 150, 420, 140), GUI.skin.box);
+
+            if (!net.IsListening)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Address", GUILayout.Width(60));
+                address = GUILayout.TextField(address, GUILayout.Width(160));
+                GUILayout.Label("Port", GUILayout.Width(32));
+                portText = GUILayout.TextField(portText, GUILayout.Width(60));
+                if (ushort.TryParse(portText, out ushort p)) port = p;
+                GUILayout.EndHorizontal();
+
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Host")) Host();
+                if (GUILayout.Button("Join")) Join();
+                if (!string.IsNullOrEmpty(splitScreenScene) && GUILayout.Button("Split-screen test")) OpenSplitScreen();
+#if ENABLE_INPUT_SYSTEM
+                if (GUILayout.Button("Controls")) Downhill.Controls.ControlsScreen.Toggle();
+#endif
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                string role = net.IsHost ? "Host" : "Client";
+                string rtt = net.IsHost ? "" : $"  ping {transport.GetCurrentRtt(NetworkManager.ServerClientId)} ms";
+                GUILayout.Label($"{role}  players {net.ConnectedClientsIds.Count}/{MaxPlayers}{rtt}");
+                if (GUILayout.Button("Leave")) Leave();
+            }
+
+            if (status.Length > 0) GUILayout.Label(status);
+            GUILayout.EndArea();
+        }
+
+        static bool TryArg(string[] args, string name, out string value)
+        {
+            int i = Array.IndexOf(args, name);
+            value = i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+            return value != null;
+        }
+    }
+}
