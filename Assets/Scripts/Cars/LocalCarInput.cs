@@ -39,6 +39,7 @@ namespace Downhill.Cars
             // The scene builder sets the slot after Awake has run in the editor, so re-apply it.
             var haptics = GetComponent<CarHaptics>();
             if (haptics != null) haptics.gamepadSlot = gamepadSlot;
+            if (TryGetComponent(out CarPaint paint)) paint.Claim(scheme.ToString());
         }
 
         void Update()

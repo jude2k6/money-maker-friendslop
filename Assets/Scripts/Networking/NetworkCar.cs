@@ -83,6 +83,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<sbyte> steer = new NetworkVariable<sbyte>();
 
         readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
+        readonly NetworkVariable<ulong> paintJob = new NetworkVariable<ulong>();
 
         CarController car;
         CarLights lights;
@@ -143,6 +144,14 @@ namespace Downhill.Networking
                 paint.Color = NetworkObject.IsPlayerObject && playerColors.Length > 0
                     ? playerColors[(int)(OwnerClientId % (ulong)playerColors.Length)]
                     : unownedColor;
+                paintJob.OnValueChanged += OnPaintChanged;
+                if (IsOwner && NetworkObject.IsPlayerObject)
+                {
+                    paint.Claim("Online");
+                    paint.Repainted += SendPaint;
+                    SendPaint(paint.Job);
+                }
+                else paint.Job = new PaintJob(paintJob.Value);
             }
 
             if (haptics != null)
@@ -169,6 +178,8 @@ namespace Downhill.Networking
             towTarget.OnValueChanged -= OnTowChanged;
             towToFront.OnValueChanged -= OnTowChanged;
             lightsOn.OnValueChanged -= OnLightsChanged;
+            paintJob.OnValueChanged -= OnPaintChanged;
+            if (paint != null) paint.Repainted -= SendPaint;
             if (radio != null) radio.Transmit = null;
         }
 
@@ -176,6 +187,21 @@ namespace Downhill.Networking
         {
             if (lights != null) lights.On = current;
         }
+
+        void OnPaintChanged(ulong previous, ulong current)
+        {
+            // The owner already shows its latest choice, and an older one may still be on its way back.
+            if (paint != null && !paint.IsMine) paint.Job = new PaintJob(current);
+        }
+
+        void SendPaint(PaintJob job)
+        {
+            if (IsServer) paintJob.Value = job.packed;
+            else SubmitPaintRpc(job.packed);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitPaintRpc(ulong packed) => paintJob.Value = new PaintJob(packed).Checked().packed;
 
         void OnTowChanged<T>(T previous, T current) => ApplyTowVisual();
 

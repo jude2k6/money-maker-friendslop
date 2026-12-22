@@ -89,7 +89,7 @@ namespace Downhill.Debugging
                 if (GUILayout.Button("Controls (F11): change any driving key or button", GUILayout.Width(360))) ControlsScreen.Toggle();
 #endif
                 GUILayout.Label("Debug (P1): F2/F3 bend axle L/R, F4 jam steering, F5 fade brakes,\n" +
-                                "F6 loosen front-left wheel, F7 knock off front-right wheel, F8 next test load, F9 repair, F1 hide help, F10 tuning panel, F11 controls", style);
+                                "F6 loosen front-left wheel, F7 knock off front-right wheel, F8 next test load, F9 repair, F1 hide help, F10 tuning panel, F11 controls, F12 paint shop", style);
             }
             GUILayout.EndArea();
         }
