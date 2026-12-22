@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Haptics;
 using Downhill.Radio;
+using Downhill.Rules.Garage;
 using UnityEngine;
 
 namespace Downhill.Debugging
@@ -12,6 +14,7 @@ namespace Downhill.Debugging
     /// In-game sliders for handling and the tow rope, applied live to every car. Works in a
     /// Linux build where there is no inspector. Save writes JSON to the player's data folder,
     /// and in the editor also to Assets/Settings so the scene builder and git pick it up.
+    /// Builds from the garage can be tried on one car at a time; the sliders tune the car underneath them.
     /// Toggle with F10.
     /// </summary>
     public class TuningPanel : MonoBehaviour
@@ -28,6 +31,7 @@ namespace Downhill.Debugging
         const int WindowId = 0x7475; // any id unique among OnGUI windows
 
         CarTuning tuning;
+        readonly HashSet<CarController> tuned = new HashSet<CarController>();
         Rect window = new Rect(0, 0, 380, 640);
         Vector2 scroll;
         string status = "";
@@ -46,6 +50,10 @@ namespace Downhill.Debugging
             if (Input.GetKeyDown(KeyCode.F10)) visible = !visible;
 #endif
             if (tuning == null && CarController.All.Count > 0) tuning = CarTuning.From(CarController.All[0]);
+            if (tuning == null) return;
+            // Online, cars turn up long after the saved tuning was loaded.
+            foreach (var car in CarController.All)
+                if (tuned.Add(car)) tuning.ApplyTo(car);
         }
 
         void OnGUI()
@@ -59,6 +67,8 @@ namespace Downhill.Debugging
             var t = tuning;
             bool changed = false;
             scroll = GUILayout.BeginScrollView(scroll);
+
+            BuildSection();
 
             Section("Body");
             changed |= Slider("Mass (kg)", ref t.mass, 400f, 3000f);
@@ -129,6 +139,38 @@ namespace Downhill.Debugging
             if (status.Length > 0) GUILayout.Label(status);
 
             GUI.DragWindow();
+        }
+
+        CarController buildCar;
+
+        void BuildSection()
+        {
+            Section("Try a build (not saved)");
+            var cars = CarController.All;
+            if (buildCar == null && cars.Count > 0) buildCar = cars[0];
+            if (buildCar == null || !buildCar.TryGetComponent(out CarFitter fitter)) return;
+            if (!buildCar.Simulate)
+            {
+                GUILayout.Label("Only the host can change builds.");
+                return;
+            }
+
+            int index = 0;
+            for (int i = 0; i < cars.Count; i++) if (cars[i] == buildCar) index = i;
+            if (GUILayout.Button($"Car {index + 1} of {cars.Count}: {buildCar.name}  (next)")) buildCar = cars[(index + 1) % cars.Count];
+
+            CarBuild build = fitter.Build;
+            build.Wheelbase = (Wheelbase)GUILayout.Toolbar((int)build.Wheelbase, Enum.GetNames(typeof(Wheelbase)));
+            bool full = build.ModCount >= CarFitter.Config.modSlots;
+            foreach (var mod in CarFitter.Config.mods)
+            {
+                bool has = build.Has(mod.kind);
+                GUI.enabled = has || !full;
+                if (GUILayout.Toggle(has, mod.name) != has) build = has ? build.Without(mod.kind) : build.With(mod.kind);
+            }
+            GUI.enabled = true;
+            if (GUILayout.Button("Back to stock")) build = default;
+            fitter.Build = build;
         }
 
         static void TestRumble(float low, float high)

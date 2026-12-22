@@ -15,7 +15,7 @@ namespace Downhill.Rules.Garage
 
     /// <summary>
     /// How a car drives with its wheelbase and mods. The defaults are the stock medium car and match
-    /// CarTuning; glue code should fill them from the real tuning before calling GarageRules.Stats.
+    /// CarTuning; CarFitter fills them from the real tuning before working out a build.
     /// </summary>
     [Serializable]
     public class CarBuildStats
@@ -45,19 +45,24 @@ namespace Downhill.Rules.Garage
         public float damageMultiplier = 1f;
         public float axleResistance = 1f;
 
-        // Nothing on the car reads these yet.
-
-        /// <summary>Metres between the axles. There is no such field: it comes from the wheels' localPosition.z.</summary>
-        public float wheelbase = 2.6f;
-        /// <summary>Multiplies grip on gravel, mud and snow. The car doesn't know its surface yet.</summary>
+        // Same names as CarController.
+        public float wheelRadius = 0.35f;
+        /// <summary>Multiplies grip on gravel, mud and snow. Does nothing until the terrain sets CarController.SurfaceUnder.</summary>
         public float looseSurfaceGrip = 1f;
-        /// <summary>1 is stock, lower tips over sooner. Partly covered by centerOfMassHeight.</summary>
+        /// <summary>1 is stock, lower tips over sooner. On top of whatever centerOfMassHeight does.</summary>
         public float rolloverResistance = 1f;
-        /// <summary>Multiplies pulling ability. TowRope.ropeSpring and breakForce are the closest fields.</summary>
+
+        /// <summary>Metres between the axles. CarFitter moves the wheels' localPosition.z to match.</summary>
+        public float wheelbase = 2.6f;
+        /// <summary>Multiplies the tow rope's ropeSpring and breakForce.</summary>
         public float towStrength = 1f;
+
+        // Nothing on the car reads this yet.
+
         /// <summary>Cargo slots, until the cargo rules settle what a car can carry.</summary>
         public int cargoCapacity = 2;
 
+        /// <summary>Only RocketMisfires does anything on the car so far.</summary>
         public CarQuirks quirks;
 
         /// <summary>The build's mass and balance with its mods and no cargo.</summary>

@@ -57,6 +57,8 @@ namespace Downhill.Cargo
         /// <summary>Finds a full or an empty slot: the boot first for someone standing behind the car, and otherwise the roof.</summary>
         public bool Find(bool full, Vector3 from, out int slot)
         {
+            slot = 0;
+            if (!full && IsFull) return false;
             bool back = IsAtBack(from);
             for (int i = 0; i < slots.Length; i++)
             {
@@ -65,6 +67,18 @@ namespace Downhill.Cargo
             }
             slot = 0;
             return false;
+        }
+
+        /// <summary>Some builds have room for less than the car has places. Cargo already on stays on.</summary>
+        bool IsFull
+        {
+            get
+            {
+                if (!TryGetComponent(out CarFitter fitter) || !fitter.IsReady) return false;
+                int count = 0;
+                foreach (var cargo in stowed) if (cargo != null) count++;
+                return count >= fitter.Stats.cargoCapacity;
+            }
         }
 
         /// <summary>Where the bottom of an item goes, in the car's space.</summary>

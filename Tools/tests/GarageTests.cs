@@ -76,6 +76,8 @@ static class GarageTests
     public static int Run()
     {
         Builds();
+        PackedBuilds();
+        Misfires();
         BuyingAndSelling();
         FittingAndSwapping();
         OnTheMountain();
@@ -136,6 +138,60 @@ static class GarageTests
         Refused(GarageResult.InvalidRequest, () => rules.ChangeWheelbase(ann, wallet, Wheelbase.Medium, GaragePlace.Base), "changing to the same wheelbase isn't charged");
         Refused(GarageResult.InvalidRequest, () => rules.ChangeWheelbase(ann, wallet, (Wheelbase)9, GaragePlace.Base), "a made-up wheelbase");
         Check(rules.ChangeWheelbase(ann, wallet, Wheelbase.Long, GaragePlace.Base) == GarageResult.Ok && ann.wheelbase == Wheelbase.Long && wallet.balance == 0, "wheelbase changes at the base");
+    }
+
+    static void PackedBuilds()
+    {
+        Console.WriteLine("Packed builds");
+        Fresh();
+        Check(default(CarBuild).Wheelbase == Wheelbase.Medium && default(CarBuild).ModCount == 0, "nothing set is the stock car");
+        var stock = new CarBuildStats();
+        bool survives = true, same = true;
+        foreach (Wheelbase w in Enum.GetValues(typeof(Wheelbase)))
+            foreach (ModKind a in Enum.GetValues(typeof(ModKind)))
+                foreach (ModKind b in Enum.GetValues(typeof(ModKind)))
+                {
+                    if (a == b) continue;
+                    var p = new PlayerGarage { wheelbase = w, fitted = { new ModInstance { kind = a }, new ModInstance { kind = b } } };
+                    var build = new CarBuild(CarBuild.Of(p).packed).Checked(config);
+                    survives &= build.Wheelbase == w && build.ModCount == 2 && build.Has(a) && build.Has(b);
+                    same &= JsonSerializer.Serialize(config.Stats(build, stock), Fields) == JsonSerializer.Serialize(rules.Stats(p, stock), Fields);
+                }
+        Check(survives, "every wheelbase and pair of mods survives being packed");
+        Check(same, "and drives the same as the player's own garage says");
+        var winch = default(CarBuild).With(ModKind.Winch);
+        Check(winch.With(ModKind.Winch).ModCount == 1 && winch.Without(ModKind.Winch).Equals(default) && winch.Without(ModKind.LiftKit).Equals(winch), "fitting twice or taking off what isn't there does nothing");
+        Check(new CarBuild(uint.MaxValue).Checked(config).ModCount == config.modSlots && new CarBuild(uint.MaxValue).Checked(config).Wheelbase == Wheelbase.Medium, "a garbage number becomes a legal build");
+        Check(new CarBuild(1u << 31).Checked(config).Equals(default), "mods that don't exist are dropped");
+        Check(Math.Abs(StatsOf(Wheelbase.Medium, ModKind.BigTires).wheelRadius - 0.42f) < 1e-4f, "big tires roll at the size they look");
+    }
+
+    static void Misfires()
+    {
+        Console.WriteLine("Rocket misfires");
+        var timer = new MisfireTimer(new SeededRandom(7));
+        const float dt = 0.02f;
+        for (int i = 0; i < 100000; i++) if (timer.Step(dt, false) || timer.CutOut) { Check(false, "coasting is safe"); break; }
+
+        int bangs = 0;
+        float cut = 0f, longestCut = 0f, run = 0f, shortestRun = 100f, longestRun = 0f;
+        for (int i = 0; i < 100000; i++)
+        {
+            if (timer.Step(dt, true)) bangs++;
+            if (timer.CutOut)
+            {
+                if (run > 0f) { shortestRun = Math.Min(shortestRun, run); longestRun = Math.Max(longestRun, run); run = 0f; }
+                cut += dt;
+            }
+            else { longestCut = Math.Max(longestCut, cut); cut = 0f; run += dt; }
+        }
+        Check(bangs > 100 && shortestRun >= timer.minGap - 0.1f && longestRun <= timer.maxGap + 0.1f, "it keeps going wrong, at the spacing it should");
+        Check(longestCut > 0.5f && longestCut <= timer.maxCutOut + 0.1f, "each cut-out is short");
+
+        while (!timer.CutOut) timer.Step(dt, true);
+        bool bang = false;
+        while (timer.CutOut) bang |= timer.Step(dt, false);
+        Check(!bang, "letting go of the throttle while it's out avoids the bang");
     }
 
     static readonly JsonSerializerOptions Fields = new JsonSerializerOptions { IncludeFields = true };

@@ -5,6 +5,7 @@ using Downhill.Controls;
 using Downhill.Haptics;
 using Downhill.OnFoot;
 using Downhill.Radio;
+using Downhill.Rules.Garage;
 using Downhill.Towing;
 using Unity.Netcode;
 using UnityEngine;
@@ -88,6 +89,7 @@ namespace Downhill.Networking
 
         readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
         readonly NetworkVariable<bool> driverOut = new NetworkVariable<bool>();
+        readonly NetworkVariable<uint> build = new NetworkVariable<uint>(); // CarBuild.packed
 
         CarController car;
         CarLights lights;
@@ -95,6 +97,7 @@ namespace Downhill.Networking
         TowRope rope;
         CarHaptics haptics;
         CarBoarding boarding;
+        CarFitter fitter;
 
         // Owner side: what was last sent.
         CarInputState lastSent;
@@ -113,6 +116,7 @@ namespace Downhill.Networking
             rope = GetComponent<TowRope>();
             haptics = GetComponent<CarHaptics>();
             boarding = GetComponent<CarBoarding>();
+            fitter = GetComponent<CarFitter>();
         }
 
         /// <summary>
@@ -124,6 +128,7 @@ namespace Downhill.Networking
         {
             if (car == null) car = GetComponent<CarController>();
             damage.Value = DamageSync.From(car.damage);
+            if (TryGetComponent(out CarFitter f)) build.Value = f.Build.packed;
         }
 
         public override void OnNetworkSpawn()
@@ -131,10 +136,13 @@ namespace Downhill.Networking
             // Fill in state before the spawn goes out, so joiners see damage that already exists
             // (for example the wreck's missing wheel) as already there, not happening now.
             if (IsServer) damage.Value = DamageSync.From(car.damage);
+            if (IsServer && fitter != null) build.Value = fitter.Build.packed;
 
             if (!IsServer)
             {
                 car.Simulate = false;
+                build.OnValueChanged += OnBuildChanged;
+                OnBuildChanged(0, build.Value); // whatever was fitted before we joined
                 damage.OnValueChanged += OnDamageChanged;
                 ApplyDamage(damage.Value, initial: true);
                 towing.OnValueChanged += OnTowChanged;
@@ -185,6 +193,7 @@ namespace Downhill.Networking
         public override void OnNetworkDespawn()
         {
             damage.OnValueChanged -= OnDamageChanged;
+            build.OnValueChanged -= OnBuildChanged;
             towing.OnValueChanged -= OnTowChanged;
             towTarget.OnValueChanged -= OnTowChanged;
             towToFront.OnValueChanged -= OnTowChanged;
@@ -197,6 +206,12 @@ namespace Downhill.Networking
         void OnLightsChanged(bool previous, bool current)
         {
             if (lights != null) lights.On = current;
+        }
+
+        /// <summary>Clients fit the same build so that the car looks right. The host does the driving.</summary>
+        void OnBuildChanged(uint previous, uint current)
+        {
+            if (fitter != null) fitter.Build = new CarBuild(current);
         }
 
         void OnDriverOutChanged(bool previous, bool current) => boarding.SetDriverOut(current);
@@ -227,6 +242,7 @@ namespace Downhill.Networking
             damage.Value = DamageSync.From(car.damage);
             if (lights != null) lightsOn.Value = lights.On;
             driverOut.Value = car.Driverless;
+            if (fitter != null) build.Value = fitter.Build.packed;
             steer.Value = (sbyte)Mathf.RoundToInt(Mathf.Clamp(car.CurrentSteer, -1f, 1f) * 127f);
             bool tied = rope != null && rope.IsAttached && rope.Towed != null && rope.Towed.TryGetComponent<NetworkObject>(out _);
             towing.Value = tied;

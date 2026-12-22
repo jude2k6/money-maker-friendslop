@@ -132,6 +132,14 @@ Sources:
 - **Car animation is not synced.** Clients get which panels are loose (one byte in `DamageSync`) and swing them locally, since a door's exact angle never matters. The sums are plain C# in `Animation/Swing.cs`.
 - None of this has been imported into Unity yet.
 
+## Builds on the car
+
+- **Always worked out from stock.** `CarFitter` never multiplies what is on the car, so builds can't compound. The F10 panel changes the stock numbers and the build goes back on top.
+- **A build is one 32-bit number** (`CarBuild`), where 0 is the stock car. Clients get it in the spawn message, so late joiners see it, and fit the same build for looks. Mods are stored by their place in `ModKind`, so only add to the end.
+- **Rolling over** depends on how far below the balance point the tyres pull. `rolloverResistance` moves that point. The stock car can't tip from cornering alone on flat ground (it would need about 3.7 g and the tyres give 1.1), but a short car with a lift kit can (about 1.0 g).
+- **Loose ground:** set `CarController.SurfaceUnder` to say which `Surface` a wheel is on. Until then everything grips like the trail. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
+- **Copying damage loses nothing** if you copy into the existing `CarDamageSummary`, not a new one: the car doesn't know about the windshield or being totalled. The garage bills all loose panels as one line, and `loosePanels` remembers which they were.
+
 ## Game rules
 
 - **Plain C#** in `Assets/Scripts/Rules`, with no UnityEngine, so they can be tested without a license. They run on the host, and illegal player requests are refused without changing anything.
@@ -146,5 +154,5 @@ Sources:
 
 - Cargo strapped between two cars, sleds, being dragged and voice on foot. The economy, garage and mountain rules exist but aren't connected to the game.
 - Smashed windshield and lost mods from the damage table, and any driving effect from a loose door.
-- Applying wheelbases and mods to the car.
+- Stretching the car's body to fit its wheelbase (only the axles move), and what cargo slots, the cargo rack's snagging and the winch's self-recovery do.
 - Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.

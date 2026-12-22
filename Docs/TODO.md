@@ -52,8 +52,11 @@ Last updated: 2026-12-22
 - [x] Weight distribution: `CarLoad` and `LoadBalance` (compiles, sums tested, not run yet)
 - [ ] Playtest the F8 test loads: can you feel where the weight is?
 - [x] Pass stowed cargo to `CarLoad`
-- [ ] Pass mod weights to `CarLoad`
-- [ ] Apply the other `CarBuildStats` to the car, and copy damage between `CarDamageState` and `CarDamageSummary`
+- [x] Pass mod weights to `CarLoad`
+- [x] Apply the other `CarBuildStats` to the car, and copy damage between `CarDamageState` and `CarDamageSummary` (compiles, sums tested, not run yet)
+- [ ] Rebuild the test scenes and try every build from F10: models in place, springs following the wheels, a short car with a lift kit flipping, rocket misfires
+- [ ] Check builds online: a client sees the host change them, and so does someone who joins later
+- [ ] Call `CarDamageCopy` and set `CarFitter.Build` from the host object that owns the garages
 - [ ] Build Unity terrain and props from `MountainLayout`, one terrain per stage
 - [ ] Make the modifiers do something: fog, ice, night, rockslides, logging truck
 - [ ] Set par and storm times from each generated stage's `DriveSeconds` (they are fixed placeholders now)
@@ -80,7 +83,8 @@ Last updated: 2026-12-22
 - [ ] Getting into other cars (only your own works now), which loaners will need
 - [ ] Emotes and set pieces (wave, dance, payday) as Unity animation clips
 - [ ] Player customisation: skin, helmets, clothes
-- [ ] Show the fitted mods and the loaner bodies on the car
+- [x] Show the fitted mods on the car (not seen in Unity yet)
+- [ ] Loaner bodies and stats on the car
 - [x] Ramp width: the model and its collider are now 5 m wide, as `MountainConfig` plans for
 
 ### Features
@@ -96,7 +100,10 @@ Last updated: 2026-12-22
 - [ ] The storm in the world, and what it does when it catches someone
 - [ ] Quota check and payout screens
 - [ ] Base garage: scene and UI
-- [ ] Wheelbase visuals, and the mod effects the car has no setting for yet (loose-surface grip, rollover, tow strength, cargo slots, rocket misfires)
+- [x] Mod effects: rollover, tow strength, rocket misfires, and a grip hook for loose ground (compiles, not run yet)
+- [ ] Wheelbase visuals: only the axles move, so wheels sit outside the arches on short and long cars
+- [ ] Extra cargo places for builds that carry more than two items, and winch self-recovery
+- [ ] Rocket misfire sound, flame and rumble
 - [ ] Remaining damage types (the models already have the separate parts): smashed windshield, doors torn right off, lost mods. A loose door or bonnet only affects looks so far
 - [ ] Scavenging parts from wrecks
 - [ ] Animals in the world: where they appear, wandering, fleeing cars, being ridden

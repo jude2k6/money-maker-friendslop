@@ -22,15 +22,9 @@ namespace Downhill.Rules.Garage
         /// <summary>How the car the player is driving now behaves. The stock car passed in isn't changed.</summary>
         public CarBuildStats Stats(PlayerGarage player, CarBuildStats stock)
         {
+            if (!player.hasLoaner) return config.Stats(CarBuild.Of(player), stock);
             var stats = stock.Copy();
-            if (player.hasLoaner)
-            {
-                config.ApplyLoaner(player.loanerBody, stats);
-                return stats;
-            }
-            config.ApplyWheelbase(player.wheelbase, stats);
-            foreach (var spec in config.mods)
-                if (player.fitted.Exists(m => m.kind == spec.kind)) spec.apply(stats);
+            config.ApplyLoaner(player.loanerBody, stats);
             return stats;
         }
 
