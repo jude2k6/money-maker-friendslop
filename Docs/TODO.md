@@ -76,12 +76,15 @@ Last updated: 2026-12-22
 - [x] Joints on everything that should move: vehicles, animals, cargo, rides, signs and camp props
 - [ ] Check in Unity that the joints import (gallery > Play), the glass is see-through and the lamps glow
 - [x] Animate the car: steering wheel, aerial, and doors, lids and bumpers knocked loose by crashes (compiles, swinging tested, not run yet)
-- [ ] Tune the car animations by eye (`CarAnimator`; F12 springs everything)
+- [ ] Tune the car animations by eye (`CarAnimator`; Shift+F12 springs everything)
 - [x] Animal walk, gallop, graze and panic (`AnimalAnimator`; compiles, gaits tested, not run yet)
 - [x] Animate the rest: cargo wobble, campfire, loaner parts (`RattleAnimator`, `CampfireAnimator`; compiles, sums tested, not run yet)
 - [ ] Check them in the gallery (Play, last row) and tune how much parts rattle
 - [x] Body panels are separate paint materials with default colours
-- [ ] Car customisation: panel colours, rust and other finishes. The `paint-shop` branch has a first go at a colour picker, saving and online sync (compiles, never run)
+- [x] Paint shop (F12): 8 panels, 16 colours, saved and synced (compiles, not run yet)
+- [ ] Try the paint shop in split-screen and online: colours show at once, come back after a restart, and reach a client who joins later
+- [ ] Decide whether paint is free, bought at the garage, or unlocked
+- [ ] Rust and other paint finishes
 - [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every player's junk car (compiles, poses tested and drawn in Blender, not run yet)
 - [ ] Check the player in Unity: ragdoll tumbling and getting up (gallery > Play, last row), driver's hands on the wheel, camera view with the higher roof
 - [ ] Put a driver in the loaners once they can be driven (seats, pedals and headroom are ready)

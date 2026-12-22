@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -12,6 +14,10 @@ namespace Downhill.Cars
 
         [SerializeField] Color color = new Color(0.75f, 0.15f, 0.12f);
         PaintJob job;
+        string saveKey;
+
+        /// <summary>Raised when the player using this machine repaints the car.</summary>
+        public event Action<PaintJob> Repainted;
 
         /// <summary>The player's own colour, which tells teammates apart.</summary>
         public Color Color
@@ -20,14 +26,32 @@ namespace Downhill.Cars
             set { color = value; Apply(); }
         }
 
-        /// <summary>Colours picked for the panels. Nothing sets this yet: every car is in its default colours.</summary>
+        /// <summary>Colours picked for the panels. Use <see cref="Repaint"/> to save and send them too.</summary>
         public PaintJob Job
         {
             get => job;
             set { job = value.Checked(); Apply(); }
         }
 
+        /// <summary>This machine's player owns the car, so the paint screen can change it.</summary>
+        public bool IsMine => saveKey != null;
+
         void Awake() => Apply();
+
+        /// <summary>Makes the car paintable here and puts on the paint job saved for this player.</summary>
+        public void Claim(string player)
+        {
+            saveKey = "PaintJob." + player;
+            ulong.TryParse(PlayerPrefs.GetString(saveKey), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ulong saved);
+            Job = new PaintJob(saved);
+        }
+
+        public void Repaint(PaintJob newJob)
+        {
+            Job = newJob;
+            if (saveKey != null) PlayerPrefs.SetString(saveKey, job.packed.ToString("X16", CultureInfo.InvariantCulture));
+            Repainted?.Invoke(job);
+        }
 
         public Color ColorOf(PaintPanel panel)
         {
