@@ -37,6 +37,15 @@ static class CarAnimationTests
         var wild = Run(sprung, 2f, 0.3f, 150f, -150f, -40f, 0.3f);
         Check(wild.angle >= 0f && wild.angle <= Limit && !float.IsNaN(wild.speed), "slow frames and huge hits stay inside the limits");
         Check(Math.Abs(Run(sprung, 0.3f, 1 / 240f, -G, 0f).angle - Run(sprung, 0.3f, 1 / 30f, -G, 0f).angle) < 0.1f, "it looks the same at 30 and 240 fps");
+        foreach (float fps in new[] { 30f, 60f, 240f })
+        {
+            // As KnockOver does it: upright, so gravity pulls towards the hinge.
+            const float flat = 85f * (float)Math.PI / 180f;
+            var sign = new Flap { speed = 1f }; int frames = 0;
+            do sign.Step(1f / fps, flat, 0f, -G, 0f, 0f, 0f);
+            while (!(flat - sign.angle < 0.005f && Math.Abs(sign.speed) < 0.1f) && ++frames < 10 * fps);
+            Check(frames > 0.2f * fps && frames < 3f * fps, $"a nudged sign falls flat and settles at {fps} fps ({frames / fps:F1} s)");
+        }
         var shut = new Flap { angle = 1f };
         for (int i = 0; i < 60; i++) shut.Shut(1 / 60f);
         Check(shut.angle == 0f, "a repair closes it");

@@ -64,9 +64,10 @@ Last updated: 2026-12-22
 - [ ] Drive a car-killer route: do the ledges feel sharp enough?
 - [ ] Build the mountain from the host's seed in the online game, and compare `Checksum()` when a client joins
 - [x] Grass, trees and scree grip less than the trail (`SurfaceGrip`; placeholder numbers, not run yet)
-- [ ] Make signs and trail markers fall over when hit (the models already have the joints)
+- [x] Make signs and trail markers fall over when hit (`KnockOver`; compiles, the fall is tested, not run yet)
+- [ ] Drive into signs from different sides: do they fall away from the car, and look right on a slope?
 - [ ] Make the modifiers do something: fog, ice, night, rockslides, logging truck
-- [ ] Set par and storm times from each generated stage's `DriveSeconds` (they are fixed placeholders now)
+- [x] Set par and storm times from each generated stage's `DriveSeconds` (the host passes them to `TryStartMountain`; the multipliers in `EconomyConfig` are placeholders)
 
 ### Models (made in Blender, not seen in Unity yet)
 

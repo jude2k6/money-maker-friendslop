@@ -238,7 +238,7 @@ namespace Downhill.World
             AddCollider(go, prop.Kind);
         }
 
-        /// <summary>Simple shapes that match the models, in the model's own metres. Signs and markers have none, so cars pass through.</summary>
+        /// <summary>Simple shapes that match the models, in the model's own metres. Signs and markers only notice being hit, so cars knock them flat without slowing.</summary>
         void AddCollider(GameObject go, PropKind kind)
         {
             switch (kind)
@@ -272,6 +272,15 @@ namespace Downhill.World
                     var tent = go.AddComponent<BoxCollider>();
                     tent.center = new Vector3(0f, 0.7f, 0f);
                     tent.size = new Vector3(1.8f, 1.4f, 3f);
+                    break;
+                case PropKind.TrailMarker:
+                    KnockOver.AddTo(go, 0.15f, 1.6f);
+                    break;
+                case PropKind.SignJump:
+                case PropKind.SignDanger:
+                case PropKind.SignLeft:
+                case PropKind.SignRight:
+                    KnockOver.AddTo(go, 0.6f, 2.4f);
                     break;
                 case PropKind.Campfire:
                     if (go.transform.childCount > 0) go.AddComponent<CampfireAnimator>();

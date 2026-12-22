@@ -35,9 +35,9 @@ namespace Downhill.Rules.Economy
         /// <summary>Added to long-haul value for each stage travelled after the first.</summary>
         public int longHaulPercentPerExtraStage = 25;
 
-        // Clocks, one entry per stage, in seconds from the team setting off
-        public float[] parSeconds = { 210f, 240f, 270f };
-        public float[] stormSeconds = { 300f, 330f, 360f };
+        // Clocks from the team setting off, as multiples of the time each stage takes at an average speed
+        public float parPerDriveSecond = 1f;
+        public float stormPerDriveSecond = 1.375f;
 
         // How long after sweeping the stage the storm reaches the camp
         public float seasonCampSeconds = 90f;

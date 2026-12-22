@@ -34,6 +34,8 @@ static class EconomyTests
         return ledger;
     }
 
+    static readonly double[] DriveTimes = { 240, 200, 280 };
+
     static RunState NewRun(int players = 2, RunMode mode = RunMode.Season, EconomyConfig config = null) =>
         new RunState(mode, 42, Enumerable.Range(0, players), config);
 
@@ -41,7 +43,7 @@ static class EconomyTests
     static RunState DrivingTo(int stop, int players = 2, RunMode mode = RunMode.Season, EconomyConfig config = null)
     {
         var run = NewRun(players, mode, config);
-        run.TryStartMountain();
+        run.TryStartMountain(DriveTimes);
         run.TryLeaveCamp();
         while (run.stop < stop) { ArriveAll(run); run.TryLeaveCamp(); }
         return run;
@@ -178,8 +180,8 @@ static class EconomyTests
         var run = NewRun();
         Check(run.phase == RunPhase.Garage && run.players.All(p => p.wallet.balance == 300), "starts at the garage with starting money");
         Check(!run.TryLeaveCamp() && !run.TryArrive(0) && !run.TryTotalCar(0) && !run.TrySettle(out _), "driving calls are refused at the garage");
-        Check(run.TryStartMountain() && run.phase == RunPhase.AtCamp && run.stop == 0 && run.board.Count == 6, "the mountain starts at the top with a board");
-        Check(!run.TryStartMountain(), "a mountain can't start twice");
+        Check(run.TryStartMountain(DriveTimes) && run.phase == RunPhase.AtCamp && run.stop == 0 && run.board.Count == 6, "the mountain starts at the top with a board");
+        Check(!run.TryStartMountain(DriveTimes), "a mountain can't start twice");
         Check(run.TryLeaveCamp() && run.phase == RunPhase.Driving && run.stop == 1 && run.board.Count == 0, "leaving clears the board");
         Check(run.TryArrive(0) && run.phase == RunPhase.Driving && !run.TryLeaveCamp(), "the team can't leave while someone is out");
         Check(!run.TryArrive(0) && !run.TryArrive(99), "arriving twice, or as a stranger, is refused");
@@ -210,7 +212,7 @@ static class EconomyTests
         Check(!run.TryTakeLoaner(0), "no loaners out on the mountain");
         run.TryTotalCar(0);
         Check(run.TryTotalCar(1) && run.phase == RunPhase.Fired && run.firedReason == FiredReason.AllCarsTotalled, "all cars wrecked ends the run, loaners included");
-        Check(!run.TryArrive(0) && !run.TryConnect(5) && !run.TryStartMountain() && !run.TryAwardStyle(0, StyleMove.BigAir), "nothing works once the run is over");
+        Check(!run.TryArrive(0) && !run.TryConnect(5) && !run.TryStartMountain(DriveTimes) && !run.TryAwardStyle(0, StyleMove.BigAir), "nothing works once the run is over");
 
         run = DrivingTo(1);
         run.TryTotalCar(0); run.TryArrive(0);
@@ -222,14 +224,14 @@ static class EconomyTests
         Check(run.ledger.fullCrew, "walking to the base still counts for the full crew");
         run.TrySettle(out _);
         Check(run.TryReturnLoaner(0) && run.FindPlayer(0).ride == Ride.OwnCar && !run.TryReturnLoaner(0), "the loaner goes back at the garage, once");
-        Check(NewRun(1) is RunState solo && solo.TryStartMountain() && solo.TryLeaveCamp() && solo.TryTotalCar(0) && solo.IsOver, "a solo wreck ends the run");
+        Check(NewRun(1) is RunState solo && solo.TryStartMountain(DriveTimes) && solo.TryLeaveCamp() && solo.TryTotalCar(0) && solo.IsOver, "a solo wreck ends the run");
     }
 
     static void CargoInARun()
     {
         Console.WriteLine("Cargo in a run");
         var run = NewRun(3);
-        run.TryStartMountain();
+        run.TryStartMountain(DriveTimes);
         var first = run.board[0];
         Check(run.TryTakeFromBoard(0, first.id) && !run.TryTakeFromBoard(1, first.id) && run.board.Count == 5, "only one player can take an offer");
         Check(!run.TryTakeFromBoard(99, run.board[0].id), "a stranger can't take cargo");
@@ -327,10 +329,10 @@ static class EconomyTests
     {
         Console.WriteLine("Storm");
         var run = NewRun();
-        run.TryStartMountain(); run.Tick(9999f);
+        run.TryStartMountain(DriveTimes); run.Tick(9999f);
         Check(!run.StormReachedCamp && !run.StormCaughtDrivers, "no storm while waiting at the top");
         run.TryLeaveCamp();
-        run.Tick(299f);
+        run.Tick(329f);
         Check(!run.StormCaughtDrivers && Near(run.StormSecondsToCamp, 91f), "the storm is still behind the drivers");
         run.Tick(1f);
         Check(run.StormCaughtDrivers && !run.StormReachedCamp, "it catches drivers before it reaches the camp");
@@ -342,6 +344,12 @@ static class EconomyTests
         Check(!run.StormCaughtDrivers && run.stageSeconds == 0f, "each stage starts with a fresh lead");
         ArriveAll(run); run.TryLeaveCamp(); ArriveAll(run); run.Tick(9999f);
         Check(!run.StormReachedCamp, "the base has no time limit");
+
+        run = NewRun();
+        Check(Throws(() => run.TryStartMountain(new double[] { 240, 200 })) && Throws(() => run.TryStartMountain(new double[] { 240, 0, 280 })) && run.phase == RunPhase.Garage,
+            "a mountain needs a drive time for every stage");
+        var second = DrivingTo(2); var third = DrivingTo(3);
+        Check(Near(second.ParSeconds, 200f) && Near(second.StormSeconds, 275f) && Near(third.ParSeconds, 280f) && Near(third.StormSeconds, 385f), "par and storm times follow each stage's length");
 
         var c = new EconomyConfig();
         Check(c.CampSeconds(RunMode.Season, 0) == c.CampSeconds(RunMode.Season, 9), "Season camps don't get tighter");
@@ -369,7 +377,7 @@ static class EconomyTests
         Check(run.TryChipIn(0, 100) && run.TryChipIn(1, 100) && !run.TryChipIn(1, 1), "two players can cover the gap, and no more");
         Check(run.TrySettle(out var s) && s.quotaMet && s.surplus == 0 && run.phase == RunPhase.Garage, "which saves the run");
         Check(run.FindPlayer(0).wallet.balance == 0 && run.FindPlayer(1).wallet.balance == 200, "and costs exactly that");
-        Check(run.mountain == 1 && run.TryStartMountain() && run.ledger.quota == 500 && run.ledger.chippedIn == 0, "the next mountain has a clean ledger and a higher quota");
+        Check(run.mountain == 1 && run.TryStartMountain(DriveTimes) && run.ledger.quota == 500 && run.ledger.chippedIn == 0, "the next mountain has a clean ledger and a higher quota");
 
         run = DrivingTo(3);
         ArriveAll(run);
@@ -384,7 +392,7 @@ static class EconomyTests
     /// </summary>
     static bool PlayMountain(RunState run)
     {
-        run.TryStartMountain();
+        run.TryStartMountain(DriveTimes);
         for (int stage = 0; stage < 3; stage++)
         {
             int turn = 0;
@@ -428,7 +436,7 @@ static class EconomyTests
 
         run = NewRun(3, RunMode.Endless);
         PlayMountain(run);
-        run.TryStartMountain(); run.TryTakeFromBoard(0, run.board[0].id); run.TryLeaveCamp(); run.Tick(12.5f); run.TryTotalCar(1);
+        run.TryStartMountain(DriveTimes); run.TryTakeFromBoard(0, run.board[0].id); run.TryLeaveCamp(); run.Tick(12.5f); run.TryTotalCar(1);
         var copy = JsonSerializer.Deserialize<RunState>(Save(run), Json);
         Check(Save(copy) == Save(run), "a run survives being saved mid-stage");
         foreach (var r in new[] { run, copy })

@@ -147,6 +147,7 @@ Sources:
 - **Player ids must survive a reconnect.** Netcode client ids don't, and a rejoining player would lose their wallet.
 - **Loaners are tracked twice:** `RunState` (`Ride`) and `PlayerGarage` (`hasLoaner`). Calling code has to update both.
 - **Mountain numbers differ:** `RunState.mountain` starts at 0 and `MountainGenerator.Build` counts from 1.
+- **Par and storm times** are each stage's `DriveSeconds` times a multiplier in `EconomyConfig`. The host passes the drive times to `RunState.TryStartMountain`, so the economy rules don't depend on the generator.
 - **Host and clients build the mountain from the seed.** The generator avoids Sin and Pow, so 64-bit PC builds should match exactly. The checksum, terrain samples and prop list came out the same on .NET and on the editor's bundled Mono (two mountains, 2026-12-22). IL2CPP is untested, so compare `MountainLayout.Checksum()` when a client joins. One test pins a checksum; update it when the generator or its defaults change on purpose.
 - **Stage size:** about 2,800-3,900 m of trail on an area 560 m wide and 1.8-3.0 km long.
 
@@ -157,6 +158,7 @@ Sources:
 - **Seams:** Unity stores heights as whole steps, 0 to 32766. All stages share one step size (1-2 cm) and start on a multiple of it, so both sides of a seam are exactly equal.
 - **Shaders in builds:** the catalogue refers to a terrain material, so the terrain shader ships. Terrain is not drawn instanced, because five layers need a second hidden shader whose instanced version might be stripped. Scenery materials do have instancing on, for the trees.
 - **Far from the origin:** the bottom of a mountain is 7-8 km out, where positions are only accurate to about half a millimetre. If cars jitter there, move the world's origin.
+- **Knocked-over signs** (`KnockOver`) aren't synced. Each machine drops them itself, and they never slow a car, so a late joiner sees them standing.
 
 ## Not done yet
 

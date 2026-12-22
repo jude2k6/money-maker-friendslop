@@ -55,6 +55,8 @@ namespace Downhill.Rules.Economy
         public int stop;
         /// <summary>Seconds since the team left the previous stop. Keeps going while they are at camp.</summary>
         public float stageSeconds;
+        /// <summary>How long each stage of this mountain takes at an average speed. Sets the par and storm times.</summary>
+        public float[] driveSeconds = new float[0];
         public List<RunPlayer> players = new List<RunPlayer>();
         /// <summary>Cargo taken off a board and not yet delivered, carried or loose.</summary>
         public List<CargoItem> cargo = new List<CargoItem>();
@@ -71,8 +73,6 @@ namespace Downhill.Rules.Economy
             this.mode = mode;
             this.seed = seed;
             this.config = config ?? new EconomyConfig();
-            if (this.config.parSeconds.Length != EconomyConfig.StagesPerMountain || this.config.stormSeconds.Length != EconomyConfig.StagesPerMountain)
-                throw new ArgumentException("Par and storm times need one entry per stage.", nameof(config));
             foreach (int id in playerIds)
                 if (!TryConnect(id)) throw new ArgumentException($"Can't add player {id}: negative, repeated or too many.", nameof(playerIds));
             if (players.Count == 0) throw new ArgumentException("A run needs a player.", nameof(playerIds));
@@ -87,14 +87,19 @@ namespace Downhill.Rules.Economy
         public RunPlayer FindPlayer(int playerId) => players.Find(p => p.id == playerId);
         public CargoItem FindCargo(int cargoId) => cargo.Find(c => c.id == cargoId);
 
+        /// <summary>Everyone reaching the current stop faster than this earns the time bonus. Only while there is a stage to time.</summary>
+        public float ParSeconds => driveSeconds[stop - 1] * config.parPerDriveSecond;
+        /// <summary>When the storm has swept the whole stage, on the same clock.</summary>
+        public float StormSeconds => driveSeconds[stop - 1] * config.stormPerDriveSecond;
+
         /// <summary>The storm has swept the stage, so anyone still driving or walking is in it. What that does is undecided.</summary>
         public bool StormCaughtDrivers =>
-            phase == RunPhase.Driving && stageSeconds >= config.stormSeconds[stop - 1];
+            phase == RunPhase.Driving && stageSeconds >= StormSeconds;
 
         /// <summary>Seconds until the storm reaches the camp. Infinite at the top and at the base, which have no time limit.</summary>
         public float StormSecondsToCamp =>
             (phase == RunPhase.Driving || phase == RunPhase.AtCamp) && stop > 0 && !AtFinalStop
-                ? Math.Max(0f, config.stormSeconds[stop - 1] + config.CampSeconds(mode, mountain) - stageSeconds)
+                ? Math.Max(0f, StormSeconds + config.CampSeconds(mode, mountain) - stageSeconds)
                 : float.PositiveInfinity;
 
         /// <summary>The storm has reached the camp. What that does is undecided.</summary>
@@ -142,10 +147,15 @@ namespace Downhill.Rules.Economy
         // ---- Moving through the run
 
         /// <summary>From the garage to the start line at the top of the next mountain.</summary>
-        public bool TryStartMountain()
+        /// <param name="stageDriveSeconds">Stage.DriveSeconds for each stage of the generated mountain, top first.</param>
+        public bool TryStartMountain(IEnumerable<double> stageDriveSeconds)
         {
+            var times = stageDriveSeconds.Select(s => (float)s).ToArray();
+            if (times.Length != EconomyConfig.StagesPerMountain || times.Any(s => !(s > 0f) || float.IsInfinity(s)))
+                throw new ArgumentException("Each stage needs a drive time above zero.", nameof(stageDriveSeconds));
             if (phase != RunPhase.Garage || !Connected.Any()) return false;
             ledger = new MountainLedger { quota = config.Quota(mountain) };
+            driveSeconds = times;
             stop = 0;
             stageSeconds = 0f;
             phase = RunPhase.AtCamp;
@@ -352,7 +362,7 @@ namespace Downhill.Rules.Economy
         void FinishStageIfEveryoneArrived()
         {
             if (phase != RunPhase.Driving || !Connected.Any() || !Connected.All(p => p.arrived)) return;
-            if (stageSeconds < config.parSeconds[stop - 1]) ledger.timeBonus += config.stageTimeBonus;
+            if (stageSeconds < ParSeconds) ledger.timeBonus += config.stageTimeBonus;
             if (AtFinalStop) ledger.fullCrew = true;
             phase = AtFinalStop ? RunPhase.QuotaCheck : RunPhase.AtCamp;
         }
