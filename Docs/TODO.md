@@ -69,7 +69,9 @@ Last updated: 2026-12-22
 - [ ] Animate the rest: cargo wobble, campfire, loaner parts (golf cart canopy, milk bottle, coffin)
 - [x] Body panels are separate paint materials with default colours
 - [ ] Car customisation: panel colours, rust and other finishes. The `paint-shop` branch has a first go at a colour picker, saving and online sync (compiles, never run)
-- [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every car (compiles, poses tested and drawn in Blender, not run yet)
+- [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every player's junk car (compiles, poses tested and drawn in Blender, not run yet)
+- [ ] Check the player in Unity: ragdoll tumbling and getting up (gallery > Play, last row), driver's hands on the wheel, camera view with the higher roof
+- [ ] Put a driver in the loaners once they can be driven (seats, pedals and headroom are ready)
 - [ ] Walk about on foot: a controller, a camera, getting in and out of the car, syncing
 - [ ] Emotes and set pieces (wave, dance, payday) as Unity animation clips
 - [ ] Player customisation: skin, helmets, clothes
@@ -85,9 +87,10 @@ Last updated: 2026-12-22
 - [ ] The storm in the world, and what it does when it catches someone
 - [ ] Quota check and payout screens
 - [ ] Base garage: scene and UI
-- [ ] Mod and wheelbase visuals, and the effects the car has no setting for yet (loose-surface grip, rollover, tow strength, cargo slots, rocket misfires)
+- [ ] Wheelbase visuals, and the mod effects the car has no setting for yet (loose-surface grip, rollover, tow strength, cargo slots, rocket misfires)
 - [ ] Remaining damage types (the models already have the separate parts): smashed windshield, doors torn right off, lost mods. A loose door or bonnet only affects looks so far
 - [ ] Scavenging parts from wrecks
+- [ ] Animals in the world: where they appear, wandering, fleeing cars, being ridden
 - [ ] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs
 - [ ] Season and Endless: mode select, win and fired screens
 
