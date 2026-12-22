@@ -64,6 +64,8 @@ Last updated: 2026-12-22
 - [x] Joints on everything that should move: vehicles, animals, cargo, rides, signs and camp props
 - [ ] Check in Unity that the joints import (gallery > Play), the glass is see-through and the lamps glow
 - [ ] Animate them: steering wheel, aerial, doors flying open in crashes, animal walk and panic, cargo wobble, campfire
+- [x] Body panels are separate paint materials with default colours
+- [ ] Car customisation: panel colours, rust and other finishes. The `paint-shop` branch has a first go at a colour picker, saving and online sync (compiles, never run)
 - [ ] Player character
 - [ ] Show the fitted mods and the loaner bodies on the car
 - [ ] Use the car's separate doors, bonnet and windscreen for damage

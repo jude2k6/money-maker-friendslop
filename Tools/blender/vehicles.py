@@ -248,7 +248,7 @@ def junk_car():
     span(body, (-.84, .84), (.40, .95), (.66, .80), "DarkMetal")
     for s in SIDES:
         shell_side(body, s, (.79, 1.95), (.30, 1.0), "Paint", [1.3])
-        shell_side(body, s, (-1.95, -.30), (.30, 1.0), "Paint" if s < 0 else "Primer", [-1.3])
+        shell_side(body, s, (-1.95, -.30), (.30, 1.0), "Paint_LeftRear" if s < 0 else "Paint_RightRear", [-1.3])
         span(body, sorted((s * WELL_X, s * .89)), (.31, .42), (-.35, .85), "Rust")
         # Dark liner so arches read as holes
         for z in ((.82, 1.78), (-1.86, -.82)):
@@ -267,7 +267,7 @@ def junk_car():
     span(body, (-.86, .86), (.93, 1.012), (.60, .785), "Paint")
     span(body, (-.76, .76), (.80, .98), (.45, .64), "Black")
     # Roof, sagging to one side, with a dent patch
-    body.box((0, 1.49, -.38), (1.46, .065, 1.36), "Paint", rot=(0, 0, 1), top=(.93, .93), wobble=.008)
+    body.box((0, 1.49, -.38), (1.46, .065, 1.36), "Paint_Roof", rot=(0, 0, 1), top=(.93, .93), wobble=.008)
     body.box((-.30, 1.52, -.62), (.46, .03, .40), "Rust", rot=(0, 14, 1), wobble=.02)
     # Back window
     sheet(body, [(-.76, .99, -1.27), (.76, .99, -1.27), (.66, 1.47, -1.03), (-.66, 1.47, -1.03)], "Glass")
@@ -280,7 +280,7 @@ def junk_car():
     body.rod((.14, .66, -1.57), (.42, .66, -1.64), .018, "Metal", 4)
     tube(body, [(.335, .99, -1.97), (.30, .52, -1.99)], .02, "Rope", (1, 0, 0), 4)
     boot = kit.Part("Boot", (0, 1.015, -1.345), body, kit.turn("x", 0, 65))
-    boot.box((.01, 1.025, -1.64), (1.30, .05, .60), "Paint", rot=(3, 1.5, 0), wobble=.006)
+    boot.box((.01, 1.025, -1.64), (1.30, .05, .60), "Paint_Boot", rot=(3, 1.5, 0), wobble=.006)
     boot.box((.01, .995, -1.60), (1.04, .03, .36), "Primer", rot=(3, 1.5, 0))
     tube(boot, [(.36, 1.05, -1.36), (.35, 1.075, -1.90), (.335, .985, -1.98)], .021, "Rope", (1, 0, 0), 4)
     # Tail: one good light, one fixed with tape, blank plate
@@ -337,14 +337,14 @@ def junk_car():
     one_wiper = wiper(glass, "WiperL", on(-.55, .02), on(-.12, .30), (0, high[0] - low[0], high[1] - low[1]), -14, 70)
 
     bonnet = kit.Part("Bonnet", (0, 1.02, .79), body, kit.turn("x", -72, 0))
-    bonnet.box((0, 1.037, 1.355), (1.34, .05, 1.13), "Paint", rot=(1.2, 0, -1), top=(.96, .97), wobble=.006)
+    bonnet.box((0, 1.037, 1.355), (1.34, .05, 1.13), "Paint_Bonnet", rot=(1.2, 0, -1), top=(.96, .97), wobble=.006)
     bonnet.box((0, 1.066, 1.30), (.72, .05, .74), "Primer", rot=(1.2, 0, -1), top=(.85, .85), wobble=.008)
     bonnet.box((.46, 1.055, 1.70), (.30, .03, .34), "Rust", rot=(1.2, 20, -1), wobble=.015)
     bonnet.box((-.50, 1.045, 1.84), (.10, .05, .30), "Tape", rot=(2, 8, 0))
     for s in SIDES:  # bracing underneath
         bonnet.box((s * .22, .998, 1.33), (.07, .04, .92), "Primer", rot=(0, s * 14, 0))
     bonnet.box((0, .996, 1.33), (1.10, .035, .08), "Primer")
-    doors = junk_door(body, "Door_L", -1, "Paint", "half") + junk_door(body, "Door_R", 1, "Blue", "bin bag")
+    doors = junk_door(body, "Door_L", -1, "Paint_LeftDoor", "half") + junk_door(body, "Door_R", 1, "Paint_RightDoor", "bin bag")
     return [body, glass, *doors, bonnet, boot, wheel_rim, front, back, exhaust, *whip, one_wiper, *radio, *lights]
 
 
@@ -417,7 +417,7 @@ def milk_float():
     span(body, (-.62, .62), (.50, .94), (-1.945, -1.90), "Paint")
     # Saggy full-length roof
     body.box((0, 2.05, -.17), (1.88, .10, 3.60), "Cream", rot=(-1, 0, 1.2), top=(.93, .97), wobble=.012)
-    body.box((0, 2.03, -.17), (1.93, .055, 3.66), "Paint", rot=(-1, 0, 1.2))
+    body.box((0, 2.03, -.17), (1.93, .055, 3.66), "Paint_Roof", rot=(-1, 0, 1.2))
     # The giant bottle: what you see from behind. It reaches into the roof so a wobble never shows daylight
     lean = (-7, 0, 9)
     at = Vector((0, 2.08, .62))
@@ -591,10 +591,10 @@ def hearse():
     body.box((0, 1.28, .08), (1.52, .60, .05), "ClothRed", top=(.95, 1))
     # Long roof with vinyl cap in the player's colour
     body.box((0, 1.655, -.90), (1.58, .08, 3.10), "Black", rot=(.5, 0, -.8), top=(.95, .98), wobble=.006)
-    body.box((0, 1.705, -1.0), (1.36, .07, 2.70), "Paint", rot=(.5, 0, -.8), top=(.92, .96), wobble=.006)
+    body.box((0, 1.705, -1.0), (1.36, .07, 2.70), "Paint_Roof", rot=(.5, 0, -.8), top=(.92, .96), wobble=.006)
     # Bonnet and tall chrome grille
     span(body, (-.84, .84), (.94, 1.015), (1.0, 1.26), "Black")
-    body.box((0, 1.02, 1.82), (1.22, .13, 1.24), "Paint", rot=(1.5, 0, 1), top=(.72, .97), wobble=.008)
+    body.box((0, 1.02, 1.82), (1.22, .13, 1.24), "Paint_Bonnet", rot=(1.5, 0, 1), top=(.72, .97), wobble=.008)
     span(body, (-.63, .63), (.32, .98), (2.34, 2.43), "Black")
     body.box((0, .80, 2.46), (.52, .58, .12), "Metal", top=(.8, 1), rot=(0, 0, 3))
     for x in (-.15, 0, .15):

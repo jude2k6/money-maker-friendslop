@@ -22,6 +22,7 @@ trap 'rm -rf "$OUT"' EXIT
 SOURCES=(
   "$ROOT/Assets/Scripts/Haptics/Linux/Evdev.cs"
   "$ROOT/Assets/Scripts/Controls/DriveMath.cs"
+  "$ROOT/Assets/Scripts/Cars/PaintJob.cs"
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
 )

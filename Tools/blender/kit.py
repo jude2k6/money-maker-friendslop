@@ -16,7 +16,14 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 # One shared palette, so everything looks like one game. Prefer adding uses to adding colours.
 PALETTE = {
-    "Paint": (0.72, 0.16, 0.12),       # car body; the game recolours this material per player
+    "Paint": (0.72, 0.16, 0.12),       # car body; the game recolours this and every Paint_ panel (see PaintJob.cs)
+    "Paint_Bonnet": (0.72, 0.16, 0.12),
+    "Paint_Roof": (0.72, 0.16, 0.12),
+    "Paint_Boot": (0.72, 0.16, 0.12),
+    "Paint_LeftDoor": (0.72, 0.16, 0.12),
+    "Paint_RightDoor": (0.16, 0.36, 0.68),  # from another car
+    "Paint_LeftRear": (0.72, 0.16, 0.12),
+    "Paint_RightRear": (0.52, 0.50, 0.46),  # never painted
     "Primer": (0.52, 0.50, 0.46),      # mismatched replacement panels
     "Rust": (0.42, 0.22, 0.11),
     "Metal": (0.55, 0.57, 0.60),
