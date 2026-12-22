@@ -23,22 +23,17 @@ namespace Downhill.OnFoot
 
         PlayerWalker walker;
         FollowCamera chase;
-        LocalCarInput.Scheme keys;
-        int gamepadSlot;
         Action<WalkInputState> send;
         Transform view;
         float yaw, pitch = 14f, lastLook = -10f;
         Vector3 focus;
-        bool mouse, mouseFreed;
+        bool mouseFreed;
 
         /// <param name="send">Where the input goes: straight to the walker, or to the host.</param>
-        public void Begin(CarController from, LocalCarInput.Scheme scheme, int slot, Action<WalkInputState> send)
+        public void Begin(CarController from, Action<WalkInputState> send)
         {
             walker = GetComponent<PlayerWalker>();
-            keys = scheme;
-            gamepadSlot = slot;
             this.send = send;
-            mouse = scheme != LocalCarInput.Scheme.Arrows; // split-screen's Player 1 has the mouse
             chase = FollowCamera.Following(from.Body);
             if (chase != null)
             {
@@ -51,7 +46,7 @@ namespace Downhill.OnFoot
 
         void OnDestroy()
         {
-            if (mouse) Cursor.lockState = CursorLockMode.None;
+            Cursor.lockState = CursorLockMode.None;
             if (chase == null) return;
             chase.enabled = true;
             chase.SnapToTarget();
@@ -61,7 +56,7 @@ namespace Downhill.OnFoot
         {
             if (send == null) return;
             bool looking = UpdateMouse();
-            var s = DriverControls.ReadOnFoot(keys, gamepadSlot, looking);
+            var s = DriverControls.ReadOnFoot(looking);
 
             float turn = s.lookX * mouseDegreesPerPixel + s.stickX * stickDegreesPerSecond * Time.deltaTime;
             float tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
@@ -80,7 +75,6 @@ namespace Downhill.OnFoot
         /// <summary>Holds the mouse for looking round, unless a menu needs it or Escape has let it go.</summary>
         bool UpdateMouse()
         {
-            if (!mouse) return false;
             if (DriverControls.EscapePressed && !ControlsOpen) mouseFreed = !mouseFreed;
             bool hold = !mouseFreed && !ControlsOpen && !TuningPanel.IsOpen && Application.isFocused;
             Cursor.lockState = hold ? CursorLockMode.Locked : CursorLockMode.None;
@@ -109,10 +103,8 @@ namespace Downhill.OnFoot
         {
             string prompt = view != null ? walker.Hands.Prompt() : null;
             if (prompt == null) return;
-            Rect area = view.GetComponent<Camera>().pixelRect;
             var style = new GUIStyle(GUI.skin.box) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
-            // Screen space counts up from the bottom, and the GUI down from the top.
-            GUI.Box(new Rect(area.center.x - 170f, Screen.height - area.yMin - area.height * 0.25f, 340f, 30f), $"{DriverControls.UseHelp(keys)}: {prompt}", style);
+            GUI.Box(new Rect(Screen.width * 0.5f - 170f, Screen.height * 0.75f, 340f, 30f), $"{DriverControls.UseHelp()}: {prompt}", style);
         }
     }
 }

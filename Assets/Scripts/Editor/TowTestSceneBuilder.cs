@@ -23,8 +23,8 @@ namespace Downhill.EditorTools
     /// <summary>
     /// Builds the towing prototype from code: a test mountain with a trail, off-road bumps,
     /// trees, a ramp and a ravine; local and networked junk car prefabs; and two scenes:
-    /// NetTest (host or join, one car each) and TowTest (two players split-screen on one
-    /// keyboard). Both have a wreck to tow. Run from Downhill > Build Test Scenes.
+    /// NetTest (host or join, one car each) and TowTest (one player, no
+    /// networking). Both have a wreck to tow. Run from Downhill > Build Test Scenes.
     /// Re-running overwrites the generated assets.
     /// </summary>
     public static class TowTestSceneBuilder
@@ -69,7 +69,7 @@ namespace Downhill.EditorTools
                 if (other.path != NetScenePath && other.path != ScenePath) scenes.Add(other);
             EditorBuildSettings.scenes = scenes.ToArray();
             AssetDatabase.SaveAssets();
-            Debug.Log($"Built {NetScenePath} and {ScenePath}. Open TowTest for split-screen, or NetTest to host or join.");
+            Debug.Log($"Built {NetScenePath} and {ScenePath}. Open NetTest to host or join, or TowTest to drive alone.");
         }
 
         static Terrain BuildEnvironment(TerrainData mountain, Materials mats)
@@ -141,17 +141,10 @@ namespace Downhill.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Terrain terrain = BuildEnvironment(mountain, mats);
 
-            CarController p1 = SpawnCar(prefab, terrain, "Player1", 20f, 0f, new Color(0.75f, 0.15f, 0.12f));
-            CarController p2 = SpawnCar(prefab, terrain, "Player2", 12f, 3f, new Color(0.15f, 0.35f, 0.75f));
+            CarController player = SpawnCar(prefab, terrain, "Player", 20f, 0f, new Color(0.75f, 0.15f, 0.12f));
             CarController wreck = SpawnCar(prefab, terrain, "Wreck", 150f, 4f, new Color(0.45f, 0.3f, 0.18f));
 
-            // Each player gets a keyboard half and a gamepad: the first gamepad for P1, the second for P2.
-            var in1 = p1.gameObject.AddComponent<LocalCarInput>();
-            in1.scheme = LocalCarInput.Scheme.WASD;
-            in1.gamepadSlot = 0;
-            var in2 = p2.gameObject.AddComponent<LocalCarInput>();
-            in2.scheme = LocalCarInput.Scheme.Arrows;
-            in2.gamepadSlot = 1;
+            player.gameObject.AddComponent<LocalCarInput>();
 
             // The wreck starts broken so there is something worth towing.
             wreck.damage.EnsureArrays();
@@ -170,11 +163,10 @@ namespace Downhill.EditorTools
             var points = CargoMarkers(terrain, new GameObject("Cargo").transform);
             for (int i = 0; i < cargo.Length; i++) PrefabUtility.InstantiatePrefab(cargo[i], points[i]);
 
-            BuildCamera("Camera_P1", p1, new Rect(0f, 0.5f, 1f, 0.5f), true);
-            BuildCamera("Camera_P2", p2, new Rect(0f, 0f, 1f, 0.5f), false);
+            BuildCamera(player);
 
             var debug = new GameObject("DebugHud");
-            debug.AddComponent<CarDebugHud>().debugCar = p1;
+            debug.AddComponent<CarDebugHud>().debugCar = player;
             debug.AddComponent<TuningPanel>();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -652,14 +644,13 @@ namespace Downhill.EditorTools
             return t;
         }
 
-        static void BuildCamera(string name, CarController target, Rect viewport, bool listener)
+        static void BuildCamera(CarController target)
         {
-            var go = new GameObject(name);
+            var go = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = go.AddComponent<Camera>();
-            cam.rect = viewport;
             cam.fieldOfView = 65f;
             cam.farClipPlane = 800f;
-            if (listener) go.AddComponent<AudioListener>();
+            go.AddComponent<AudioListener>();
             var follow = go.AddComponent<FollowCamera>();
             follow.target = target.GetComponent<Rigidbody>();
             follow.SnapToTarget();

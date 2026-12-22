@@ -83,7 +83,7 @@ static class ControlsTests
 
         var noFlip = Missing(With(b => b.action == "Flip" && b.family == DeviceFamily.Keyboard, ""));
         Check(noFlip.Count == 1 && noFlip[0].action == "Flip" && noFlip[0].family == DeviceFamily.Keyboard, "one missing: keyboard Flip cleared");
-        Check(noFlip.Count == 1 && noFlip[0].Describe("Player 1") == "Player 1 keyboard: Flip is not bound", "message names player, device and action");
+        Check(noFlip.Count == 1 && noFlip[0].Describe() == "Keyboard: Flip is not bound", "message names device and action");
 
         var noLeft = Missing(With(b => b.action == "Steer" && b.part == "left", ""));
         Check(noLeft.Count == 1 && noLeft[0].action == "Steer" && noLeft[0].detail == "Steer left is not bound",
@@ -99,7 +99,7 @@ static class ControlsTests
         // The stick is cleared but the D-pad still steers: still bound.
         Check(Missing(With(b => b.path == "<Gamepad>/leftStick/x", "")).Count == 0, "a second binding still counts (D-pad without stick)");
 
-        // Online has WASD and arrows: one broken composite is fine while the other is complete.
+        // The keyboard has WASD and arrows: one broken composite is fine while the other is complete.
         var online = Defaults();
         online.Add(BindingPath.Part("Steer", DeviceFamily.Keyboard, 9, "left", ""));
         online.Add(BindingPath.Part("Steer", DeviceFamily.Keyboard, 9, "right", "<Keyboard>/rightArrow"));

@@ -82,14 +82,14 @@ Last updated: 2026-12-22
 - [ ] Check them in the gallery (Play, last row) and tune how much parts rattle
 - [x] Body panels are separate paint materials with default colours
 - [x] Paint shop (F12): 8 panels, 16 colours, saved and synced (compiles, not run yet)
-- [ ] Try the paint shop in split-screen and online: colours show at once, come back after a restart, and reach a client who joins later
+- [ ] Try the paint shop alone and online: colours show at once, come back after a restart, and reach a client who joins later
 - [ ] Decide whether paint is free, bought at the garage, or unlocked
 - [ ] Rust and other paint finishes
 - [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every player's junk car (compiles, poses tested and drawn in Blender, not run yet)
 - [ ] Check the player in Unity: ragdoll tumbling and getting up (gallery > Play, last row), driver's hands on the wheel, camera view with the higher roof
 - [ ] Put a driver in the loaners once they can be driven (seats, pedals and headroom are ready)
 - [x] Walk about on foot: a controller, a camera, getting in and out of the car, syncing (compiles, sums tested, not run yet)
-- [ ] Try walking in both scenes: slopes, jumping, riding on a roof, being hit by a car, bailing out at speed, the camera in split-screen, and a client joining while someone is on foot
+- [ ] Try walking in both scenes: slopes, jumping, riding on a roof, being hit by a car, bailing out at speed, and a client joining while someone is on foot
 - [ ] Walking over real lag (`Tools/lag.sh on 60`): is the delay bearable without client prediction?
 - [ ] Getting into other cars (only your own works now), which loaners will need
 - [ ] Emotes and set pieces (wave, dance, payday) as Unity animation clips
@@ -128,7 +128,7 @@ Last updated: 2026-12-22
 - [ ] Once licensed: try rumble on a real controller on Linux (F10 panel > Test heavy/light) and tune the strengths in `CarHaptics`
 - [ ] Steam Input rumble backend, used when running under Steam (Steam Deck)
 - [x] Rebindable controls and a controls screen (F11): Input System actions per player, interactive rebinding with swap on conflict, required actions that block saving, saved to `Controls.json` (written, compiles, logic tests pass, not run in Unity yet)
-- [ ] Once licensed: try rebinding in both scenes, with two gamepads in split-screen, and check that saved rebinds come back after a restart
+- [ ] Once licensed: try rebinding in both scenes, and check that saved rebinds come back after a restart
 - [ ] Test on Wayland and X11, and on AMD and NVIDIA drivers
 - [ ] Steam integration with Linux support (lobbies, invites)
 - [ ] End-of-run awards and a best-crash replay

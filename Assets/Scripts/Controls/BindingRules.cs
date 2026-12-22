@@ -52,7 +52,7 @@ namespace Downhill.Controls
         /// <summary>For example "Flip is not bound" or "Steer left is not bound".</summary>
         public string detail;
 
-        public string Describe(string owner) => $"{owner} {(family == DeviceFamily.Keyboard ? "keyboard" : "gamepad")}: {detail}";
+        public string Describe() => $"{(family == DeviceFamily.Keyboard ? "Keyboard" : "Gamepad")}: {detail}";
     }
 
     /// <summary>
@@ -72,7 +72,7 @@ namespace Downhill.Controls
         /// Every required action that has no working binding in one of the given families.
         /// An action counts as bound if any one plain binding has a path, or any one composite has a
         /// path in every part: a steer composite with no "left" key can't steer left, so it doesn't
-        /// count, but a second complete composite (WASD and arrows online) still does.
+        /// count, but a second complete composite (WASD and arrows) still does.
         /// Bindings for actions not in <paramref name="actions"/> are ignored and, if
         /// <paramref name="unknownActions"/> is given, listed there.
         /// </summary>

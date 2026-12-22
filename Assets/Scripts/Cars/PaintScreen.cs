@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -14,7 +13,6 @@ namespace Downhill.Cars
         readonly System.Random random = new System.Random();
         Rect window = new Rect(0, 0, 760, 430);
         bool visible;
-        int selected;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -49,24 +47,16 @@ namespace Downhill.Cars
 
         void Draw(int id)
         {
-            var mine = new List<CarPaint>();
+            CarPaint paint = null;
             foreach (var car in CarController.All)
-                if (car.TryGetComponent(out CarPaint p) && p.IsMine) mine.Add(p);
-            if (mine.Count == 0)
+                if (car.TryGetComponent(out CarPaint p) && p.IsMine) paint = p;
+            if (paint == null)
             {
                 GUILayout.Label("Host or join a game first, so there's a car to paint.");
                 if (GUILayout.Button("Close")) visible = false;
                 return;
             }
 
-            selected = Mathf.Clamp(selected, 0, mine.Count - 1);
-            if (mine.Count > 1)
-            {
-                var players = new string[mine.Count];
-                for (int i = 0; i < players.Length; i++) players[i] = mine[i].name;
-                selected = GUILayout.Toolbar(selected, players);
-            }
-            var paint = mine[selected];
             PaintJob job = paint.Job;
 
             GUILayout.BeginHorizontal();

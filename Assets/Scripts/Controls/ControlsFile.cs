@@ -7,8 +7,8 @@ namespace Downhill.Controls
 {
     /// <summary>
     /// The on-disk format of the saved controls: a small versioned JSON envelope holding one
-    /// Input System override string (from <c>SaveBindingOverridesAsJson</c>) per player profile.
-    /// <code>{"format":"downhill-controls","version":1,"profiles":{"P1":"{...}","P2":"","Online":"{...}"}}</code>
+    /// Input System override string (from <c>SaveBindingOverridesAsJson</c>) per profile (the game has one, Driver).
+    /// <code>{"format":"downhill-controls","version":1,"profiles":{"Driver":"{...}"}}</code>
     /// Free of UnityEngine so the parsing and version checks can be tested outside the editor.
     /// Anything unexpected is reported rather than thrown, so a bad file can never break input.
     /// </summary>

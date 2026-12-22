@@ -31,7 +31,7 @@ namespace Downhill.OnFoot
         /// <summary>The driver, while they are out. Only known to the machine simulating the car.</summary>
         public PlayerWalker Walker { get; private set; }
 
-        /// <summary>The driver has just got out. NetworkCar spawns them for everyone, and split-screen gives them controls.</summary>
+        /// <summary>The driver has just got out. NetworkCar spawns them for everyone, and LocalCarInput gives them controls in the solo scenes.</summary>
         public event Action<PlayerWalker> GotOut;
         /// <summary>How to remove a walker, if destroying it isn't enough. Set by NetworkCar.</summary>
         public Action<PlayerWalker> Remove;

@@ -74,33 +74,15 @@ namespace Downhill.Debugging
             if (showHelp)
             {
                 GUILayout.Space(8);
-                if (IsSplitScreen())
-                {
-                    GUILayout.Label("P1: " + DriverControls.KeyboardHelp(LocalCarInput.Scheme.WASD), style);
-                    GUILayout.Label("P1 " + DriverControls.GamepadHelp(LocalCarInput.Scheme.WASD) + " (first gamepad)", style);
-                    GUILayout.Label("P2: " + DriverControls.KeyboardHelp(LocalCarInput.Scheme.Arrows), style);
-                    GUILayout.Label("P2 " + DriverControls.GamepadHelp(LocalCarInput.Scheme.Arrows) + " (second gamepad)", style);
-                }
-                else
-                {
-                    GUILayout.Label("Keys: " + DriverControls.KeyboardHelp(LocalCarInput.Scheme.Both), style);
-                    GUILayout.Label(DriverControls.GamepadHelp(LocalCarInput.Scheme.Both), style);
-                }
+                GUILayout.Label("Keys: " + DriverControls.KeyboardHelp(), style);
+                GUILayout.Label(DriverControls.GamepadHelp(), style);
 #if ENABLE_INPUT_SYSTEM
                 if (GUILayout.Button("Controls (F11): change any driving key or button", GUILayout.Width(360))) ControlsScreen.Toggle();
 #endif
-                GUILayout.Label("Debug (P1): F2/F3 bend axle L/R, F4 jam steering, F5 fade brakes,\n" +
+                GUILayout.Label("Debug: F2/F3 bend axle L/R, F4 jam steering, F5 fade brakes,\n" +
                                 "F6 loosen front-left wheel, F7 knock off front-right wheel, F8 next test load, F9 repair, F1 hide help, F10 tuning panel, F11 controls, F12 paint shop, Shift+F12 spring every door and lid", style);
             }
             GUILayout.EndArea();
-        }
-
-        /// <summary>Split-screen cars drive through LocalCarInput; online cars don't.</summary>
-        static bool IsSplitScreen()
-        {
-            foreach (var car in CarController.All)
-                if (car != null && car.GetComponent<LocalCarInput>() != null) return true;
-            return false;
         }
     }
 }

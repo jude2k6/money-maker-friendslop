@@ -13,7 +13,7 @@ namespace Downhill.Radio
     {
         const float TalkingTimeout = 0.3f;
 
-        /// <summary>Set by NetworkCar on the car this machine drives. Null in split-screen, where everyone is in the same room.</summary>
+        /// <summary>Set by NetworkCar on the car this machine drives. Null in the solo test scenes, where there is nobody to hear.</summary>
         public Action<ushort, byte[]> Transmit;
 
         /// <summary>Someone is talking on this car's radio, here or on another machine.</summary>

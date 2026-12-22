@@ -16,12 +16,12 @@ Unity 6.7 (6000.7.1f1), built-in render pipeline, Input System plus the legacy I
 
 ## Towing prototype
 
-This is the first prototype from the spec. It tests whether two cars tied together are fun, both locally and online.
+This is the first prototype from the spec. It tests whether two cars tied together are fun, online.
 
 **Set up:** open the project and wait for the packages and scripts to import. Then choose **Downhill > Build Test Scenes** from the menu bar. This generates two scenes, their car prefabs (`JunkCar` and `JunkCarNet`) and `Assets/Generated/`:
 
 - `Assets/Scenes/NetTest.unity`: online. Host or join from the menu at the bottom left, and each player drives their own car. This is the scene the Linux build opens into.
-- `Assets/Scenes/TowTest.unity`: two players split-screen on one keyboard, with no networking. The **Split-screen test** button in the NetTest menu also opens it.
+- `Assets/Scenes/TowTest.unity`: one player and the wreck, with no networking, for tuning and trying things alone. The **Solo test** button in the NetTest menu also opens it.
 
 Running it again rebuilds everything from code. Make any tweaks you want to keep to the prefab or the scripts, not to the generated scene.
 
@@ -43,15 +43,15 @@ The game is host-authoritative. The host simulates every car, including both end
 | Get out of the car, or back in when close to it. On foot, also pick up, stow and put down cargo | B |
 | On foot | Left stick walks, right stick looks round, A jumps |
 
-Online, use any gamepad, WASD or the arrow keys. In split-screen, the first gamepad drives Player 1 and the second drives Player 2, alongside the keyboard keys below.
+Each player has their own machine: there is no split-screen. Use any gamepad, or either set of keys below.
 
-**Changing controls:** press **F11**, or click **Controls** in the net menu or the help overlay. Every driving action can be rebound: click a binding, then press the new key or button (Esc cancels). Each split-screen player has their own keyboard keys and gamepad buttons, and online there's one set. If the new key is already used by another of that player's actions, the two swap. If the other split-screen player uses it, you get a warning. **x** clears a binding, and there's **Reset** per action, per player and for everyone. Accelerate, brake, steer (both directions) and flip upright are required (marked \*): while one is unbound for a player's keyboard or gamepad, its row turns red, the screen says what's missing, and **Save** is greyed out. Closing the screen saves valid changes. If something required is still unbound, closing reverts to the last saved controls instead. Bindings are saved to `~/.config/unity3d/DefaultCompany/money-maker-friendslop/Controls.json`. A corrupt or unreadable file is ignored with a warning, and a required action the file leaves unbound gets its default back. The tables below are the defaults, and the F1 help overlay shows the current bindings.
+**Changing controls:** press **F11**, or click **Controls** in the net menu or the help overlay. Every driving action can be rebound: click a binding, then press the new key or button (Esc cancels). If the new key is already used by another action, the two swap. **x** clears a binding, and there's **Reset** per action and for everything. Accelerate, brake, steer (both directions) and flip upright are required (marked \*): while one is unbound for the keyboard or gamepad, its row turns red, the screen says what's missing, and **Save** is greyed out. Closing the screen saves valid changes. If something required is still unbound, closing reverts to the last saved controls instead. Bindings are saved to `~/.config/unity3d/DefaultCompany/money-maker-friendslop/Controls.json`. A corrupt or unreadable file is ignored with a warning, and a required action the file leaves unbound gets its default back. The tables below are the defaults, and the F1 help overlay shows the current bindings.
 
 **Rumble:** crashes (scaled by how hard), hard landings, a wheel coming off, and the rope tying on or snapping all give a burst. Rough ground, sliding sideways, a loose wheel wobbling and a taut tow rope give a steady rumble. On/off, strength and test buttons are in the F10 panel, which also shows which controller rumble found. On Linux, rumble goes through the kernel's force feedback because Unity's Input System has none there. It needs read/write access to the controller's `/dev/input/event*` device, which desktop Linux grants to the logged-in user automatically.
 
-**Keyboard** (defaults). Split-screen:
+**Keyboard** (defaults). Both sets work at once:
 
-| | Player 1 (top) | Player 2 (bottom) |
+| | WASD set | Arrows set |
 | --- | --- | --- |
 | Drive | WASD | Arrow keys |
 | Handbrake | Space | Right Ctrl |
@@ -60,13 +60,13 @@ Online, use any gamepad, WASD or the arrow keys. In split-screen, the first game
 | Lights on or off | Q | / |
 | CB radio (hold to talk) | V | . |
 | Get out or in | F | Enter |
-| On foot | WASD, Space jumps, mouse looks round | Arrow keys, Right Ctrl jumps |
+| On foot | WASD, Space jumps, mouse looks round | Arrow keys, Right Ctrl jumps, mouse looks round |
 
-**On foot:** the camera swings back behind you if you don't look round for 3 seconds, which is how Player 2 turns it on the keyboard. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can only get into your own car.
+**On foot:** the camera swings back behind you if you don't look round for 3 seconds. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can only get into your own car.
 
 **Cargo:** five items wait beside the trail just below the start: a crate, a box of china, a fridge, a wedding cake and a piano. On foot, the same button that gets you in the car (F, Enter or B) picks up the nearest one, and a prompt says what it will do. You carry one item at a time, the heavier the slower, and drop it if you are knocked over. With your arms full, press it at your own car to stow the item: on the boot lid if you stand behind the car, or on the roof from anywhere else. Each holds one item. Away from the car, or if it is full, you put the item down. To unload, stand behind the car with empty arms. Hard knocks lower an item's condition, and a hard crash shakes it off the car, the roof first. You can't get in while carrying something.
 
-Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel, F11 opens the Controls screen and F12 opens the paint shop. Shift+F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
+Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel, F11 opens the Controls screen and F12 opens the paint shop. Shift+F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
 
 **Tuning:** press F10 in play mode, or in a Linux build, for sliders covering handling and the tow rope. Changes apply live to every car. **Save** writes `~/.config/unity3d/DefaultCompany/money-maker-friendslop/CarTuning.json`, and in the editor also `Assets/Settings/CarTuning.json`. The scene builder bakes that file into the car prefab, and so does **Downhill > Apply Saved Tuning To Car Prefab**.
 
@@ -89,10 +89,10 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 - `NetworkCargo`: tells clients who holds an item and what condition it is in. The host spawns the cargo and simulates it.
 - `NetworkWalker`: does for a player on foot what `NetworkCar` does for a car. The host spawns it when they get out and removes it when they get in.
 - `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
-- `Radio/`: the CB. Hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In split-screen the button only clicks, since you're in the same room. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down.
+- `Radio/`: the CB. Hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In the solo scenes the button only clicks. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
 - `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage, the build, lights, CB voice and the tow rope back to clients and tints each player's car a different colour.
-- `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
+- `Controls/`: driving input. `DriverProfile` builds the Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, with a required flag next to each). `ControlBindings` holds the player's profile and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
 - `NetSession`: Host, Join and Leave, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>` and `-port <n>` command-line flags.
 - Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.
 

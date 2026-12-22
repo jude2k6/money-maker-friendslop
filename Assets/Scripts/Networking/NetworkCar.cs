@@ -24,7 +24,6 @@ namespace Downhill.Networking
     [RequireComponent(typeof(CarController))]
     public class NetworkCar : NetworkBehaviour
     {
-        public LocalCarInput.Scheme scheme = LocalCarInput.Scheme.Both;
         [Tooltip("Coloured per player so the crew can tell cars apart.")]
         public CarPaint paint;
         public Color[] playerColors =
@@ -162,7 +161,7 @@ namespace Downhill.Networking
                 paintJob.OnValueChanged += OnPaintChanged;
                 if (IsOwner && NetworkObject.IsPlayerObject)
                 {
-                    paint.Claim("Online");
+                    paint.Claim();
                     paint.Repainted += SendPaint;
                     SendPaint(paint.Job);
                 }
@@ -186,7 +185,6 @@ namespace Downhill.Networking
             {
                 bool mine = IsOwner && NetworkObject.IsPlayerObject;
                 haptics.locallyDriven = mine;
-                haptics.gamepadSlot = DriverControls.AnyGamepad;
                 // Crashes and the rope happen on the host. Send their rumble to the player driving.
                 haptics.ForwardToOwner = IsServer && NetworkObject.IsPlayerObject && !mine ? (Action<float, float, float>)SendHapticPulse : null;
             }
@@ -288,7 +286,7 @@ namespace Downhill.Networking
                 if (radio != null) radio.SetTalkButton(false);
                 return;
             }
-            CarInputState s = DriverControls.Read(scheme, DriverControls.AnyGamepad);
+            CarInputState s = DriverControls.Read();
             if (radio != null) radio.SetTalkButton(s.talk);
 
             if (IsServer)

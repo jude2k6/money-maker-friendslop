@@ -2,31 +2,28 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Downhill.Cars;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Downhill.Controls
 {
     /// <summary>
-    /// Owns every player's <see cref="DriverProfile"/>, saves and loads their rebinds, and runs
-    /// interactive rebinding. Three profiles: Player 1 and Player 2 for split-screen (each with
-    /// their own half of the keyboard and their own gamepad bindings), and Online, the one set a
-    /// player uses on their own machine (WASD or the arrows, and any gamepad).
+    /// Owns this machine's <see cref="DriverProfile"/>, saves and loads its rebinds, and runs
+    /// interactive rebinding. There is one player per machine, so there is one set of controls:
+    /// WASD or the arrows, and any gamepad.
     ///
     /// Overrides are saved to <see cref="FilePath"/>, on Linux
-    /// ~/.config/unity3d/&lt;company&gt;/&lt;product&gt;/Controls.json. A save is refused while any
-    /// profile is missing a required binding, so the file on disk is always drivable.
+    /// ~/.config/unity3d/&lt;company&gt;/&lt;product&gt;/Controls.json. A save is refused while a
+    /// required binding is missing, so the file on disk is always drivable.
     /// </summary>
     public static class ControlBindings
     {
         public const string FileName = "Controls.json";
 
-        static List<DriverProfile> profiles;
-        /// <summary>The overrides as last loaded or saved, per profile, so unsaved changes can be reverted.</summary>
-        static readonly Dictionary<string, string> savedJson = new Dictionary<string, string>();
+        static DriverProfile driver;
+        /// <summary>The overrides as last loaded or saved, so unsaved changes can be reverted.</summary>
+        static string savedJson = "";
         static InputActionRebindingExtensions.RebindingOperation operation;
-        static DriverProfile operationProfile;
 
         public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
 
@@ -40,72 +37,44 @@ namespace Downhill.Controls
         static void ResetStatics()
         {
             CancelRebind();
-            if (profiles != null)
-                foreach (var p in profiles)
-                    if (p.asset != null) p.asset.Disable(); // stop the old session's actions listening
-            profiles = null;
-            savedJson.Clear();
+            if (driver != null && driver.asset != null) driver.asset.Disable(); // stop the old session's actions listening
+            driver = null;
+            savedJson = "";
             Status = "";
         }
 
-        public static IReadOnlyList<DriverProfile> All
+        public static DriverProfile Driver
         {
             get
             {
                 EnsureCreated();
-                return profiles;
+                return driver;
             }
         }
 
-        public static DriverProfile Player1 => All[0];
-        public static DriverProfile Player2 => All[1];
-        public static DriverProfile Online => All[2];
-
-        /// <summary>The profile a keyboard scheme maps to: WASD is Player 1, Arrows is Player 2, Both is the online set.</summary>
-        public static DriverProfile For(LocalCarInput.Scheme scheme) =>
-            scheme == LocalCarInput.Scheme.WASD ? Player1 : scheme == LocalCarInput.Scheme.Arrows ? Player2 : Online;
-
         static void EnsureCreated()
         {
-            if (profiles != null) return;
+            if (driver != null) return;
             SteerCurveProcessor.Register();
-            profiles = new List<DriverProfile>
-            {
-                new DriverProfile("P1", "Player 1", KeyboardDefaults.Wasd),
-                new DriverProfile("P2", "Player 2", KeyboardDefaults.Arrows),
-                new DriverProfile("Online", "Online", KeyboardDefaults.Wasd, KeyboardDefaults.Arrows),
-            };
+            driver = new DriverProfile("Driver", KeyboardDefaults.Wasd, KeyboardDefaults.Arrows);
             Load();
         }
 
         // ---------- Validation ----------
 
-        /// <summary>Everything required that isn't bound, across all profiles, as messages like "Player 1 keyboard: Flip is not bound".</summary>
+        /// <summary>Everything required that isn't bound, as messages like "Keyboard: Flip is not bound".</summary>
         public static List<string> Problems()
         {
             var list = new List<string>();
-            foreach (var p in All)
-                foreach (var m in p.FindMissing())
-                    list.Add(m.Describe(p.label));
+            foreach (var m in Driver.FindMissing()) list.Add(m.Describe());
             return list;
         }
 
-        public static bool HasUnsavedChanges
-        {
-            get
-            {
-                foreach (var p in All)
-                {
-                    savedJson.TryGetValue(p.id, out string saved);
-                    if ((saved ?? "") != p.asset.SaveBindingOverridesAsJson()) return true;
-                }
-                return false;
-            }
-        }
+        public static bool HasUnsavedChanges => Driver.asset.SaveBindingOverridesAsJson() != savedJson;
 
         // ---------- Save, load, revert ----------
 
-        /// <summary>Write every profile's overrides, unless something required is unbound. Keeps the old file on failure.</summary>
+        /// <summary>Write the overrides, unless something required is unbound. Keeps the old file on failure.</summary>
         public static bool Save()
         {
             CancelRebind();
@@ -116,8 +85,8 @@ namespace Downhill.Controls
                 return false;
             }
 
-            var data = new List<KeyValuePair<string, string>>();
-            foreach (var p in All) data.Add(new KeyValuePair<string, string>(p.id, p.asset.SaveBindingOverridesAsJson()));
+            string json = Driver.asset.SaveBindingOverridesAsJson();
+            var data = new Dictionary<string, string> { { Driver.id, json } };
             string path = FilePath;
             try
             {
@@ -135,32 +104,28 @@ namespace Downhill.Controls
                 return false;
             }
 
-            foreach (var kv in data) savedJson[kv.Key] = kv.Value;
+            savedJson = json;
             Status = "Saved to " + path;
             return true;
         }
 
-        /// <summary>Throw away unsaved changes: every profile goes back to what was last loaded or saved.</summary>
+        /// <summary>Throw away unsaved changes: the controls go back to what was last loaded or saved.</summary>
         public static void RevertUnsaved()
         {
             CancelRebind();
-            foreach (var p in All)
-            {
-                savedJson.TryGetValue(p.id, out string json);
-                ApplyJson(p, json);
-            }
+            ApplyJson(Driver, savedJson);
             Status = "Reverted to the saved controls";
         }
 
         /// <summary>
         /// Read the saved file. A missing file means defaults; a corrupt, foreign or newer-version
-        /// file is ignored with a warning (and left on disk until the next save replaces it); a
-        /// profile that fails to load, or leaves a required action unbound, falls back to defaults
-        /// for just what's broken.
+        /// file is ignored with a warning (and left on disk until the next save replaces it); if
+        /// the overrides fail to load, or leave a required action unbound, defaults are used for
+        /// just what's broken.
         /// </summary>
         static void Load()
         {
-            savedJson.Clear();
+            savedJson = "";
             string path = FilePath;
             if (!File.Exists(path)) return;
 
@@ -179,13 +144,10 @@ namespace Downhill.Controls
                 return;
             }
 
-            foreach (var p in profiles)
-            {
-                if (!data.TryGetValue(p.id, out string json)) continue;
-                ApplyJson(p, json);
-                RepairMissing(p, path);
-                savedJson[p.id] = p.asset.SaveBindingOverridesAsJson();
-            }
+            if (!data.TryGetValue(driver.id, out string json)) return;
+            ApplyJson(driver, json);
+            RepairMissing(driver, path);
+            savedJson = driver.asset.SaveBindingOverridesAsJson();
         }
 
         static void ApplyJson(DriverProfile p, string json)
@@ -197,7 +159,7 @@ namespace Downhill.Controls
             catch (Exception e)
             {
                 p.asset.RemoveAllBindingOverrides();
-                Debug.LogWarning($"[Controls] {p.label}'s saved controls couldn't be loaded, using defaults: {e.Message}");
+                Debug.LogWarning($"[Controls] The saved controls couldn't be loaded, using defaults: {e.Message}");
             }
         }
 
@@ -207,7 +169,7 @@ namespace Downhill.Controls
             foreach (var m in p.FindMissing())
             {
                 p.ResetAction(p.Action(m.action), m.family);
-                Debug.LogWarning($"[Controls] {path}: {m.Describe(p.label)}. Using the default for it.");
+                Debug.LogWarning($"[Controls] {path}: {m.Describe()}. Using the default for it.");
             }
         }
 
@@ -218,14 +180,14 @@ namespace Downhill.Controls
             CancelRebind();
             p.ResetAction(action, DeviceFamily.Keyboard);
             p.ResetAction(action, DeviceFamily.Gamepad);
-            Status = $"{p.label}: {action.name} reset to default";
+            Status = $"{action.name} reset to default";
         }
 
-        public static void ResetProfile(DriverProfile p)
+        public static void ResetAll()
         {
             CancelRebind();
-            p.asset.RemoveAllBindingOverrides();
-            Status = $"{p.label}: all controls reset to defaults";
+            Driver.asset.RemoveAllBindingOverrides();
+            Status = "All controls reset to defaults";
         }
 
         /// <summary>Unbind one binding (for an optional action, or to free a key). Saving is blocked if it leaves a required action unbound.</summary>
@@ -233,7 +195,7 @@ namespace Downhill.Controls
         {
             CancelRebind();
             action.ApplyBindingOverride(bindingIndex, "");
-            Status = $"{p.label}: {BindingName(action, bindingIndex)} cleared";
+            Status = $"{BindingName(action, bindingIndex)} cleared";
         }
 
         // ---------- Interactive rebinding ----------
@@ -241,9 +203,8 @@ namespace Downhill.Controls
         /// <summary>
         /// Listen for the next key (keyboard bindings) or gamepad control (gamepad bindings) and
         /// bind it. Escape cancels. The mouse, the F-keys (debug and menu keys) and Escape itself
-        /// can't be bound. If the new control is already used by another binding of this player in
-        /// the same family, the two swap; if it's used by the other split-screen player's keyboard,
-        /// the binding goes through with a warning.
+        /// can't be bound. If the new control is already used by another binding in the
+        /// same family, the two swap.
         /// </summary>
         public static void StartRebind(DriverProfile p, InputAction action, int bindingIndex)
         {
@@ -255,7 +216,6 @@ namespace Downhill.Controls
 
             p.rebinding = true;
             p.asset.Disable(); // the Input System refuses to rebind an enabled action
-            operationProfile = p;
 
             var op = action.PerformInteractiveRebinding(bindingIndex)
                 .WithCancelingThrough("<Keyboard>/escape")
@@ -270,7 +230,7 @@ namespace Downhill.Controls
             op.OnComplete(o =>
             {
                 string newPath = action.bindings[bindingIndex].effectivePath;
-                Status = $"{p.label}: {BindingName(action, bindingIndex)} is now {action.GetBindingDisplayString(bindingIndex)}";
+                Status = $"{BindingName(action, bindingIndex)} is now {action.GetBindingDisplayString(bindingIndex)}";
                 ResolveConflicts(p, action, bindingIndex, family, oldPath, newPath);
                 FinishRebind();
             });
@@ -293,22 +253,15 @@ namespace Downhill.Controls
         {
             var op = operation;
             operation = null;
-            var p = operationProfile;
-            operationProfile = null;
             op?.Dispose();
-            if (p != null)
-            {
-                p.rebinding = false;
-                // Re-enabled on the next read by a car; enabling here would also enable unused profiles.
-                if (p.used) p.asset.Enable();
-            }
+            if (driver != null) driver.rebinding = false; // the next read enables the actions again
         }
 
         static void ResolveConflicts(DriverProfile p, InputAction action, int bindingIndex, DeviceFamily family, string oldPath, string newPath)
         {
             if (BindingRules.IsUnbound(newPath) || SamePath(oldPath, newPath)) return;
 
-            // Same player, same device family: swap, so no two of their actions share a control.
+            // Same device family: swap, so no two actions share a control.
             foreach (var other in p.map.actions)
             {
                 var bindings = other.bindings;
@@ -319,20 +272,6 @@ namespace Downhill.Controls
                     if (b.isComposite || DriverProfile.FamilyOf(b) != family || !SamePath(b.effectivePath, newPath)) continue;
                     other.ApplyBindingOverride(i, oldPath ?? "");
                     Status += $". Swapped: {BindingName(other, i)} is now {Readable(oldPath)}";
-                }
-            }
-
-            // Split-screen players share one keyboard: warn rather than silently steal the other's key.
-            if (family != DeviceFamily.Keyboard || (p != Player1 && p != Player2)) return;
-            var otherPlayer = p == Player1 ? Player2 : Player1;
-            foreach (var other in otherPlayer.map.actions)
-            {
-                var bindings = other.bindings;
-                for (int i = 0; i < bindings.Count; i++)
-                {
-                    var b = bindings[i];
-                    if (b.isComposite || DriverProfile.FamilyOf(b) != DeviceFamily.Keyboard || !SamePath(b.effectivePath, newPath)) continue;
-                    Status += $". Warning: {otherPlayer.label} also uses {Readable(newPath)} for {BindingName(other, i)}";
                 }
             }
         }

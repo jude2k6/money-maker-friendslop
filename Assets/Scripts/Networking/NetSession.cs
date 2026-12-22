@@ -29,8 +29,8 @@ namespace Downhill.Networking
         public Transform[] cargoPoints = new Transform[0];
         public string address = "127.0.0.1";
         public ushort port = 7777;
-        [Tooltip("Scene the menu's split-screen button loads.")]
-        public string splitScreenScene = "TowTest";
+        [Tooltip("Scene the menu's solo test button loads.")]
+        public string soloScene = "TowTest";
 
         NetworkManager net;
         UnityTransport transport;
@@ -93,11 +93,11 @@ namespace Downhill.Networking
             status = "Disconnected";
         }
 
-        void OpenSplitScreen()
+        void OpenSoloTest()
         {
             // NetworkManager survives scene loads, so remove it or its menu follows us there.
             Destroy(gameObject);
-            SceneManager.LoadScene(splitScreenScene);
+            SceneManager.LoadScene(soloScene);
         }
 
         // Host side: who gets in, and where they start.
@@ -189,7 +189,7 @@ namespace Downhill.Networking
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Host")) Host();
                 if (GUILayout.Button("Join")) Join();
-                if (!string.IsNullOrEmpty(splitScreenScene) && GUILayout.Button("Split-screen test")) OpenSplitScreen();
+                if (!string.IsNullOrEmpty(soloScene) && GUILayout.Button("Solo test")) OpenSoloTest();
 #if ENABLE_INPUT_SYSTEM
                 if (GUILayout.Button("Controls")) Downhill.Controls.ControlsScreen.Toggle();
 #endif

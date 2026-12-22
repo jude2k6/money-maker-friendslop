@@ -14,7 +14,7 @@ namespace Downhill.Cars
 
         [SerializeField] Color color = new Color(0.75f, 0.15f, 0.12f);
         PaintJob job;
-        string saveKey;
+        const string SaveKey = "PaintJob";
 
         /// <summary>Raised when the player using this machine repaints the car.</summary>
         public event Action<PaintJob> Repainted;
@@ -34,22 +34,22 @@ namespace Downhill.Cars
         }
 
         /// <summary>This machine's player owns the car, so the paint screen can change it.</summary>
-        public bool IsMine => saveKey != null;
+        public bool IsMine { get; private set; }
 
         void Awake() => Apply();
 
-        /// <summary>Makes the car paintable here and puts on the paint job saved for this player.</summary>
-        public void Claim(string player)
+        /// <summary>Makes the car paintable here and puts on the paint job saved on this machine.</summary>
+        public void Claim()
         {
-            saveKey = "PaintJob." + player;
-            ulong.TryParse(PlayerPrefs.GetString(saveKey), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ulong saved);
+            IsMine = true;
+            ulong.TryParse(PlayerPrefs.GetString(SaveKey), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ulong saved);
             Job = new PaintJob(saved);
         }
 
         public void Repaint(PaintJob newJob)
         {
             Job = newJob;
-            if (saveKey != null) PlayerPrefs.SetString(saveKey, job.packed.ToString("X16", CultureInfo.InvariantCulture));
+            if (IsMine) PlayerPrefs.SetString(SaveKey, job.packed.ToString("X16", CultureInfo.InvariantCulture));
             Repainted?.Invoke(job);
         }
 

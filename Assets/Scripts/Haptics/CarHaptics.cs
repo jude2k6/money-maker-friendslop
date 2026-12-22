@@ -23,10 +23,8 @@ namespace Downhill.Haptics
     [RequireComponent(typeof(CarController))]
     public class CarHaptics : MonoBehaviour
     {
-        [Tooltip("Set by whoever drives this car on this machine (split-screen input, or the network owner).")]
+        [Tooltip("Set by whoever drives this car on this machine (LocalCarInput, or the network owner).")]
         public bool locallyDriven;
-        [Tooltip("Gamepad slot of the driver: -1 for the last gamepad used, 0 and up for split-screen players.")]
-        public int gamepadSlot = DriverControls.AnyGamepad;
 
         [Header("Bursts")]
         [Tooltip("Speed change in a hit, m/s, that gives full rumble.")]
@@ -117,7 +115,7 @@ namespace Downhill.Haptics
         public void PulseLocal(float low, float high, float seconds)
         {
 #if ENABLE_INPUT_SYSTEM
-            if (locallyDriven) Rumble.Pulse(DriverControls.GamepadFor(gamepadSlot), low, high, seconds);
+            if (locallyDriven) Rumble.Pulse(DriverControls.CurrentGamepad, low, high, seconds);
 #endif
         }
 
@@ -127,7 +125,7 @@ namespace Downhill.Haptics
         {
 #if ENABLE_INPUT_SYSTEM
             if (!locallyDriven || car.Driverless) return;
-            Gamepad pad = DriverControls.GamepadFor(gamepadSlot);
+            Gamepad pad = DriverControls.CurrentGamepad;
             if (pad == null) return;
 
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);

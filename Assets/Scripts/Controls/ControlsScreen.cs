@@ -1,5 +1,4 @@
 #if ENABLE_INPUT_SYSTEM
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -7,8 +6,8 @@ namespace Downhill.Controls
 {
     /// <summary>
     /// Prototype Controls screen (IMGUI, mouse-driven): every driving action with its live keyboard
-    /// and gamepad bindings, a button per binding to rebind it, clear and reset buttons, and a
-    /// player selector in split-screen. Open with F11 or a Controls button in the HUD or net menu.
+    /// and gamepad bindings, a button per binding to rebind it, and clear and reset
+    /// buttons. Open with F11 or a Controls button in the HUD or net menu.
     ///
     /// Required actions that are unbound are listed and their rows turn red, and Save is greyed
     /// out until they're fixed. Closing the screen saves valid changes; if something required is
@@ -27,8 +26,6 @@ namespace Downhill.Controls
 
         Rect window = new Rect(0, 0, 860, 560);
         Vector2 scroll;
-        int selected;
-        DriverProfile listeningProfile;
         InputAction listeningAction;
         int listeningIndex = -1;
         GUIStyle wrap, header, red;
@@ -56,7 +53,6 @@ namespace Downhill.Controls
             visible = true;
             window.x = Mathf.Max(0f, (Screen.width - window.width) * 0.5f);
             window.y = Mathf.Max(0f, (Screen.height - window.height) * 0.5f);
-            selected = Mathf.Clamp(selected, 0, Shown().Count - 1);
         }
 
         /// <summary>Save if everything required is bound, otherwise revert to the last saved controls.</summary>
@@ -84,14 +80,6 @@ namespace Downhill.Controls
             if (!ControlBindings.IsRebinding) listeningIndex = -1;
         }
 
-        /// <summary>The profiles to offer: the ones cars are using in this scene, or all of them before any car has read input.</summary>
-        static List<DriverProfile> Shown()
-        {
-            var used = new List<DriverProfile>();
-            foreach (var p in ControlBindings.All) if (p.used) used.Add(p);
-            return used.Count > 0 ? used : new List<DriverProfile>(ControlBindings.All);
-        }
-
         void OnGUI()
         {
             if (!visible) return;
@@ -106,16 +94,7 @@ namespace Downhill.Controls
 
         void DrawWindow(int id)
         {
-            var shown = Shown();
-            selected = Mathf.Clamp(selected, 0, shown.Count - 1);
-            if (shown.Count > 1)
-            {
-                var names = new string[shown.Count];
-                for (int i = 0; i < shown.Count; i++) names[i] = shown[i].label;
-                int pick = GUILayout.Toolbar(selected, names);
-                if (pick != selected) { ControlBindings.CancelRebind(); selected = pick; }
-            }
-            var p = shown[selected];
+            var p = ControlBindings.Driver;
 
             if (ControlBindings.IsRebinding && listeningAction != null)
                 GUILayout.Label($"<b>Press a key or button for {ControlBindings.BindingName(listeningAction, listeningIndex)}... (Esc to cancel)</b>",
@@ -160,9 +139,7 @@ namespace Downhill.Controls
             GUI.enabled = wasEnabled && ControlBindings.HasUnsavedChanges;
             if (GUILayout.Button("Undo unsaved changes")) ControlBindings.RevertUnsaved();
             GUI.enabled = wasEnabled;
-            if (GUILayout.Button($"Reset {p.label} to defaults")) ControlBindings.ResetProfile(p);
-            if (GUILayout.Button("Reset everyone"))
-                foreach (var each in ControlBindings.All) ControlBindings.ResetProfile(each);
+            if (GUILayout.Button("Reset all to defaults")) ControlBindings.ResetAll();
             if (GUILayout.Button("Close")) Close();
             GUILayout.EndHorizontal();
             GUILayout.Label("Saved in " + ControlBindings.FilePath, new GUIStyle(wrap) { fontSize = 10 });
@@ -182,7 +159,7 @@ namespace Downhill.Controls
                 var b = bindings[i];
                 if (b.isComposite || DriverProfile.FamilyOf(b) != family) continue;
 
-                bool listening = ControlBindings.IsRebinding && listeningProfile == p && listeningAction == action && listeningIndex == i;
+                bool listening = ControlBindings.IsRebinding && listeningAction == action && listeningIndex == i;
                 string shown = action.GetBindingDisplayString(i);
                 if (string.IsNullOrEmpty(shown) || BindingRules.IsUnbound(b.effectivePath)) shown = "(none)";
                 string prefix = b.isPartOfComposite ? DriverProfile.PartLabel(b.name) + ": " : "";
@@ -190,7 +167,6 @@ namespace Downhill.Controls
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button(listening ? "press a key or button..." : prefix + shown, GUILayout.Width(width - 34)))
                 {
-                    listeningProfile = p;
                     listeningAction = action;
                     listeningIndex = i;
                     ControlBindings.StartRebind(p, action, i);

@@ -29,7 +29,7 @@ namespace Downhill.Controls
         }
     }
 
-    /// <summary>Default keys for one half of the keyboard.</summary>
+    /// <summary>One set of default keys. The player can use any of the sets.</summary>
     public sealed class KeyboardDefaults
     {
         /// <summary>Short tag used in the stable binding IDs. Never change it, or saved rebinds stop matching.</summary>
@@ -52,10 +52,9 @@ namespace Downhill.Controls
     }
 
     /// <summary>
-    /// One player's driving controls: a code-built <see cref="InputActionAsset"/> with the
+    /// The player's driving controls: a code-built <see cref="InputActionAsset"/> with the
     /// driving actions, keyboard and gamepad bindings in the "Keyboard" and "Gamepad" binding
-    /// groups (one control scheme each), and the devices this player may use. Each split-screen
-    /// player and the online player get their own instance, so rebinding one never changes another.
+    /// groups (one control scheme each), and the devices they listen to.
     ///
     /// Bindings get stable IDs (<see cref="BindingRules.StableId"/>) because the Input System matches
     /// saved overrides to bindings by ID, and IDs made at runtime would otherwise be new every launch.
@@ -92,10 +91,8 @@ namespace Downhill.Controls
 
         static readonly DeviceFamily[] BothFamilies = { DeviceFamily.Keyboard, DeviceFamily.Gamepad };
 
-        /// <summary>Key in the save file. Never change it, or saved rebinds for this player are lost.</summary>
+        /// <summary>Key in the save file. Never change it, or saved rebinds are lost.</summary>
         public readonly string id;
-        /// <summary>Shown in the Controls screen and in messages, e.g. "Player 1".</summary>
-        public readonly string label;
         public readonly InputActionAsset asset;
         public readonly InputActionMap map;
         public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use;
@@ -103,17 +100,13 @@ namespace Downhill.Controls
         /// <summary>True while an interactive rebind on this profile is listening, so reads don't re-enable it.</summary>
         public bool rebinding;
 
-        /// <summary>Set the first time a car reads this profile, so the Controls screen can show the players in use.</summary>
-        public bool used;
-
         Keyboard boundKeyboard;
         Gamepad boundPad;
         bool devicesSet;
 
-        public DriverProfile(string id, string label, params KeyboardDefaults[] keyboards)
+        public DriverProfile(string id, params KeyboardDefaults[] keyboards)
         {
             this.id = id;
-            this.label = label;
             asset = ScriptableObject.CreateInstance<InputActionAsset>();
             asset.name = "DriverControls_" + id;
             asset.hideFlags = HideFlags.HideAndDontSave;
@@ -193,8 +186,8 @@ namespace Downhill.Controls
         public InputAction Action(string name) => map.FindAction(name, throwIfNotFound: true);
 
         /// <summary>
-        /// Limit this player to the keyboard and one gamepad. Without this, every connected pad
-        /// would drive every split-screen car. Only re-resolves bindings when the devices change.
+        /// Listen to the keyboard and one gamepad, the last one used, so a second pad lying on its
+        /// trigger can't drive the car. Only re-resolves bindings when the devices change.
         /// </summary>
         public void UseDevices(Gamepad pad)
         {
@@ -211,7 +204,6 @@ namespace Downhill.Controls
 
         public CarInputState Read(Gamepad pad)
         {
-            used = true;
             UseDevices(pad);
             if (rebinding) return default;
             if (!asset.enabled) asset.Enable();
@@ -235,7 +227,6 @@ namespace Downhill.Controls
         /// </summary>
         public OnFootControls ReadOnFoot(Gamepad pad, bool useMouse)
         {
-            used = true;
             UseDevices(pad);
             if (rebinding) return default;
             if (!asset.enabled) asset.Enable();

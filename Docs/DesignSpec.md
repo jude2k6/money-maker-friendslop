@@ -7,7 +7,7 @@ Dec 16, 2026 · @no
 A co-op friendslop driving game: a cheap delivery crew hauls cargo down deadly mountains in junk cars, and has to deliver enough value to hit a quota or get fired.
 
 - **Genre:** co-op physics party game (friendslop), with light rivalry between teammates
-- **Players:** 2–4 online, CB radio in cars and proximity voice on foot
+- **Players:** 2–4 online, one per machine (no split-screen), CB radio in cars and proximity voice on foot
 - **Session:** two modes, Season and Endless (see Modes)
 - **Working title:** TBD
 

@@ -57,8 +57,7 @@ namespace Downhill.EditorTools
             car.name = "Player";
             car.SetActive(false); // MountainTestDrive switches it on
             PrefabUtility.RecordPrefabInstancePropertyModifications(car);
-            var input = car.AddComponent<LocalCarInput>();
-            input.scheme = LocalCarInput.Scheme.Both;
+            car.AddComponent<LocalCarInput>();
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();

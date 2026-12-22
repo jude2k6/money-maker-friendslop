@@ -176,7 +176,7 @@ namespace Downhill.Debugging
         static void TestRumble(float low, float high)
         {
 #if ENABLE_INPUT_SYSTEM
-            var pad = DriverControls.GamepadFor(DriverControls.AnyGamepad);
+            var pad = DriverControls.CurrentGamepad;
             if (pad == null) { Debug.Log("Rumble test: no gamepad connected"); return; }
             Rumble.Pulse(pad, low, high, 0.6f);
 #endif
