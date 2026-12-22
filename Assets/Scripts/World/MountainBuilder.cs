@@ -227,6 +227,7 @@ namespace Downhill.World
             var model = catalogue.Pick(prop.Kind, prop.Look);
             if (model == null) missing.Add(prop.Kind);
             var go = model != null ? Instantiate(model, parent) : new GameObject();
+            if (model == null) go.transform.SetParent(parent, false);
             go.name = prop.Kind.ToString();
 
             var forward = new Vector3((float)prop.DirX, (float)prop.RiseAhead, (float)prop.DirZ);
@@ -246,7 +247,9 @@ namespace Downhill.World
                     Post(go, 0f, 0.25f, 5f);
                     break;
                 case PropKind.Boulder:
-                    go.AddComponent<SphereCollider>().radius = 1f; // scaled to the layout's radius
+                    // Scaled to the layout's radius. The models are lumpy and mostly a little smaller than that, and
+                    // clipping the edge of a rock feels fairer than hitting thin air.
+                    go.AddComponent<SphereCollider>().radius = 0.8f;
                     break;
                 case PropKind.Ramp:
                     // The model is as long and wide as the default config's ramp.

@@ -41,12 +41,12 @@ namespace Downhill.EditorTools
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             TowTestSceneBuilder.EnsureFolder("Assets", "Generated");
             TowTestSceneBuilder.EnsureFolder("Assets", "Scenes");
-            MountainCatalogue catalogue = FillCatalogue();
+            FillCatalogue();
             GameObject carPrefab = TowTestSceneBuilder.JunkCarPrefab();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var mountain = new GameObject("Mountain").AddComponent<MountainBuilder>();
-            mountain.catalogue = catalogue;
+            mountain.catalogue = AssetDatabase.LoadAssetAtPath<MountainCatalogue>(CataloguePath); // loaded now, as a new scene can unload it
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -85,7 +85,7 @@ namespace Downhill.EditorTools
         }
 
         /// <summary>Lists the models again each time. Materials and layers are only made if missing, so you can edit them.</summary>
-        static MountainCatalogue FillCatalogue()
+        static void FillCatalogue()
         {
             var catalogue = LoadOrMake(CataloguePath, () => ScriptableObject.CreateInstance<MountainCatalogue>());
             catalogue.props = PropModels.Select(p => new MountainCatalogue.Entry { kind = p.kind, models = p.models.Select(Model).Where(m => m != null).ToArray() }).ToArray();
@@ -100,7 +100,7 @@ namespace Downhill.EditorTools
                 Layer("Cliff", new Color(0.33f, 0.31f, 0.33f)),
             };
             EditorUtility.SetDirty(catalogue);
-            return catalogue;
+            AssetDatabase.SaveAssets();
         }
 
         static GameObject Model(string name)

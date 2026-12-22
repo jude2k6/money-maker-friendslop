@@ -65,6 +65,45 @@ namespace Downhill.Cargo
             Release(transform.position, transform.rotation, velocity);
         }
 
+        /// <summary>
+        /// Lets go of it after a crash or a fall. Held cargo has no collider, so it may be in the ground (under a car
+        /// on its roof) or in whatever hit its holder. Then it is let go above the holder instead: a body that starts
+        /// under the terrain falls for ever.
+        /// </summary>
+        /// <param name="from">The middle of the holder, which is never in the ground.</param>
+        public void ReleaseClear(Vector3 velocity, Rigidbody holder, Vector3 from)
+        {
+            Follow();
+            Physics.SyncTransforms(); // something else may just have been let go too
+            Vector3 middle = transform.TransformPoint(Box.center);
+            if (!Blocked(from, middle, holder) && !Overlaps(middle, transform.rotation, holder))
+            {
+                Release(transform.position, transform.rotation, velocity);
+                return;
+            }
+            Quaternion level = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            Vector3 foot = from + Vector3.up * 1.7f;
+            for (int i = 0; i < 3 && Overlaps(foot + Vector3.up * Box.size.y * 0.5f, level, holder); i++) foot += Vector3.up * Box.size.y;
+            Release(foot - level * Foot, level, velocity);
+        }
+
+        static readonly RaycastHit[] hits = new RaycastHit[16];
+        static readonly Collider[] near = new Collider[16];
+
+        static bool Blocked(Vector3 from, Vector3 to, Rigidbody holder)
+        {
+            int count = Physics.RaycastNonAlloc(from, to - from, hits, Vector3.Distance(from, to), ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++) if (hits[i].rigidbody != holder) return true;
+            return false;
+        }
+
+        bool Overlaps(Vector3 middle, Quaternion rotation, Rigidbody holder)
+        {
+            int count = Physics.OverlapBoxNonAlloc(middle, Box.size * 0.45f, near, rotation, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++) if (near[i].attachedRigidbody != holder) return true;
+            return false;
+        }
+
         /// <summary>Lets go of it somewhere else.</summary>
         public void Release(Vector3 position, Quaternion rotation, Vector3 velocity)
         {

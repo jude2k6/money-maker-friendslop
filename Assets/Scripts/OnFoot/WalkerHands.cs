@@ -94,7 +94,7 @@ namespace Downhill.OnFoot
         /// <summary>Lets go of whatever they hold, for when they are knocked over.</summary>
         public void Drop(Vector3 velocity)
         {
-            if (Held != null) Held.Release(velocity);
+            if (Held != null) Held.ReleaseClear(velocity, walker.Body, transform.position + Vector3.up);
         }
 
         /// <summary>Stands it on the ground in front of them, or beside or behind if there's no room. Keeps hold if there's none anywhere.</summary>

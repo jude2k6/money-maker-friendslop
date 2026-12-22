@@ -1,5 +1,6 @@
 using System;
 using Downhill.Cars;
+using Downhill.Rules.Garage;
 using UnityEngine;
 
 namespace Downhill.Cargo
@@ -84,9 +85,18 @@ namespace Downhill.Cargo
         /// <summary>Where the bottom of an item goes, in the car's space.</summary>
         public Vector3 StowPoint(int slot, WorldCargo cargo)
         {
-            Vector3 p = slots[slot].position;
+            Vector3 p = slots[slot].position + Vector3.up * ModHeight(slots[slot].frontEdge);
             if (slots[slot].frontEdge) p.z -= cargo.Box.size.z * 0.5f;
             return p;
+        }
+
+        /// <summary>Cargo goes on top of a mod that is already in its place. Heights are from the mod models.</summary>
+        float ModHeight(bool boot)
+        {
+            if (!TryGetComponent(out CarFitter fitter)) return 0f;
+            if (!boot) return fitter.Build.Has(ModKind.CargoRack) ? 0.2f : 0f;
+            if (fitter.Build.Has(ModKind.RocketBooster)) return 0.6f;
+            return fitter.Build.Has(ModKind.RearBallast) ? 0.37f : 0f;
         }
 
         // Only WorldCargo calls these two, so that both always agree on what is where.
@@ -117,7 +127,7 @@ namespace Downhill.Cargo
                 if (cargo == null) continue;
                 cargo.Knock(changeInSpeed);
                 // The car stops and the cargo doesn't. The hop gets it over the cabin.
-                if (changeInSpeed > slots[i].holds) cargo.Release(velocityBefore + Vector3.up * 2.5f);
+                if (changeInSpeed > slots[i].holds) cargo.ReleaseClear(velocityBefore + Vector3.up * 2.5f, car.Body, car.Body.worldCenterOfMass);
             }
         }
     }

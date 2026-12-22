@@ -38,7 +38,7 @@ namespace Downhill.Debugging
         {
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
-            if (debugCar == null) return;
+            if (debugCar == null || !debugCar.isActiveAndEnabled) return; // MountainTest keeps it off at first
             var d = debugCar.damage;
             if (Input.GetKeyDown(KeyCode.F2)) d.axleBend = Mathf.Clamp(d.axleBend - 0.3f, -1f, 1f);
             if (Input.GetKeyDown(KeyCode.F3)) d.axleBend = Mathf.Clamp(d.axleBend + 0.3f, -1f, 1f);

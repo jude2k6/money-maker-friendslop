@@ -102,7 +102,6 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 
 - `World/StageGround` and `World/StageProps` turn a `MountainLayout` into height and surface samples and a list of props. They are plain C# with tests (`Tools/run-tests.sh Mountain`).
 - `World/MountainBuilder` makes the terrains, colliders and props from those while the game runs. Models come from `Assets/Generated/MountainCatalogue.asset`, which the menu item fills in.
-- **Build Test Scenes** resets the list of scenes in the build, so run **Build Mountain Scene** after it.
 
 ## Game rules
 
