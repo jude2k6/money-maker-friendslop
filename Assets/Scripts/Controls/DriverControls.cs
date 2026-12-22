@@ -10,9 +10,9 @@ namespace Downhill.Controls
     /// All of it goes through the Input System actions in <see cref="DriverProfile"/>, so every
     /// driving control can be rebound in the Controls screen (F11). Defaults:
     /// <list type="bullet">
-    /// <item>Keyboard: WASD, Space handbrake, E tow, R flip (Player 1); arrows, Right Ctrl, Right Shift, Backspace (Player 2).</item>
+    /// <item>Keyboard: WASD, Space handbrake, E tow, R flip, Q lights, V talk (Player 1); arrows, Right Ctrl, Right Shift, Backspace, slash, full stop (Player 2).</item>
     /// <item>Gamepad (Xbox names; PlayStation and Switch pads use the same positions): RT accelerate,
-    /// LT brake then reverse, left stick or D-pad steer, A handbrake, X tow rope, Y flip upright.</item>
+    /// LT brake then reverse, left stick or D-pad steer, A handbrake, X tow rope, Y flip upright, RB lights, LB talk.</item>
     /// </list>
     /// </summary>
     public static class DriverControls
@@ -25,7 +25,7 @@ namespace Downhill.Controls
 
         /// <summary>
         /// This frame's input for the player who drives with these keys and this gamepad slot.
-        /// Tow and flip are one-shots: true on exactly the frame the control is pressed, so call
+        /// Tow, flip and lights are one-shots: true on exactly the frame the control is pressed, so call
         /// this from Update, once per car per frame.
         /// </summary>
         public static CarInputState Read(LocalCarInput.Scheme keys, int gamepadSlot)

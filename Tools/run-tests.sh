@@ -31,6 +31,7 @@ if [[ $# -gt 0 ]]; then
   TESTS=("$ROOT"/Tools/tests/{Main,CoreTests}.cs "$ROOT/Tools/tests/$1Tests.cs")
 else
   mapfile -t -O "${#SOURCES[@]}" SOURCES < <(find "$ROOT/Assets/Scripts/Rules" -name '*.cs')
+  SOURCES+=("$ROOT"/Assets/Scripts/Radio/Radio{Codec,Transmitter,Receiver}.cs)
 fi
 
 refs=()

@@ -31,7 +31,9 @@ Last updated: 2026-12-22
 - [ ] Once licensed: build for Linux, run a host and a client, and check driving, damage and towing sync
 - [ ] Towing over real lag (`Tools/lag.sh on 60`, about 120 ms ping): does client steering lag ruin it? If so, look at client prediction
 - [ ] Steam: Steamworks.NET and a Steam transport for NGO, lobbies and invites, internet play without port forwarding (needs a decision on App ID: test with 480 or buy one)
-- [ ] Voice: CB radio in cars and proximity voice on foot, through Steam voice
+- [x] CB radio with push to talk (V, or LB), and lights on a switch (Q, or RB) (compiles, sound code tested, not run yet)
+- [ ] Try the CB with a real microphone (F10 > Hear myself), then between two machines
+- [ ] Proximity voice on foot
 - [ ] Decide Mono or IL2CPP based on what Steam and voice need on Linux
 
 ## Core game

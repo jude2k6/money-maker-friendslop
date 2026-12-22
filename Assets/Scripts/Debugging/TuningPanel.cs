@@ -3,6 +3,7 @@ using System.IO;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Haptics;
+using Downhill.Radio;
 using UnityEngine;
 
 namespace Downhill.Debugging
@@ -91,6 +92,10 @@ namespace Downhill.Debugging
             if (unbreakable != t.ropeUnbreakable) { t.ropeUnbreakable = unbreakable; changed = true; }
             if (!t.ropeUnbreakable) changed |= Slider("Snap force", ref t.ropeBreakForce, 20000f, 600000f);
             changed |= Slider("Attach range", ref t.attachRange, 1f, 10f);
+
+            Section("CB radio");
+            Slider("Volume", ref RadioSpeaker.Volume, 0f, 1f);
+            RadioSpeaker.HearMyself = GUILayout.Toggle(RadioSpeaker.HearMyself, "Hear myself (to test the microphone; use headphones)");
 
             Section("Rumble (saved right away)");
             bool rumbleOn = GUILayout.Toggle(Rumble.Enabled, "Rumble on");

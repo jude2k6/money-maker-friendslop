@@ -1,5 +1,6 @@
 using Downhill.Controls;
 using Downhill.Haptics;
+using Downhill.Radio;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -19,10 +20,12 @@ namespace Downhill.Cars
         public int gamepadSlot = DriverControls.AnyGamepad;
 
         CarController car;
+        CarRadio radio;
 
         void Awake()
         {
             car = GetComponent<CarController>();
+            radio = GetComponent<CarRadio>();
             var haptics = GetComponent<CarHaptics>();
             if (haptics != null)
             {
@@ -38,6 +41,11 @@ namespace Downhill.Cars
             if (haptics != null) haptics.gamepadSlot = gamepadSlot;
         }
 
-        void Update() => car.SetInput(DriverControls.Read(scheme, gamepadSlot));
+        void Update()
+        {
+            CarInputState s = DriverControls.Read(scheme, gamepadSlot);
+            car.SetInput(s);
+            if (radio != null) radio.SetTalkButton(s.talk);
+        }
     }
 }

@@ -3,6 +3,7 @@ using Downhill.Cars;
 using Downhill.Debugging;
 using Downhill.Haptics;
 using Downhill.Networking;
+using Downhill.Radio;
 using Downhill.Towing;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -388,6 +389,8 @@ namespace Downhill.EditorTools
 
             root.AddComponent<CarDamage>();
             root.AddComponent<CarLoad>();
+            root.AddComponent<CarLights>();
+            root.AddComponent<CarRadio>();
             root.AddComponent<CarHaptics>();
 
             var ropeGo = new GameObject("TowRopeLine");

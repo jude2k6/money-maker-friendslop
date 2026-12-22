@@ -1,5 +1,6 @@
 using Downhill.Cars;
 using Downhill.Controls;
+using Downhill.Radio;
 using Downhill.Towing;
 using UnityEngine;
 
@@ -59,9 +60,11 @@ namespace Downhill.Debugging
             {
                 if (car == null) continue;
                 var rope = car.GetComponent<TowRope>();
+                var radio = car.GetComponent<CarRadio>();
+                string cb = radio == null || !radio.IsTalking ? "" : radio.NoMicrophone ? "  [CB: no microphone found]" : "  [CB: talking]";
                 string tow = rope != null && rope.IsAttached && rope.Towed != null ? $"  towing {rope.Towed.name}" : "";
                 GUILayout.Label($"<b>{car.name}</b>  {Mathf.Abs(car.ForwardSpeed) * 3.6f:F0} km/h  " +
-                                $"wheels down {car.GroundedWheelCount}{tow}\n   {car.damage.Describe()}", style);
+                                $"wheels down {car.GroundedWheelCount}{tow}{cb}\n   {car.damage.Describe()}", style);
                 // Clients don't simulate the car, so they have no balance to show.
                 if (car.Simulate && car.TryGetComponent(out CarLoad load))
                     GUILayout.Label("   " + load.Describe() + (car == debugCar && testLoad > 0 ? $"  (test load: {TestLoads[testLoad].name})" : ""), style);

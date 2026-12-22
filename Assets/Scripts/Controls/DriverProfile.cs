@@ -34,23 +34,25 @@ namespace Downhill.Controls
     {
         /// <summary>Short tag used in the stable binding IDs. Never change it, or saved rebinds stop matching.</summary>
         public string tag;
-        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip;
+        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip, lights, talk;
 
         public static readonly KeyboardDefaults Wasd = new KeyboardDefaults
         {
             tag = "wasd", throttle = "<Keyboard>/w", brake = "<Keyboard>/s", steerLeft = "<Keyboard>/a", steerRight = "<Keyboard>/d",
             handbrake = "<Keyboard>/space", tow = "<Keyboard>/e", flip = "<Keyboard>/r",
+            lights = "<Keyboard>/q", talk = "<Keyboard>/v",
         };
 
         public static readonly KeyboardDefaults Arrows = new KeyboardDefaults
         {
             tag = "arrows", throttle = "<Keyboard>/upArrow", brake = "<Keyboard>/downArrow", steerLeft = "<Keyboard>/leftArrow",
             steerRight = "<Keyboard>/rightArrow", handbrake = "<Keyboard>/rightCtrl", tow = "<Keyboard>/rightShift", flip = "<Keyboard>/backspace",
+            lights = "<Keyboard>/slash", talk = "<Keyboard>/period",
         };
     }
 
     /// <summary>
-    /// One player's driving controls: a code-built <see cref="InputActionAsset"/> with the six
+    /// One player's driving controls: a code-built <see cref="InputActionAsset"/> with the
     /// driving actions, keyboard and gamepad bindings in the "Keyboard" and "Gamepad" binding
     /// groups (one control scheme each), and the devices this player may use. Each split-screen
     /// player and the online player get their own instance, so rebinding one never changes another.
@@ -68,7 +70,7 @@ namespace Downhill.Controls
         /// The driving actions, in the order the Controls screen lists them. <c>required</c> marks the
         /// ones a player can't drive without, so the Controls screen won't save while one is unbound:
         /// Throttle, Brake and Steer obviously, and Flip because without it a car on its roof is stuck.
-        /// Handbrake and Tow are optional: driving still works without them.
+        /// The rest are optional: driving still works without them.
         /// </summary>
         public static readonly DriveActionDef[] Actions =
         {
@@ -78,6 +80,8 @@ namespace Downhill.Controls
             new DriveActionDef("Handbrake", "Handbrake", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Tow", "Tie / untie tow rope", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Flip", "Flip upright", required: true, InputActionType.Button, "Button"),
+            new DriveActionDef("Lights", "Lights on / off", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Talk", "CB radio (hold to talk)", required: false, InputActionType.Button, "Button"),
         };
 
         public static IEnumerable<ActionRule> Rules
@@ -93,7 +97,7 @@ namespace Downhill.Controls
         public readonly string label;
         public readonly InputActionAsset asset;
         public readonly InputActionMap map;
-        public readonly InputAction throttle, brake, steer, handbrake, tow, flip;
+        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk;
 
         /// <summary>True while an interactive rebind on this profile is listening, so reads don't re-enable it.</summary>
         public bool rebinding;
@@ -128,6 +132,8 @@ namespace Downhill.Controls
             handbrake = Add("Handbrake");
             tow = Add("Tow");
             flip = Add("Flip");
+            lights = Add("Lights");
+            talk = Add("Talk");
 
             foreach (var k in keyboards)
             {
@@ -140,6 +146,8 @@ namespace Downhill.Controls
                 Bind(handbrake, kb, k.handbrake, KeyboardGroup);
                 Bind(tow, kb, k.tow, KeyboardGroup);
                 Bind(flip, kb, k.flip, KeyboardGroup);
+                Bind(lights, kb, k.lights, KeyboardGroup);
+                Bind(talk, kb, k.talk, KeyboardGroup);
             }
 
             // Gamepad (Xbox names; PlayStation and Switch pads use the same positions). Triggers and
@@ -151,6 +159,8 @@ namespace Downhill.Controls
             Bind(handbrake, "pad", "<Gamepad>/buttonSouth", GamepadGroup);
             Bind(tow, "pad", "<Gamepad>/buttonWest", GamepadGroup);
             Bind(flip, "pad", "<Gamepad>/buttonNorth", GamepadGroup);
+            Bind(lights, "pad", "<Gamepad>/rightShoulder", GamepadGroup);
+            Bind(talk, "pad", "<Gamepad>/leftShoulder", GamepadGroup);
         }
 
         static void Bind(InputAction action, string slot, string path, string group, string processors = null)
@@ -209,6 +219,8 @@ namespace Downhill.Controls
                 handbrake = handbrake.IsPressed(),
                 towPressed = tow.WasPressedThisFrame(),
                 resetPressed = flip.WasPressedThisFrame(),
+                lightsPressed = lights.WasPressedThisFrame(),
+                talk = talk.IsPressed(),
             };
         }
 
@@ -274,7 +286,8 @@ namespace Downhill.Controls
         /// <summary>One help line, e.g. "W accelerate, S brake/reverse, A/D steer, ...", built from the live bindings.</summary>
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
-            $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright";
+            $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright, " +
+            $"{Display(lights, family)} lights, hold {Display(talk, family)} CB radio";
     }
 }
 #endif

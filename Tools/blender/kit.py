@@ -49,7 +49,49 @@ PALETTE = {
     "Snow": (0.93, 0.95, 0.98),
 }
 
-TO_BLENDER = Matrix(((-1, 0, 0), (0, 0, -1), (0, 1, 0)))  # Unity (x, y, z) -> Blender (-x, -z, y)
+TO_BLENDER = Matrix(((-1, 0, 0), (0, 0, -1), (0, 1, 0)))  # Unity (x, y, z) -> Blender (-x, -z, y), for pictures
+# For export the scene is built in the FBX file's own axes and the exporter converts nothing: its axis
+# conversion wrongly rotates any object nested two or more levels deep.
+TO_FBX = Matrix(((-1, 0, 0), (0, 1, 0), (0, 0, 1)))
+
+
+AXES = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}
+
+
+class Joint:
+    """How a Part moves about its pivot. Limits are in degrees or metres and 0 is the pose it is modelled in.
+
+    A positive turn is Unity's: about x, z swings toward -y (a nose dips); about y, z swings toward x
+    (a nose turns right); about z, x swings toward y (the right side lifts)."""
+
+    def __init__(self, kind, axis, low, high):
+        axis = Vector(AXES[axis] if isinstance(axis, str) else axis).normalized()
+        if not low <= 0 <= high or low == high:
+            raise ValueError("Joint limits must include 0, the modelled pose")
+        self.kind, self.axis, self.low, self.high = kind, axis, low, high
+
+    def text(self):
+        return " ".join([self.kind] + [f"{n:g}" for n in (*self.axis, self.low, self.high)])
+
+    def apply(self, v, pivot, amount):
+        if self.kind == "slide":
+            return v + self.axis * amount
+        return pivot + Matrix.Rotation(math.radians(amount), 3, self.axis) @ (v - pivot)
+
+
+def turn(axis, low, high):
+    """A hinge. The axis is "x", "y", "z" or a slanted (x, y, z) direction."""
+    return Joint("turn", axis, low, high)
+
+
+def slide(axis, low, high):
+    """Moves along the axis: springs, drawers, pistons."""
+    return Joint("slide", axis, low, high)
+
+
+def spin(axis):
+    """Turns forever: wheels, drums, fans."""
+    return Joint("spin", axis, 0, 360)
 
 
 def _b(v):
@@ -75,9 +117,12 @@ class Part:
     """One object in the exported file. Everything added to it becomes a single mesh.
 
     `pivot` is its origin, in the same space as all other coordinates (never relative to a parent).
-    Make a separate Part only for something the game must move, hide or break off."""
+    Make a separate Part only for something the game must move, hide or break off.
+    `joints` says how it moves: up to three, the first being the outermost, for example
+    [turn("y", -40, 40), turn("x", -25, 30)] for a head. It carries its child Parts along."""
 
-    def __init__(self, name, pivot=(0, 0, 0), parent=None):
+    def __init__(self, name, pivot=(0, 0, 0), parent=None, joints=()):
+        self.joints = [joints] if isinstance(joints, Joint) else list(joints)
         self.name, self.pivot, self.parent = name, Vector(pivot), parent
         self.verts, self.faces, self.colors = [], [], []
 
@@ -138,9 +183,20 @@ class Part:
         f = [tuple(range(sides)), tuple(range(sides, 2 * sides))] + [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)]
         return self.mesh([a + r for r in ring] + [b + r for r in ring], f, color)
 
-    def _build(self, objects):
+    def posed(self, v, end):
+        """Where a point ends up with every joint at its low (0) or high (1) limit."""
+        part = self
+        while part:
+            for j in reversed(part.joints):
+                amount = 40 if j.kind == "spin" else (j.low, j.high)[end]
+                v = j.apply(v, part.pivot, amount)
+            part = part.parent
+        return v
+
+    def _build(self, objects, pose=None, space=TO_BLENDER):
+        _b = lambda v: space @ Vector(v)
         me = bpy.data.meshes.new(self.name)
-        me.from_pydata([_b(v - self.pivot) for v in self.verts], [], self.faces)
+        me.from_pydata([_b(v - self.pivot) for v in self.verts] if pose is None else [_b(self.posed(v, pose)) for v in self.verts], [], self.faces)
         names = list(dict.fromkeys(self.colors))
         for n in names:
             me.materials.append(_material(n))
@@ -154,10 +210,14 @@ class Part:
         bm.free()
         ob = bpy.data.objects.new(self.name, me if self.verts else None)  # no mesh: a marker
         bpy.context.scene.collection.objects.link(ob)
+        objects[self.name] = ob
+        if pose is not None:
+            return ob
+        if self.joints:
+            ob["joint"] = "; ".join(j.text() for j in self.joints)  # read by ModelJoint's importer in Unity
         parent = objects[self.parent.name] if self.parent else None
         ob.location = _b(self.pivot - (self.parent.pivot if self.parent else Vector()))
         ob.parent = parent
-        objects[self.name] = ob
         return ob
 
 
@@ -168,10 +228,15 @@ def _clear():
 
 
 def _preview(parts, path):
-    """Three-quarter front, three-quarter back, and a side view, stitched into one PNG."""
+    """Three-quarter front, three-quarter back and a side view, stitched into one PNG. With joints there are
+    four more: front and back with every joint at its low limit, then at its high limit."""
     scene = bpy.context.scene
+    jointed = any(p.joints for p in parts)
     pts = [v for p in parts for v in p.verts]
+    if jointed:
+        pts += [p.posed(v, end) for p in parts for v in p.verts for end in (0, 1)]
     lo, hi = Vector([min(v[i] for v in pts) for i in range(3)]), Vector([max(v[i] for v in pts) for i in range(3)])
+    lo.y = min(v.y for p in parts for v in p.verts)  # keep the ground where the model stands
     mid, reach = (lo + hi) / 2, max((hi - lo).length, 0.1)
     bpy.ops.mesh.primitive_plane_add(size=reach * 200, location=_b((mid.x, lo.y, mid.z)))
     ground = bpy.context.object
@@ -196,7 +261,19 @@ def _preview(parts, path):
     r.resolution_x, r.resolution_y, r.threads_mode, r.threads = 480, 400, "FIXED", 2
     scene.view_settings.view_transform = "Standard"
     shots, w, h = [], 480, 400
-    for i, view in enumerate([(0.8, 0.5, 1.0), (-0.8, 0.6, -1.0), (1.0, 0.12, 0.0)]):
+    front, back, side = (0.8, 0.5, 1.0), (-0.8, 0.6, -1.0), (1.0, 0.12, 0.0)
+    views = [(front, None), (back, None), (side, None)]
+    if jointed:
+        views += [(front, 0), (back, 0), (front, 1), (back, 1)]
+    models = [o for o in scene.objects if o.type == "MESH" and o != ground]
+    for i, (view, pose) in enumerate(views):
+        if pose is not None and views[i - 1][1] != pose:
+            for o in models:
+                bpy.data.objects.remove(o)
+            posed = {}
+            for p in parts:
+                p._build(posed, pose)
+            models = list(posed.values())
         eye = mid + Vector(view).normalized() * reach * 2.0
         cam.location = _b(eye)
         cam.rotation_euler = (_b(mid) - _b(eye)).to_track_quat("-Z", "Y").to_euler()
@@ -206,7 +283,7 @@ def _preview(parts, path):
         shots.append(list(img.pixels))
         bpy.data.images.remove(img)
         os.remove(r.filepath)
-    sheet = bpy.data.images.new("sheet", w * 3, h)
+    sheet = bpy.data.images.new("sheet", w * len(shots), h)
     sheet.pixels = [c for y in range(h) for s in shots for c in s[y * w * 4:(y + 1) * w * 4]]
     sheet.filepath_raw, sheet.file_format = path, "PNG"
     sheet.save()
@@ -232,18 +309,25 @@ def main(models):
             sys.exit(f"{name}: two parts share a name")
         objects = {}
         for p in parts:
-            p._build(objects)
+            p._build(objects, space=TO_FBX)
         tris = sum(len(o.data.polygons) for o in objects.values() if o.data)
         pts = [v for p in parts for v in p.verts]
         span = lambda i: f"{min(v[i] for v in pts):.2f}..{max(v[i] for v in pts):.2f}"
         print(f"MODEL {name}: {tris} tris, x {span(0)}, y {span(1)}, z {span(2)}, parts: {', '.join(objects)}")
+        for p in parts:
+            if p.joints:
+                print(f"  JOINT {p.name}: {'; '.join(j.text() for j in p.joints)}")
         if not args.no_export:
             path = os.path.join(ROOT, "Assets", "Art", "Models", category, name + ".fbx")
             os.makedirs(os.path.dirname(path), exist_ok=True)
             # These settings give Unity a model at scale 1 with no rotation on any object.
             bpy.ops.export_scene.fbx(filepath=path, object_types={"MESH", "EMPTY"}, axis_forward="-Z", axis_up="Y",
-                                     apply_scale_options="FBX_SCALE_ALL", bake_space_transform=True,
-                                     mesh_smooth_type="FACE", bake_anim=False, add_leaf_bones=False)
+                                     apply_scale_options="FBX_SCALE_ALL", use_space_transform=False,
+                                     mesh_smooth_type="FACE", use_custom_props=True, bake_anim=False, add_leaf_bones=False)
         if args.preview:
             os.makedirs(args.preview, exist_ok=True)
+            _clear()
+            objects = {}
+            for p in parts:
+                p._build(objects)
             _preview(parts, os.path.join(os.path.abspath(args.preview), name + ".png"))

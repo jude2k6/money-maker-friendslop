@@ -91,6 +91,13 @@ Sources:
 - [Photon forum: opus DllNotFoundException](https://forum.photonengine.com/discussion/comment/55571)
 - [Unity Linux manual](https://docs.unity.com/en-us/engine/6000.3/manual/platform-specific/linux)
 
+## CB radio
+
+- **Our own voice code, not Steam's or Photon's**, for the CB only. It needs no SDK and works on Linux and Mono. A CB should sound bad, so 8 kHz IMA ADPCM is enough. Proximity voice on foot needs better sound and is still to be decided.
+- `RadioCodec`, `RadioTransmitter` and `RadioReceiver` are plain C# with tests. `MicrophoneInput` and `RadioSpeaker` connect them to Unity and have not been run.
+- Packets are 163 bytes, 25 a second, sent unreliably: driver to host, then host to everyone else. The host checks the size, and only a car's owner can talk on its radio.
+- Lenses glow through the `Headlight` and `Taillight` materials, which the model importer sets up so that builds keep the emissive shader.
+
 ## Game rules
 
 - **Plain C#** in `Assets/Scripts/Rules`, with no UnityEngine, so they can be tested without a license. They run on the host, and illegal player requests are refused without changing anything.

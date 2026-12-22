@@ -38,6 +38,8 @@ The game is host-authoritative. The host simulates every car, including both end
 | Handbrake | A |
 | Tie or untie the tow rope | X |
 | Flip upright | Y |
+| Lights on or off | RB |
+| CB radio (hold to talk) | LB |
 
 Online, use any gamepad, WASD or the arrow keys. In split-screen, the first gamepad drives Player 1 and the second drives Player 2, alongside the keyboard keys below.
 
@@ -53,6 +55,8 @@ Online, use any gamepad, WASD or the arrow keys. In split-screen, the first game
 | Handbrake | Space | Right Ctrl |
 | Tie or untie the tow rope | E | Right Shift |
 | Flip upright | R | Backspace |
+| Lights on or off | Q | / |
+| CB radio (hold to talk) | V | . |
 
 Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel and F11 opens the Controls screen. The F-keys and Escape can't be rebound.
 
@@ -65,6 +69,8 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 - `CarController`: arcade raycast suspension. Damage in `CarDamageState` is read every physics tick: a bent axle adds toe so the car pulls and crabs, jammed steering weakens one direction, faded brakes are worst nose-down, and loose wheels wobble. A loose wheel can be knocked off and becomes a physics object. Input arrives as a `CarInputState` struct from the keyboard or the network. On network clients `Simulate` is off, and the car only shows what the host sends.
 - `CarDamage`: turns collision impulses into damage based on which corner was hit. `damageMultiplier` and `axleResistance` are hooks for mods such as the stripped interior and reinforced axles.
 - `CarLoad`: adds up the weight and position of everything on the car (mods and strapped cargo) and moves its mass, balance point and inertia to match, so heavy loads make it sag, nosedive or tip. The sums are in `Rules/Core/LoadBalance.cs`. Mod weights are set in `GarageConfig`, but mods aren't connected to the cars yet, so only the F8 test loads use it. The overlay shows the front/rear and left/right split.
+- `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
+- `Radio/`: the CB. Hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In split-screen the button only clicks, since you're in the same room. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
 - `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage and the tow rope back to clients and tints each player's car a different colour.
 - `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.

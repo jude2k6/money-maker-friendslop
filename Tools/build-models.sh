@@ -11,5 +11,5 @@ command -v blender >/dev/null || { echo "Blender isn't on PATH"; exit 2; }
 if [[ $# -gt 0 ]]; then scripts=("$DIR/$1.py"); shift
 else scripts=("$DIR/vehicles.py" "$DIR/cargo.py" "$DIR/scenery.py"); fi
 for script in "${scripts[@]}"; do
-  blender -b --factory-startup --python-exit-code 1 --python "$script" -- "$@" | grep -E '^MODEL|Error|No such model'
+  blender -b --factory-startup --python-exit-code 1 --python "$script" -- "$@" | grep -E '^MODEL|^  JOINT|Error|No such model'
 done

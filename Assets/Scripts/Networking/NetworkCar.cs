@@ -3,6 +3,7 @@ using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Haptics;
+using Downhill.Radio;
 using Downhill.Towing;
 using Unity.Netcode;
 using UnityEngine;
@@ -81,7 +82,11 @@ namespace Downhill.Networking
         // Steering, so clients can turn the wheels they see. 8 bits is plenty for a visual.
         readonly NetworkVariable<sbyte> steer = new NetworkVariable<sbyte>();
 
+        readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
+
         CarController car;
+        CarLights lights;
+        CarRadio radio;
         TowRope rope;
         CarHaptics haptics;
 
@@ -97,6 +102,8 @@ namespace Downhill.Networking
         void Awake()
         {
             car = GetComponent<CarController>();
+            lights = GetComponent<CarLights>();
+            radio = GetComponent<CarRadio>();
             rope = GetComponent<TowRope>();
             haptics = GetComponent<CarHaptics>();
         }
@@ -127,6 +134,8 @@ namespace Downhill.Networking
                 towTarget.OnValueChanged += OnTowChanged;
                 towToFront.OnValueChanged += OnTowChanged;
                 ApplyTowVisual();
+                lightsOn.OnValueChanged += OnLightsChanged;
+                if (lights != null) lights.On = lightsOn.Value;
             }
 
             if (paint != null)
@@ -149,6 +158,7 @@ namespace Downhill.Networking
             {
                 var cam = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
                 if (cam != null) cam.SetTarget(car.Body);
+                if (radio != null) radio.Transmit = SendVoice;
             }
         }
 
@@ -158,6 +168,13 @@ namespace Downhill.Networking
             towing.OnValueChanged -= OnTowChanged;
             towTarget.OnValueChanged -= OnTowChanged;
             towToFront.OnValueChanged -= OnTowChanged;
+            lightsOn.OnValueChanged -= OnLightsChanged;
+            if (radio != null) radio.Transmit = null;
+        }
+
+        void OnLightsChanged(bool previous, bool current)
+        {
+            if (lights != null) lights.On = current;
         }
 
         void OnTowChanged<T>(T previous, T current) => ApplyTowVisual();
@@ -178,6 +195,7 @@ namespace Downhill.Networking
 
             // Setting a NetworkVariable to an equal value sends nothing, so this is cheap.
             damage.Value = DamageSync.From(car.damage);
+            if (lights != null) lightsOn.Value = lights.On;
             steer.Value = (sbyte)Mathf.RoundToInt(Mathf.Clamp(car.CurrentSteer, -1f, 1f) * 127f);
             bool tied = rope != null && rope.IsAttached && rope.Towed != null && rope.Towed.TryGetComponent<NetworkObject>(out _);
             towing.Value = tied;
@@ -193,6 +211,7 @@ namespace Downhill.Networking
         void SendInput()
         {
             CarInputState s = DriverControls.Read(scheme, DriverControls.AnyGamepad);
+            if (radio != null) radio.SetTalkButton(s.talk);
 
             if (IsServer)
             {
@@ -200,7 +219,7 @@ namespace Downhill.Networking
                 return;
             }
 
-            if (s.towPressed || s.resetPressed) SubmitButtonsRpc(s.towPressed, s.resetPressed);
+            if (s.towPressed || s.resetPressed || s.lightsPressed) SubmitButtonsRpc(s.towPressed, s.resetPressed, s.lightsPressed);
 
             bool changed = s.throttle != lastSent.throttle || s.steer != lastSent.steer || s.handbrake != lastSent.handbrake;
             if (changed || Time.unscaledTime - lastSendTime >= inputResendInterval)
@@ -228,12 +247,35 @@ namespace Downhill.Networking
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void SubmitButtonsRpc(bool tow, bool reset)
+        void SubmitButtonsRpc(bool tow, bool reset, bool toggleLights)
         {
             CarInputState s = car.Input;
             s.towPressed = tow;
             s.resetPressed = reset;
+            s.lightsPressed = toggleLights;
             car.SetInput(s);
+        }
+
+        // ---------- CB radio: driver to host to everyone else ----------
+
+        void SendVoice(ushort sequence, byte[] packet)
+        {
+            if (!IsSpawned) return;
+            if (IsServer) VoiceRpc(sequence, packet);
+            else SubmitVoiceRpc(sequence, packet);
+        }
+
+        // Unreliable: voice that arrives late is no use.
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
+        void SubmitVoiceRpc(ushort sequence, byte[] packet)
+        {
+            if (packet != null && packet.Length == RadioCodec.PacketBytes) VoiceRpc(sequence, packet);
+        }
+
+        [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Server, Delivery = RpcDelivery.Unreliable)]
+        void VoiceRpc(ushort sequence, byte[] packet)
+        {
+            if (radio != null) radio.Receive(OwnerClientId, sequence, packet);
         }
 
         void SendHapticPulse(float low, float high, float seconds) =>

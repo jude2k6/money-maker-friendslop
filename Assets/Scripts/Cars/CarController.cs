@@ -100,6 +100,8 @@ namespace Downhill.Cars
 
         /// <summary>Raised on the physics tick after the driver presses the tow button.</summary>
         public event Action TowToggleRequested;
+        /// <summary>The same, for the lights button.</summary>
+        public event Action LightsToggleRequested;
         public event Action<int> WheelDetached;
 
         static readonly List<CarController> all = new List<CarController>();
@@ -140,6 +142,7 @@ namespace Downhill.Cars
         {
             state.towPressed |= input.towPressed;
             state.resetPressed |= input.resetPressed;
+            state.lightsPressed |= input.lightsPressed;
             input = state;
         }
 
@@ -158,6 +161,11 @@ namespace Downhill.Cars
             {
                 input.towPressed = false;
                 TowToggleRequested?.Invoke();
+            }
+            if (input.lightsPressed)
+            {
+                input.lightsPressed = false;
+                LightsToggleRequested?.Invoke();
             }
 
             UpdateSteering(dt);

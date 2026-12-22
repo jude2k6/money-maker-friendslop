@@ -1,4 +1,6 @@
 using System.IO;
+using Downhill.Animation;
+using Downhill.Cars;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -48,6 +50,7 @@ namespace Downhill.EditorTools
             foreach (string category in AssetDatabase.GetSubFolders(Folder))
             {
                 var row = new GameObject(Path.GetFileName(category)).transform;
+                row.gameObject.AddComponent<JointPreview>(); // press Play to see everything move
                 float x = 0f, depth = 0f;
                 foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { category }))
                 {
@@ -78,6 +81,29 @@ namespace Downhill.EditorTools
             importer.animationType = ModelImporterAnimationType.None;
             importer.importCameras = false;
             importer.importLights = false;
+        }
+
+        // Switched on here, though black, so builds keep the glowing version of the shader. See Glow.
+        void OnPostprocessMaterial(Material material)
+        {
+            if (!assetPath.StartsWith(Models.Folder + "/")) return;
+            if (!material.name.StartsWith(Glow.Headlight) && !material.name.StartsWith(Glow.Taillight)) return;
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", Color.black);
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        }
+
+        // The model kit stores each moving part's joints as a custom property called "joint".
+        void OnPostprocessGameObjectWithUserProperties(GameObject go, string[] names, object[] values)
+        {
+            if (!assetPath.StartsWith(Models.Folder + "/")) return;
+            int i = System.Array.IndexOf(names, "joint");
+            if (i >= 0) go.AddComponent<ModelJoint>().axes = ModelJoint.Parse((string)values[i]);
+        }
+
+        void OnPostprocessModel(GameObject root)
+        {
+            foreach (var joint in root.GetComponentsInChildren<ModelJoint>(true)) joint.CaptureRest();
         }
     }
 }
