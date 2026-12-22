@@ -6,6 +6,7 @@ using Downhill.Haptics;
 using Downhill.Networking;
 using Downhill.OnFoot;
 using Downhill.Radio;
+using Downhill.Rules.Garage;
 using Downhill.Towing;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -419,6 +420,8 @@ namespace Downhill.EditorTools
             line.enabled = false;
             root.AddComponent<TowRope>().line = line;
 
+            AddMods(car);
+
             if (TryReadProjectTuning(out var tuning)) tuning.ApplyTo(car);
 
             if (network)
@@ -429,6 +432,39 @@ namespace Downhill.EditorTools
             }
 
             return SavePrefab(root, path, network);
+        }
+
+        /// <summary>
+        /// Puts every mod on the car, hidden. CarFitter shows the fitted ones, since a build of the game can't
+        /// load models by path. They are modelled in the car's own space, except the tyre, which goes on a wheel.
+        /// </summary>
+        static void AddMods(CarController car)
+        {
+            var models = new System.Collections.Generic.List<CarFitter.ModModel>();
+            void Add(ModKind kind, Transform parent)
+            {
+                var model = Models.Add("Vehicles/Mod" + kind, parent);
+                if (model == null) return;
+                // The lift kit's springs follow the wheels instead.
+                if (kind != ModKind.LiftKit && model.GetComponentInChildren<ModelJoint>(true) != null) model.AddComponent<RattleAnimator>();
+                model.SetActive(false);
+                models.Add(new CarFitter.ModModel { kind = kind, model = model });
+            }
+
+            foreach (ModKind kind in System.Enum.GetValues(typeof(ModKind)))
+                if (kind != ModKind.BigTires) Add(kind, car.transform);
+
+            var stockWheels = new System.Collections.Generic.List<GameObject>();
+            foreach (var wheel in car.wheels)
+            {
+                Add(ModKind.BigTires, wheel.visual);
+                var stock = wheel.visual.Find("Wheel");
+                if (stock != null) stockWheels.Add(stock.gameObject);
+            }
+
+            var fitter = car.gameObject.AddComponent<CarFitter>();
+            fitter.modModels = models.ToArray();
+            fitter.stockWheels = stockWheels.ToArray();
         }
 
         /// <summary>A player out of their car: a capsule that gets about, with the player model inside it.</summary>

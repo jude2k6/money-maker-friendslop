@@ -14,13 +14,18 @@ namespace Downhill.Cars
     {
         readonly Dictionary<string, Weight> weights = new Dictionary<string, Weight>();
         CarController car;
-        bool measured;
+        bool started, measured;
         Vector3 inertiaPerKg;
 
         public LoadBalance Balance { get; private set; }
 
         void Awake() => car = GetComponent<CarController>();
-        void Start() => Refresh();
+
+        void Start()
+        {
+            started = true;
+            Refresh();
+        }
 
         /// <summary>Adds an item or moves one that is already there. The key names it, for example "cargo/12".</summary>
         public void Set(string key, float kg, Vector3 localPosition)
@@ -37,7 +42,7 @@ namespace Downhill.Cars
         /// <summary>Works the balance out again. Call after changing the car's own mass or centre of mass.</summary>
         public void Refresh()
         {
-            if (car == null || car.Body == null) return; // Start will do it
+            if (!started) return; // Start will do it, once Unity's own figures are ready to measure
             var body = car.Body;
             if (!measured)
             {

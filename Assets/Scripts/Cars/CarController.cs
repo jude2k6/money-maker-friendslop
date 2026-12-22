@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Downhill.Rules.Mountain;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -53,6 +54,8 @@ namespace Downhill.Cars
         [Tooltip("Caps grip at load times this, so the car slides instead of sticking.")]
         public float frictionCoefficient = 1.1f;
         [Range(0f, 1f)] public float handbrakeRearGrip = 0.3f;
+        [Tooltip("Multiplies grip on loose ground. Big tires raise it.")]
+        public float looseSurfaceGrip = 1f;
 
         [Header("Steering")]
         public float maxSteerAngle = 32f;
@@ -67,6 +70,8 @@ namespace Downhill.Cars
         public float airControl = 2.5f;
         [Tooltip("Extra push into the ground per m/s of speed, m/s^2.")]
         public float downforce = 0.1f;
+        [Tooltip("1 leans as physics says. Lower leans and tips over sooner in a slide.")]
+        public float rolloverResistance = 1f;
 
         [Header("Damage effects")]
         public float maxAxleToe = 6f;
@@ -88,6 +93,15 @@ namespace Downhill.Cars
         /// what the host sends (wheels, spin) without applying forces or reading input.
         /// </summary>
         public bool Simulate { get; set; } = true;
+
+        /// <summary>
+        /// Says what ground a wheel is standing on. Whatever builds the terrain sets this, and clears it when
+        /// the terrain goes. With nothing set, everything grips like the trail.
+        /// </summary>
+        public static Func<RaycastHit, Surface> SurfaceUnder;
+
+        /// <summary>Share of motorForce the engine gives, 0..1. A misfiring rocket turns it down.</summary>
+        public float EnginePower { get; set; } = 1f;
 
         /// <summary>The driver has got out, so the controls do nothing. Set by CarBoarding.</summary>
         public bool Driverless
@@ -302,9 +316,11 @@ namespace Downhill.Cars
 
             // Sideways grip, capped by load so the car can slide.
             float grip = lateralGrip * (1f - damage.wheelLoose[i] * 0.3f);
+            float surface = SurfaceUnder == null ? 1f : SurfaceGrip.On(SurfaceUnder(w.hit), looseSurfaceGrip);
+            grip *= surface;
             if (rear && input.handbrake) grip *= handbrakeRearGrip;
             float lateral = -sideSpeed * massPerWheel * grip;
-            float maxGrip = load * frictionCoefficient * (rear && input.handbrake ? handbrakeRearGrip : 1f);
+            float maxGrip = load * frictionCoefficient * surface * (rear && input.handbrake ? handbrakeRearGrip : 1f);
             lateral = Mathf.Clamp(lateral, -maxGrip, maxGrip);
 
             // Drive, brakes and rolling resistance.
@@ -320,7 +336,7 @@ namespace Downhill.Cars
             {
                 float limit = throttle > 0f ? maxSpeed : maxReverseSpeed;
                 float headroom = 1f - Mathf.Clamp01(Mathf.Abs(ForwardSpeed) / limit);
-                longitudinal += throttle * motorForce / drivenGrounded * headroom;
+                longitudinal += throttle * motorForce * EnginePower / drivenGrounded * headroom;
             }
 
             if (input.handbrake && rear)
@@ -329,7 +345,12 @@ namespace Downhill.Cars
             if (parked)
                 longitudinal = Mathf.Clamp(-fwdSpeed * massPerWheel * lateralGrip, -load * frictionCoefficient, load * frictionCoefficient);
 
-            Body.AddForceAtPosition(fwd * longitudinal + right * lateral, w.hit.point);
+            Body.AddForceAtPosition(fwd * longitudinal, w.hit.point);
+            // Sideways grip rolls the car over because it pulls well below the balance point. Pushing nearer to
+            // that point or further from it changes how hard it tips and nothing else.
+            float below = Vector3.Dot(Body.worldCenterOfMass - w.hit.point, transform.up);
+            Vector3 sidePoint = w.hit.point + transform.up * below * (1f - 1f / Mathf.Max(0.1f, rolloverResistance));
+            Body.AddForceAtPosition(right * lateral, sidePoint);
             w.spin += fwdSpeed / wheelRadius * Mathf.Rad2Deg * dt;
         }
 

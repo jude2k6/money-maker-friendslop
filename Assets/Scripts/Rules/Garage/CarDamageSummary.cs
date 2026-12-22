@@ -7,14 +7,16 @@ namespace Downhill.Rules.Garage
     {
         Axle, Steering, Brakes,
         WheelFL, WheelFR, WheelRL, WheelRR, // same order as CarDamageState's arrays
-        Windshield, Door,
+        Windshield,
+        /// <summary>Doors, and the lids and bumpers too, which have no price of their own.</summary>
+        Door,
         /// <summary>Getting a totalled car running again.</summary>
         Totalled,
     }
 
     /// <summary>
-    /// Plain copy of a car's damage. The first five fields have the names and ranges of CarDamageState;
-    /// the last three are in the spec but the car doesn't have them yet.
+    /// Plain copy of a car's damage. The first five fields have the names and ranges of CarDamageState.
+    /// CarDamageCopy copies it to and from the car, which has no windshieldSmashed or totalled yet.
     /// </summary>
     [Serializable]
     public class CarDamageSummary
@@ -29,6 +31,11 @@ namespace Downhill.Rules.Garage
 
         public float windshieldSmashed;
         public float doorLoose;
+        /// <summary>
+        /// Which panels doorLoose is about, as CarDamageState's CarPanels bits. The rules only clear it, but
+        /// without it a car would come back from the garage with a different door hanging off.
+        /// </summary>
+        public byte loosePanels;
         public bool totalled;
 
         /// <summary>0 is fine, 1 is completely broken. Bad input from the physics side counts as in range.</summary>
@@ -59,7 +66,10 @@ namespace Downhill.Rules.Garage
                 case RepairPart.Steering: steeringJam = steeringJam < 0f ? -severity : severity; break;
                 case RepairPart.Brakes: brakeFade = severity; break;
                 case RepairPart.Windshield: windshieldSmashed = severity; break;
-                case RepairPart.Door: doorLoose = severity; break;
+                case RepairPart.Door:
+                    doorLoose = severity;
+                    if (severity <= 0f) loosePanels = 0;
+                    break;
                 case RepairPart.Totalled: totalled = false; break;
                 default:
                     wheelDetached[Wheel(part)] = false;

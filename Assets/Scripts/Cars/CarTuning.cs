@@ -1,4 +1,5 @@
 using System;
+using Downhill.Rules.Garage;
 using Downhill.Towing;
 using UnityEngine;
 
@@ -52,7 +53,12 @@ namespace Downhill.Cars
         public bool ropeUnbreakable;
         public float attachRange = 4f;
 
-        public static CarTuning From(CarController car)
+        /// <summary>The car's tuning, without whatever its mods and wheelbase do to it.</summary>
+        public static CarTuning From(CarController car) =>
+            car.TryGetComponent(out CarFitter fitter) && fitter.IsReady ? fitter.StockTuning : Read(car);
+
+        /// <summary>The numbers on the car as they are now, mods and all.</summary>
+        internal static CarTuning Read(CarController car)
         {
             var t = new CarTuning
             {
@@ -87,8 +93,60 @@ namespace Downhill.Cars
             return t;
         }
 
-        /// <summary>Apply to a car. Works at runtime (including on a rope already tied) and on prefabs in the editor.</summary>
+        /// <summary>
+        /// Apply to a car. Works at runtime (including on a rope already tied) and on prefabs in the editor.
+        /// A car with mods on keeps them: this changes the car underneath.
+        /// </summary>
         public void ApplyTo(CarController car)
+        {
+            if (car.TryGetComponent(out CarFitter fitter) && fitter.IsReady) fitter.Retune(this);
+            else WriteTo(car);
+        }
+
+        public CarTuning Copy() => (CarTuning)MemberwiseClone();
+
+        /// <summary>Fills in the numbers that mods can change, ready for working out a build.</summary>
+        internal void WriteTo(CarBuildStats s)
+        {
+            s.mass = mass;
+            s.centerOfMassHeight = centerOfMassHeight;
+            s.restLength = restLength;
+            s.springStiffness = springStiffness;
+            s.springDamping = springDamping;
+            s.motorForce = motorForce;
+            s.maxSpeed = maxSpeed;
+            s.brakeForce = brakeForce;
+            s.lateralGrip = lateralGrip;
+            s.frictionCoefficient = frictionCoefficient;
+            s.maxSteerAngle = maxSteerAngle;
+            s.highSpeedSteerAngle = highSpeedSteerAngle;
+            s.steerSpeed = steerSpeed;
+        }
+
+        /// <summary>A copy of this with a build's numbers in it. This one stays as it was.</summary>
+        internal CarTuning With(CarBuildStats s)
+        {
+            var t = Copy();
+            t.mass = s.mass;
+            t.centerOfMassHeight = s.centerOfMassHeight;
+            t.restLength = s.restLength;
+            t.springStiffness = s.springStiffness;
+            t.springDamping = s.springDamping;
+            t.motorForce = s.motorForce;
+            t.maxSpeed = s.maxSpeed;
+            t.brakeForce = s.brakeForce;
+            t.lateralGrip = s.lateralGrip;
+            t.frictionCoefficient = s.frictionCoefficient;
+            t.maxSteerAngle = s.maxSteerAngle;
+            t.highSpeedSteerAngle = s.highSpeedSteerAngle;
+            t.steerSpeed = s.steerSpeed;
+            t.ropeSpring *= s.towStrength;
+            t.ropeBreakForce *= s.towStrength;
+            return t;
+        }
+
+        /// <summary>Puts these numbers straight on the car.</summary>
+        internal void WriteTo(CarController car)
         {
             var body = car.GetComponent<Rigidbody>();
             car.emptyMass = mass;

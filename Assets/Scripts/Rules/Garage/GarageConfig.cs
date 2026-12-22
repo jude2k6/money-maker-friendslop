@@ -4,6 +4,7 @@ namespace Downhill.Rules.Garage
 {
     public enum Wheelbase { Short, Medium, Long }
 
+    /// <summary>Saved and sent by number, so only add to the end.</summary>
     public enum ModKind
     {
         RearBallast, FrontBallast, LiftKit, LoweredSuspension, RollCage, BigTires,
@@ -110,6 +111,7 @@ namespace Downhill.Rules.Garage
                 s.looseSurfaceGrip *= 1.4f;
                 s.motorForce *= 0.85f;
                 s.steerSpeed *= 0.7f;
+                s.wheelRadius *= 1.2f; // the size of the model
             }),
             new ModSpec(ModKind.CargoRack, "Cargo rack", 150, s =>
             {
@@ -146,6 +148,16 @@ namespace Downhill.Rules.Garage
         };
 
         public ModSpec Find(ModKind kind) => Array.Find(mods, m => m.kind == kind);
+
+        /// <summary>How a car drives with this build. The stock car passed in isn't changed.</summary>
+        public CarBuildStats Stats(CarBuild build, CarBuildStats stock)
+        {
+            var stats = stock.Copy();
+            ApplyWheelbase(build.Wheelbase, stats);
+            foreach (var spec in mods)
+                if (build.Has(spec.kind)) spec.apply(stats);
+            return stats;
+        }
 
         /// <summary>Medium is the stock car unchanged.</summary>
         public void ApplyWheelbase(Wheelbase wheelbase, CarBuildStats s)

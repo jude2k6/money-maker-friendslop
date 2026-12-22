@@ -20,6 +20,9 @@ namespace Downhill.Cars
         [Tooltip("How fast a panel flies open when a hit springs it, radians per second.")]
         public float burstSpeed = 7f;
 
+        /// <summary>Panels that a fitted mod keeps shut, however loose they are.</summary>
+        public CarPanels HeldShut { get; set; }
+
         class Panel
         {
             public ModelJoint joint;
@@ -79,8 +82,10 @@ namespace Downhill.Cars
             lastVelocity = car.Velocity;
             lastRotation = transform.rotation;
             // Already loose when we first see it (the wreck, or a car that crashed before we joined): no bang.
-            foreach (var p in panels) p.loose = (car.damage.loosePanels & p.flag) != 0;
+            foreach (var p in panels) p.loose = IsLoose(p);
         }
+
+        bool IsLoose(Panel p) => (car.damage.loosePanels & ~HeldShut & p.flag) != 0;
 
         void LateUpdate()
         {
@@ -114,7 +119,7 @@ namespace Downhill.Cars
             Vector3 air = -transform.InverseTransformDirection(car.Velocity);
             foreach (var p in panels)
             {
-                bool loose = (car.damage.loosePanels & p.flag) != 0;
+                bool loose = IsLoose(p);
                 if (loose && !p.loose) p.flap.speed = burstSpeed;
                 p.loose = loose;
                 if (loose)
