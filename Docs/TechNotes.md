@@ -45,7 +45,7 @@ Last updated: 2026-12-22
 
 ## Input and rebinding
 
-- **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F10 debug keys. Active Input Handling stays "Both".
+- **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F12 debug keys. Active Input Handling stays "Both".
 - **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` per player with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights and Talk are optional.
 - **Three profiles** (`Controls/ControlBindings.cs`): Player 1 (WASD and the first gamepad), Player 2 (arrows and the second gamepad), and Online (WASD and arrows, plus whichever gamepad was used last). Split-screen players don't steal each other's pads because each asset's `devices` is set to the keyboard plus that player's gamepad. They share the keyboard, and their bindings keep them apart.
 - **Binding IDs are fixed** (`BindingRules.StableId`, an MD5 of a name like `Steer/kb-wasd/negative`). `LoadBindingOverridesFromJson` matches overrides to bindings by ID only, and a binding made in code gets a new random ID on every run, so saved rebinds wouldn't load without fixed IDs. Don't rename those slot names, or saved rebinds stop matching.
@@ -108,6 +108,7 @@ Sources:
 - **Names the game looks for:** `CBLamp`, `CBMic`, `LightPoint_L` and `LightPoint_R`, plus materials starting `Paint`, `Headlight`, `Taillight` and `Glass` (made see-through on import).
 - **Panel colours** are a `PaintJob`: one 64-bit number with a byte per panel, where 0 means the default colour. Panels and palette colours are stored by position, so only add to the end of each list.
 - The `paint-shop` branch adds a colour picker, saving and online sync. It's parked until customisation, including rust, is designed.
+- **Car animation is not synced.** Clients get which panels are loose (one byte in `DamageSync`) and swing them locally, since a door's exact angle never matters. The sums are plain C# in `Animation/Swing.cs`.
 - None of this has been imported into Unity yet.
 
 ## Game rules
@@ -123,6 +124,6 @@ Sources:
 ## Not done yet
 
 - On-foot play and cargo in the world. The economy, garage and mountain rules exist but aren't connected to the game.
-- Smashed windshield, a door hanging off, and lost mods from the damage table.
+- Smashed windshield and lost mods from the damage table, and any driving effect from a loose door.
 - Applying wheelbases and mods to the car.
 - Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.

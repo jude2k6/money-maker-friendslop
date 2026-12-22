@@ -77,6 +77,8 @@ namespace Downhill.Cars
                 d.brakeFade = Mathf.Clamp01(d.brakeFade + severity * 0.3f);
             }
 
+            d.loosePanels |= CarPanelHits.Sprung(local.x, local.z, severity);
+
             Damaged?.Invoke(severity);
         }
 

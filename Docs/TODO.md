@@ -63,7 +63,9 @@ Last updated: 2026-12-22
 - [ ] Look over **Downhill > Build Model Gallery**: size, direction, colours
 - [x] Joints on everything that should move: vehicles, animals, cargo, rides, signs and camp props
 - [ ] Check in Unity that the joints import (gallery > Play), the glass is see-through and the lamps glow
-- [ ] Animate them: steering wheel, aerial, doors flying open in crashes, animal walk and panic, cargo wobble, campfire
+- [x] Animate the car: steering wheel, aerial, and doors, lids and bumpers knocked loose by crashes (compiles, swinging tested, not run yet)
+- [ ] Tune the car animations by eye (`CarAnimator`; F12 springs everything)
+- [ ] Animate the rest: animal walk and panic, cargo wobble, campfire, loaner parts (golf cart canopy, milk bottle, coffin)
 - [x] Body panels are separate paint materials with default colours
 - [ ] Car customisation: panel colours, rust and other finishes. The `paint-shop` branch has a first go at a colour picker, saving and online sync (compiles, never run)
 - [ ] Player character
@@ -80,7 +82,7 @@ Last updated: 2026-12-22
 - [ ] Quota check and payout screens
 - [ ] Base garage: scene and UI
 - [ ] Mod and wheelbase visuals, and the effects the car has no setting for yet (loose-surface grip, rollover, tow strength, cargo slots, rocket misfires)
-- [ ] Remaining damage types (the models already have the separate parts): smashed windshield, a door hanging off, lost mods
+- [ ] Remaining damage types (the models already have the separate parts): smashed windshield, doors torn right off, lost mods. A loose door or bonnet only affects looks so far
 - [ ] Scavenging parts from wrecks
 - [ ] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs
 - [ ] Season and Endless: mode select, win and fired screens

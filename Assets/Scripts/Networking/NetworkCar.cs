@@ -40,6 +40,7 @@ namespace Downhill.Networking
             public float axleBend, steeringJam, brakeFade;
             public float loose0, loose1, loose2, loose3;
             public byte detachedMask;
+            public byte loosePanels;
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
             {
@@ -51,15 +52,16 @@ namespace Downhill.Networking
                 s.SerializeValue(ref loose2);
                 s.SerializeValue(ref loose3);
                 s.SerializeValue(ref detachedMask);
+                s.SerializeValue(ref loosePanels);
             }
 
             public bool Equals(DamageSync o) =>
                 axleBend == o.axleBend && steeringJam == o.steeringJam && brakeFade == o.brakeFade &&
                 loose0 == o.loose0 && loose1 == o.loose1 && loose2 == o.loose2 && loose3 == o.loose3 &&
-                detachedMask == o.detachedMask;
+                detachedMask == o.detachedMask && loosePanels == o.loosePanels;
 
             public override bool Equals(object obj) => obj is DamageSync o && Equals(o);
-            public override int GetHashCode() => HashCode.Combine(axleBend, steeringJam, brakeFade, loose0, loose1, loose2, loose3, detachedMask);
+            public override int GetHashCode() => HashCode.Combine(axleBend, steeringJam, brakeFade, loose0, loose1, loose2, loose3, detachedMask | loosePanels << 8);
 
             public static DamageSync From(CarDamageState d)
             {
@@ -71,6 +73,7 @@ namespace Downhill.Networking
                     axleBend = d.axleBend, steeringJam = d.steeringJam, brakeFade = d.brakeFade,
                     loose0 = d.wheelLoose[0], loose1 = d.wheelLoose[1], loose2 = d.wheelLoose[2], loose3 = d.wheelLoose[3],
                     detachedMask = mask,
+                    loosePanels = (byte)d.loosePanels,
                 };
             }
         }
@@ -305,6 +308,7 @@ namespace Downhill.Networking
             d.wheelLoose[1] = s.loose1;
             d.wheelLoose[2] = s.loose2;
             d.wheelLoose[3] = s.loose3;
+            d.loosePanels = (CarPanels)s.loosePanels;
 
             for (int i = 0; i < CarDamageState.WheelCount; i++)
             {

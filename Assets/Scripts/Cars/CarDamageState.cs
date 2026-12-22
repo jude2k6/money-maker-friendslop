@@ -26,8 +26,12 @@ namespace Downhill.Cars
 
         public bool[] wheelDetached = new bool[WheelCount];
 
+        /// <summary>Doors, lids and bumpers knocked loose. Looks only for now: they flap about.</summary>
+        public CarPanels loosePanels;
+
         public void Repair()
         {
+            loosePanels = CarPanels.None;
             axleBend = 0f;
             steeringJam = 0f;
             brakeFade = 0f;
@@ -57,6 +61,7 @@ namespace Downhill.Cars
                 if (wheelDetached[i]) s.AppendFormat("{0} gone  ", names[i]);
                 else if (wheelLoose[i] > 0.01f) s.AppendFormat("{0} loose {1:P0}  ", names[i], wheelLoose[i]);
             }
+            if (loosePanels != CarPanels.None) s.AppendFormat("loose: {0}  ", loosePanels);
             return s.Length == 0 ? "no damage" : s.ToString();
         }
     }

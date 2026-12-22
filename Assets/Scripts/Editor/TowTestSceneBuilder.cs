@@ -145,6 +145,7 @@ namespace Downhill.EditorTools
             wreck.damage.axleBend = 0.6f;
             wreck.damage.wheelLoose[0] = 0.8f;
             wreck.damage.wheelDetached[3] = true;
+            wreck.damage.loosePanels = CarPanels.Bonnet | CarPanels.LeftDoor | CarPanels.FrontBumper;
             wreck.parked = true;
             PrefabUtility.RecordPrefabInstancePropertyModifications(wreck);
 
@@ -392,6 +393,7 @@ namespace Downhill.EditorTools
             root.AddComponent<CarLights>();
             root.AddComponent<CarRadio>();
             root.AddComponent<CarHaptics>();
+            root.AddComponent<CarAnimator>();
 
             var ropeGo = new GameObject("TowRopeLine");
             ropeGo.transform.SetParent(root.transform, false);

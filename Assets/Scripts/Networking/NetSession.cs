@@ -138,6 +138,7 @@ namespace Downhill.Networking
             car.damage.axleBend = 0.6f;
             car.damage.wheelLoose[0] = 0.8f;
             car.damage.wheelDetached[3] = true;
+            car.damage.loosePanels = CarPanels.Bonnet | CarPanels.LeftDoor | CarPanels.FrontBumper;
             car.parked = true;
             wreck.GetComponent<NetworkCar>().PrimeStateBeforeSpawn();
             wreck.GetComponent<NetworkObject>().Spawn(destroyWithScene: true); // owned by the host, nobody drives it
