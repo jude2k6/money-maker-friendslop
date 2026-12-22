@@ -26,6 +26,8 @@ namespace Downhill.OnFoot
             new Vector3(-1.5f, 0f, -0.1f), new Vector3(1.5f, 0f, -0.1f), new Vector3(0f, 0f, -2.7f), new Vector3(0f, 0f, 2.8f),
         };
 
+        static readonly RaycastHit[] hits = new RaycastHit[16];
+
         /// <summary>The driver, while they are out. Only known to the machine simulating the car.</summary>
         public PlayerWalker Walker { get; private set; }
 
@@ -107,7 +109,7 @@ namespace Downhill.OnFoot
         }
 
         /// <summary>Somewhere beside the car with ground and room to stand, or else its roof.</summary>
-        Vector3 FreeSpot()
+        public Vector3 FreeSpot()
         {
             Vector3 heading = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
             Quaternion level = heading.sqrMagnitude > 0.01f ? Quaternion.LookRotation(heading) : Quaternion.identity;
@@ -118,10 +120,18 @@ namespace Downhill.OnFoot
                 Vector3 feet = hit.point + Vector3.up * 0.05f;
                 if (Physics.CheckCapsule(feet + Vector3.up * 0.4f, feet + Vector3.up * 1.3f, 0.27f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 // Not through a wall or a tree.
-                if (Physics.Linecast(transform.position + Vector3.up * 2.2f, feet + Vector3.up * 1.3f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (Blocked(transform.position + Vector3.up * 2.2f, feet + Vector3.up * 1.3f)) continue;
                 return feet;
             }
             return transform.position + Vector3.up * 2.2f;
+        }
+
+        /// <summary>Whether anything but this car is in the way. On a slope its own roof often is.</summary>
+        bool Blocked(Vector3 from, Vector3 to)
+        {
+            int count = Physics.RaycastNonAlloc(from, to - from, hits, Vector3.Distance(from, to), ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++) if (hits[i].rigidbody != Car.Body) return true;
+            return false;
         }
     }
 }

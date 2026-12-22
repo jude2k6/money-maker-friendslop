@@ -45,7 +45,8 @@ namespace Downhill.Networking
         void Start()
         {
             net.ConnectionApprovalCallback = Approve;
-            if (walkerPrefab != null) net.AddNetworkPrefab(walkerPrefab); // before starting, on every machine
+            // Before starting, on every machine. The editor may have listed it already, and adding it twice is an error.
+            if (walkerPrefab != null && !net.NetworkConfig.Prefabs.Contains(walkerPrefab)) net.AddNetworkPrefab(walkerPrefab);
             net.OnServerStarted += OnServerStarted;
             net.OnClientDisconnectCallback += OnClientDisconnect;
 

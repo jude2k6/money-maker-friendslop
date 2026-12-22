@@ -94,7 +94,7 @@ namespace Unity.Netcode
         public abstract ulong GetCurrentRtt(ulong clientId);
     }
 
-    public class NetworkPrefabs { }
+    public class NetworkPrefabs { public bool Contains(GameObject prefab) => false; }
 
     [Serializable]
     public class NetworkConfig

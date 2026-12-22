@@ -327,7 +327,12 @@ namespace Downhill.Cars
                 longitudinal -= Mathf.Clamp(fwdSpeed, -1f, 1f) * brakeForce * 0.25f;
 
             if (parked)
-                longitudinal = Mathf.Clamp(-fwdSpeed * massPerWheel * lateralGrip, -load * frictionCoefficient, load * frictionCoefficient);
+            {
+                // Hold against gravity as well as slowing down, or a parked car creeps down the hill.
+                float hold = Body.mass / Mathf.Max(1, GroundedWheelCount), most = load * frictionCoefficient;
+                longitudinal = Mathf.Clamp(-fwdSpeed * massPerWheel * lateralGrip - Vector3.Dot(Physics.gravity, fwd) * hold, -most, most);
+                lateral = Mathf.Clamp(-sideSpeed * massPerWheel * lateralGrip - Vector3.Dot(Physics.gravity, right) * hold, -most, most);
+            }
 
             Body.AddForceAtPosition(fwd * longitudinal + right * lateral, w.hit.point);
             w.spin += fwdSpeed / wheelRadius * Mathf.Rad2Deg * dt;

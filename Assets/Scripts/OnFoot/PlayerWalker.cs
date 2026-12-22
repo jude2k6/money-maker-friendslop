@@ -31,6 +31,8 @@ namespace Downhill.OnFoot
         public float knockDownSpeed = 7f;
 
         const float CastRadius = 0.25f, Stride = 0.25f; // how far below the feet still counts as standing
+        const float LandingSpeed = 3.5f; // coming down faster than this is falling, until something stops them
+        static readonly Collider[] near = new Collider[32];
 
         /// <summary>False on network clients, as for CarController.</summary>
         public bool Simulate { get; set; } = true;
@@ -98,7 +100,11 @@ namespace Downhill.OnFoot
             bool hit = Physics.SphereCast(transform.position + Vector3.up * middle, CastRadius, Vector3.down, out ground,
                 middle - CastRadius + Stride, ~0, QueryTriggerInteraction.Ignore);
             Grounded = hit && Time.time >= noGroundUntil && Vector3.Angle(ground.normal, Vector3.up) <= maxSlope;
+            // Leave a real landing to the physics. Catching them just above the ground would make every fall a soft one.
+            if (Grounded && Simulate && Vector3.Dot(Body.linearVelocity - GroundVelocity(), ground.normal) < -LandingSpeed) Grounded = false;
         }
+
+        Vector3 GroundVelocity() => ground.rigidbody != null ? ground.rigidbody.GetPointVelocity(ground.point) : Vector3.zero;
 
         void Move(bool jump, float dt)
         {
@@ -106,7 +112,7 @@ namespace Downhill.OnFoot
             Vector3 velocity = Body.linearVelocity;
             if (Grounded)
             {
-                Vector3 carried = ground.rigidbody != null ? ground.rigidbody.GetPointVelocity(ground.point) : Vector3.zero;
+                Vector3 carried = GroundVelocity();
                 velocity -= carried;
                 Vector3 alongSlope = Vector3.ProjectOnPlane(wanted, ground.normal).normalized * wanted.magnitude;
                 Vector3 along = Vector3.MoveTowards(Vector3.ProjectOnPlane(velocity, ground.normal), alongSlope, acceleration * dt);
@@ -121,6 +127,8 @@ namespace Downhill.OnFoot
                     // Follow the ground down over bumps rather than skipping off each one.
                     float gap = Mathf.Max(0f, ground.distance - (capsule.center.y - CastRadius) - 0.02f);
                     velocity = along - ground.normal * Mathf.Min(gap / dt, 3f);
+                    // Cancels the pull downhill that this physics step is about to add. Nothing else would, without friction.
+                    velocity -= Vector3.ProjectOnPlane(Physics.gravity, ground.normal) * dt;
                 }
                 velocity += carried;
             }
@@ -139,8 +147,10 @@ namespace Downhill.OnFoot
 
         void OnCollisionEnter(Collision collision)
         {
-            if (!Simulate || Limp) return;
-            float hitBy = collision.rigidbody != null ? collision.rigidbody.linearVelocity.magnitude : 0f;
+            if (!Simulate || Limp || collision.contactCount == 0) return;
+            // Landing on a moving roof is a landing, not being run over.
+            bool fromTheSide = Mathf.Abs(collision.GetContact(0).normal.y) < 0.6f;
+            float hitBy = fromTheSide && collision.rigidbody != null ? collision.rigidbody.linearVelocity.magnitude : 0f;
             if (WalkMath.KnocksDown(collision.impulse.magnitude / Body.mass, hitBy, knockDownSpeed)) KnockDown(Body.linearVelocity);
         }
 
@@ -165,7 +175,19 @@ namespace Downhill.OnFoot
             limpTime += Time.fixedDeltaTime;
             // The body's place on the host is the one that counts.
             transform.position = ragdoll.Hips.position;
-            if (WalkMath.ShouldGetUp(limpTime, ragdoll.Hips.linearVelocity.magnitude)) GetUp();
+            if (!WalkMath.ShouldGetUp(limpTime, ragdoll.Hips.linearVelocity.magnitude)) return;
+            if (RoomToStand()) GetUp();
+            else if (limpTime > 8f && Car != null) MoveTo(Car.FreeSpot()); // stuck under something
+        }
+
+        /// <summary>Nothing above where they lie, such as a car that stopped on top of them.</summary>
+        bool RoomToStand()
+        {
+            Vector3 at = ragdoll.Hips.position;
+            int count = Physics.OverlapCapsuleNonAlloc(at + Vector3.up * 0.4f, at + Vector3.up * 1.2f, CastRadius, near, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (!near[i].transform.IsChildOf(model.transform)) return false;
+            return true;
         }
 
         public void GetUp()
