@@ -1,11 +1,13 @@
 using Downhill.Animation;
 using Downhill.CameraRig;
+using Downhill.Cargo;
 using Downhill.Cars;
 using Downhill.Debugging;
 using Downhill.Haptics;
 using Downhill.Networking;
 using Downhill.OnFoot;
 using Downhill.Radio;
+using Downhill.Rules.Economy;
 using Downhill.Towing;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -53,8 +55,8 @@ namespace Downhill.EditorTools
             GameObject netWalker = BuildWalkerPrefab(mats, NetWalkerPath, network: true);
             GameObject netPrefab = BuildCarPrefab(mats, NetPrefabPath, netWalker, network: true);
 
-            BuildNetScene(mountain, mats, netPrefab, netWalker);
-            BuildLocalScene(mountain, mats, localPrefab);
+            BuildNetScene(mountain, mats, netPrefab, netWalker, BuildCargoPrefabs(mats, network: true));
+            BuildLocalScene(mountain, mats, localPrefab, BuildCargoPrefabs(mats, network: false));
 
             // NetTest first: it's what the Linux build opens into.
             EditorBuildSettings.scenes = new[]
@@ -81,7 +83,7 @@ namespace Downhill.EditorTools
             return terrain;
         }
 
-        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab, GameObject netWalker)
+        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab, GameObject netWalker, GameObject[] cargo)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Terrain terrain = BuildEnvironment(mountain, mats);
@@ -103,6 +105,8 @@ namespace Downhill.EditorTools
             session.spawnPoints = spawns;
             session.wreckPoint = wreckPoint;
             session.walkerPrefab = netWalker;
+            session.cargoPrefabs = cargo;
+            session.cargoPoints = CargoMarkers(terrain, points);
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
@@ -128,7 +132,7 @@ namespace Downhill.EditorTools
             return t;
         }
 
-        static void BuildLocalScene(TerrainData mountain, Materials mats, GameObject prefab)
+        static void BuildLocalScene(TerrainData mountain, Materials mats, GameObject prefab, GameObject[] cargo)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Terrain terrain = BuildEnvironment(mountain, mats);
@@ -158,6 +162,9 @@ namespace Downhill.EditorTools
                 nobody.Occupied = false;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(nobody);
             }
+
+            var points = CargoMarkers(terrain, new GameObject("Cargo").transform);
+            for (int i = 0; i < cargo.Length; i++) PrefabUtility.InstantiatePrefab(cargo[i], points[i]);
 
             BuildCamera("Camera_P1", p1, new Rect(0f, 0.5f, 1f, 0.5f), true);
             BuildCamera("Camera_P2", p2, new Rect(0f, 0f, 1f, 0.5f), false);
@@ -400,6 +407,7 @@ namespace Downhill.EditorTools
 
             root.AddComponent<CarDamage>();
             root.AddComponent<CarLoad>();
+            root.AddComponent<CarCargo>();
             root.AddComponent<CarLights>();
             root.AddComponent<CarRadio>();
             root.AddComponent<CarHaptics>();
@@ -465,6 +473,69 @@ namespace Downhill.EditorTools
                 root.AddComponent<NetworkWalker>();
             }
             return SavePrefab(root, path, network);
+        }
+
+        // ---------- Cargo ----------
+
+        // Each kind that one person can carry, and its model.
+        static readonly (string type, string model)[] CargoKinds =
+        {
+            ("crate", "Crate"), ("china", "China"), ("fridge", "Fridge"), ("wedding_cake", "WeddingCake"), ("piano", "Piano"),
+        };
+
+        static GameObject[] BuildCargoPrefabs(Materials mats, bool network)
+        {
+            var prefabs = new GameObject[CargoKinds.Length];
+            for (int i = 0; i < prefabs.Length; i++)
+            {
+                var (type, model) = CargoKinds[i];
+                string path = $"Assets/Prefabs/Cargo{model}{(network ? "Net" : "")}.prefab";
+                prefabs[i] = BuildCargoPrefab(mats, path, CargoCatalogue.Get(type), model, network);
+            }
+            return prefabs;
+        }
+
+        static GameObject BuildCargoPrefab(Materials mats, string path, CargoType type, string modelName, bool network)
+        {
+            var root = new GameObject(System.IO.Path.GetFileNameWithoutExtension(path));
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = type.weightKg;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+
+            var look = Models.Add("Cargo/" + modelName, root.transform);
+            if (look != null) look.AddComponent<RattleAnimator>();
+            else
+            {
+                look = Part(root.transform, "Shape", PrimitiveType.Cube, Vector3.up * 0.4f, Vector3.one * 0.8f, mats.wood);
+                Object.DestroyImmediate(look.GetComponent<Collider>());
+            }
+            var renderers = look.GetComponentsInChildren<Renderer>();
+            Bounds bounds = renderers[0].bounds; // the prefab is at the origin, so these are local too
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = bounds.center;
+            box.size = bounds.size;
+
+            root.AddComponent<WorldCargo>().item = new CargoItem { typeId = type.id, value = type.value };
+            if (network)
+            {
+                AddNetworkBody(root);
+                root.AddComponent<NetworkCargo>();
+            }
+            return SavePrefab(root, path, network);
+        }
+
+        /// <summary>Places for one of each kind, along both sides of the trail just below the start.</summary>
+        static Transform[] CargoMarkers(Terrain terrain, Transform parent)
+        {
+            var points = new Transform[CargoKinds.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[i] = TrailMarker(terrain, parent, "Cargo" + i, 30f + i / 2 * 3f, i % 2 == 0 ? -4.5f : 4.5f);
+                points[i].position += Vector3.down * 1.05f; // markers are at car height, and a drop from there would chip the china
+            }
+            return points;
         }
 
         /// <summary>The host simulates it. Clients get its position through NetworkTransform, and NetworkRigidbody makes their copy kinematic.</summary>

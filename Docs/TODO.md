@@ -51,7 +51,8 @@ Last updated: 2026-12-22
 - [ ] Player ids that survive a reconnect
 - [x] Weight distribution: `CarLoad` and `LoadBalance` (compiles, sums tested, not run yet)
 - [ ] Playtest the F8 test loads: can you feel where the weight is?
-- [ ] Pass mod weights and strapped cargo to `CarLoad`
+- [x] Pass stowed cargo to `CarLoad`
+- [ ] Pass mod weights to `CarLoad`
 - [ ] Apply the other `CarBuildStats` to the car, and copy damage between `CarDamageState` and `CarDamageSummary`
 - [ ] Build Unity terrain and props from `MountainLayout`, one terrain per stage
 - [ ] Make the modifiers do something: fog, ice, night, rockslides, logging truck
@@ -84,9 +85,13 @@ Last updated: 2026-12-22
 
 ### Features
 
-- [ ] Cargo in the world: carrying it, falling out and breaking
+- [x] Cargo in the world: carrying it, stowing it on the boot or roof, damage, shaking loose, syncing (compiles, sums tested, not run yet)
+- [ ] Try cargo in both scenes: put it down on slopes, stow and unload, drive loaded, crash it loose, get knocked over while carrying; then online with lag, someone joining while it's held, and a player leaving while holding it
+- [ ] Check in Unity that hands line up with carried items, and that a sprung boot lid doesn't swing through the item on it
+- [ ] Connect world cargo to `RunState` (ids, carrier, destination, delivery)
+- [ ] Stowed cargo catching on branches, for the cargo rack
 - [ ] Shared cargo strapped between two cars
-- [ ] On foot: hand-carrying, improvised sleds, being dragged behind a car
+- [ ] On foot: improvised sleds, being dragged behind a car
 - [ ] Checkpoint camps, the cargo board and loaner cars: scenes and UI
 - [ ] The storm in the world, and what it does when it catches someone
 - [ ] Quota check and payout screens
@@ -118,6 +123,8 @@ Last updated: 2026-12-22
 - [ ] Art direction, camera and tone
 - [ ] What happens to a player who dies again on foot (right now they would hold up the whole team at camp)
 - [ ] What the storm does when it catches the team
+- [ ] Whether crewmates can load and unload each other's cars (only the owner can now)
+- [ ] What happens to cargo lost off the mountain (it goes back to where it started for now)
 - [ ] Whether a straggler quitting should let the others keep the full crew bonus (right now it does)
 - [ ] The placeholder prices and quotas in `EconomyConfig` and `GarageConfig`
 - [ ] The other open questions listed at the end of DesignSpec.md

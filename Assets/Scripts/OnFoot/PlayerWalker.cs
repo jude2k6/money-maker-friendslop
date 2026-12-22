@@ -10,7 +10,7 @@ namespace Downhill.OnFoot
     /// roof, and a hard enough knock turns it into a ragdoll until it gets up. The machine simulating the cars
     /// simulates this too. Everywhere else it only shows what the host sends.
     /// </summary>
-    [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
+    [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider), typeof(WalkerHands))]
     public class PlayerWalker : MonoBehaviour
     {
         [Tooltip("The player model, a child with a PlayerAnimator and a PlayerRagdoll. Can be missing.")]
@@ -39,6 +39,7 @@ namespace Downhill.OnFoot
         public Rigidbody Body { get; private set; }
         /// <summary>The car they got out of. On clients it is set once both have arrived.</summary>
         public CarBoarding Car { get; set; }
+        public WalkerHands Hands { get; private set; }
         public bool Limp { get; private set; }
         /// <summary>How fast they were thrown when last knocked down.</summary>
         public Vector3 ThrownAt { get; private set; }
@@ -58,6 +59,7 @@ namespace Downhill.OnFoot
         {
             Body = GetComponent<Rigidbody>();
             capsule = GetComponent<CapsuleCollider>();
+            Hands = GetComponent<WalkerHands>();
             if (model != null) ragdoll = model.GetComponent<PlayerRagdoll>();
         }
 
@@ -87,7 +89,7 @@ namespace Downhill.OnFoot
             bool jump = input.jumpPressed, use = input.usePressed;
             input.jumpPressed = input.usePressed = false;
             if (Limp) { Tumble(); return; }
-            if (use && Car != null && Car.CanReach(this)) { Car.GetIn(); return; }
+            if (use && Hands.Use()) return; // got in the car
 
             FindGround();
             Move(jump, Time.fixedDeltaTime);
@@ -108,7 +110,7 @@ namespace Downhill.OnFoot
 
         void Move(bool jump, float dt)
         {
-            Vector3 wanted = new Vector3(input.moveX, 0f, input.moveZ) * runSpeed;
+            Vector3 wanted = new Vector3(input.moveX, 0f, input.moveZ) * (runSpeed * Hands.SpeedShare);
             Vector3 velocity = Body.linearVelocity;
             if (Grounded)
             {
@@ -158,6 +160,7 @@ namespace Downhill.OnFoot
         public void KnockDown(Vector3 velocity)
         {
             if (Limp || ragdoll == null) return;
+            if (Simulate) Hands.Drop(velocity);
             // Loose, so moving this object doesn't drag the tumbling body about.
             capsule.enabled = false;
             model.transform.SetParent(null, true);
@@ -228,6 +231,7 @@ namespace Downhill.OnFoot
             if (!Simulate) FindGround();
             airTime = Grounded ? 0f : airTime + Time.deltaTime;
             model.Falling = airTime > 0.4f;
+            model.Carrying = Hands.Held != null;
             // Standing on a moving car isn't running.
             var under = Grounded && ground.collider != null ? ground.collider.GetComponentInParent<CarController>() : null;
             model.groundVelocity = under != null ? under.Velocity : Vector3.zero;

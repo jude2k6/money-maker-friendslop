@@ -24,6 +24,9 @@ namespace Downhill.Networking
         public Transform wreckPoint;
         [Tooltip("Spawned when a player gets out of their car.")]
         public GameObject walkerPrefab;
+        [Tooltip("Cargo the host puts out at the start, one for each cargo point.")]
+        public GameObject[] cargoPrefabs = new GameObject[0];
+        public Transform[] cargoPoints = new Transform[0];
         public string address = "127.0.0.1";
         public ushort port = 7777;
         [Tooltip("Scene the menu's split-screen button loads.")]
@@ -45,8 +48,9 @@ namespace Downhill.Networking
         void Start()
         {
             net.ConnectionApprovalCallback = Approve;
-            // Before starting, on every machine. The editor may have listed it already, and adding it twice is an error.
-            if (walkerPrefab != null && !net.NetworkConfig.Prefabs.Contains(walkerPrefab)) net.AddNetworkPrefab(walkerPrefab);
+            // Before starting, on every machine.
+            AddPrefab(walkerPrefab);
+            foreach (var prefab in cargoPrefabs) AddPrefab(prefab);
             net.OnServerStarted += OnServerStarted;
             net.OnClientDisconnectCallback += OnClientDisconnect;
 
@@ -54,6 +58,12 @@ namespace Downhill.Networking
             if (TryArg(args, "-port", out string p) && ushort.TryParse(p, out ushort parsed)) { port = parsed; portText = p; }
             if (TryArg(args, "-join", out string ip)) { address = ip; Join(); }
             else if (Array.IndexOf(args, "-host") >= 0) Host();
+        }
+
+        /// <summary>The editor may have listed it already, and adding it twice is an error.</summary>
+        void AddPrefab(GameObject prefab)
+        {
+            if (prefab != null && !net.NetworkConfig.Prefabs.Contains(prefab)) net.AddNetworkPrefab(prefab);
         }
 
         void OnDestroy()
@@ -131,8 +141,15 @@ namespace Downhill.Networking
             return spawnPoints[nextSpawn++ % spawnPoints.Length]; // all crowded: best effort
         }
 
+        void SpawnCargo()
+        {
+            for (int i = 0; i < cargoPrefabs.Length && i < cargoPoints.Length; i++)
+                Instantiate(cargoPrefabs[i], cargoPoints[i].position, cargoPoints[i].rotation).GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
+        }
+
         void OnServerStarted()
         {
+            SpawnCargo();
             if (wreckPoint == null || net.NetworkConfig.PlayerPrefab == null) return;
 
             var wreck = Instantiate(net.NetworkConfig.PlayerPrefab, wreckPoint.position, wreckPoint.rotation);

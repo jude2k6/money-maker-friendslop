@@ -18,7 +18,7 @@ namespace Downhill.Networking
         [Tooltip("Send the direction at least this often even when nothing changed, seconds. Covers lost packets.")]
         public float inputResendInterval = 0.1f;
 
-        struct TumbleSync : INetworkSerializable, IEquatable<TumbleSync>
+        public struct TumbleSync : INetworkSerializable, IEquatable<TumbleSync>
         {
             public bool limp;
             public float x, y, z;
