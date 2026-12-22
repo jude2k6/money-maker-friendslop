@@ -55,6 +55,14 @@ Last updated: 2026-12-22
 - [ ] Make the modifiers do something: fog, ice, night, rockslides, logging truck
 - [ ] Set par and storm times from each generated stage's `DriveSeconds` (they are fixed placeholders now)
 
+### Models (made in Blender, not seen in Unity yet)
+
+- [x] Junk car, wheel, three loaners, all 11 mods, cargo, rides, animals, scenery and camp props
+- [ ] Look over **Downhill > Build Model Gallery**: size, direction, colours
+- [ ] Show the fitted mods and the loaner bodies on the car
+- [ ] Use the car's separate doors, bonnet and windscreen for damage
+- [ ] Ramp width: the model is 6 m wide but `MountainConfig` plans for 5 m, so scale one to match
+
 ### Features
 
 - [ ] Cargo in the world: carrying it, falling out and breaking

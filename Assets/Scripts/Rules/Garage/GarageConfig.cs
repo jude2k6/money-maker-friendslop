@@ -65,6 +65,7 @@ namespace Downhill.Rules.Garage
         public int totalledPrice = 200;
 
         /// <summary>
+        /// Weights sit where the matching Mod*.fbx models do (Tools/blender/vehicles.py).
         /// Always applied in this order, so the slot a mod sits in never changes the result.
         /// Mass alone already makes a car slower to speed up, stop and tow, since the forces stay the same.
         /// </summary>
@@ -73,7 +74,7 @@ namespace Downhill.Rules.Garage
             new ModSpec(ModKind.RearBallast, "Rear-heavy ballast", 120, s =>
             {
                 s.frictionCoefficient *= 1.15f;
-                s.weights.Add(new Weight(200f, 0f, 0.7f, -1.7f));
+                s.weights.Add(new Weight(200f, 0f, 1.2f, -1.55f));
                 s.steerSpeed *= 0.85f;
                 s.looseSurfaceGrip *= 0.85f;
             }),
@@ -81,7 +82,7 @@ namespace Downhill.Rules.Garage
             {
                 s.maxSteerAngle *= 1.15f;
                 s.steerSpeed *= 1.25f;
-                s.weights.Add(new Weight(200f, 0f, 0.9f, 1.7f)); // the nosedive
+                s.weights.Add(new Weight(200f, 0f, 1.2f, 1.35f)); // the nosedive
             }),
             new ModSpec(ModKind.LiftKit, "Lift kit", 180, s =>
             {
@@ -127,7 +128,7 @@ namespace Downhill.Rules.Garage
             {
                 s.towStrength *= 1.5f;
                 s.quirks |= CarQuirks.SelfRecovery;
-                s.weights.Add(new Weight(100f, 0f, 0.5f, 1.95f));
+                s.weights.Add(new Weight(100f, 0f, 0.65f, 2.1f));
             }),
             new ModSpec(ModKind.StrippedInterior, "Stripped interior", 140, s =>
             {
@@ -139,7 +140,7 @@ namespace Downhill.Rules.Garage
             {
                 s.maxSpeed *= 1.6f;
                 s.motorForce *= 2f;
-                s.weights.Add(new Weight(120f, 0f, 1f, -1.7f));
+                s.weights.Add(new Weight(120f, 0f, 1.35f, -1.85f));
                 s.quirks |= CarQuirks.RocketMisfires;
             }, cursed: true),
         };

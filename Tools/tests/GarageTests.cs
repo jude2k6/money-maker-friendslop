@@ -122,9 +122,9 @@ static class GarageTests
                 }
         Check(sane, "every build can hold its own weight on its springs");
         Check(orderFree, "which slot a mod is in doesn't matter");
-        Check(StatsOf(Wheelbase.Medium, ModKind.RearBallast).Balance().z < -0.2f && StatsOf(Wheelbase.Medium, ModKind.FrontBallast).Balance().z > 0.2f,
+        Check(StatsOf(Wheelbase.Medium, ModKind.RearBallast).Balance().z < -0.15f && StatsOf(Wheelbase.Medium, ModKind.FrontBallast).Balance().z > 0.15f,
             "ballast moves the balance to its own end");
-        Check(Math.Abs(StatsOf(Wheelbase.Medium, ModKind.RearBallast, ModKind.FrontBallast).Balance().z) < 0.01f, "ballast at both ends evens out");
+        Check(Math.Abs(StatsOf(Wheelbase.Medium, ModKind.RearBallast, ModKind.FrontBallast).Balance().z) < 0.05f, "ballast at both ends nearly evens out");
         Check(stock.weights.Count == 0 && stock.mass == 1200f, "working out a build leaves the stock numbers alone");
         Check(StatsOf(Wheelbase.Medium, ModKind.RocketBooster, ModKind.CargoRack).quirks == (CarQuirks.RocketMisfires | CarQuirks.CargoSnags), "quirks from both mods are kept");
 
