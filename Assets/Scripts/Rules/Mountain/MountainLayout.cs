@@ -50,6 +50,9 @@ namespace Downhill.Rules.Mountain
             treeSeed = rng.NextULong();
         }
 
+        /// <summary>The numbers it was built with. Props need their sizes.</summary>
+        internal MountainConfig Config => config;
+
         /// <summary>Size of the whole mountain: across, top to bottom, and downhill.</summary>
         public double TotalWidth => config.width;
         public double TotalLength => Stages[Stages.Length - 1].MaxZ;
@@ -192,10 +195,10 @@ namespace Downhill.Rules.Mountain
             return h;
         }
 
-        static double SampleX(Stage s, int i, int resolution) => i / (resolution - 1.0) * s.SizeX;
+        internal static double SampleX(Stage s, int i, int resolution) => i / (resolution - 1.0) * s.SizeX;
 
         // The last row must land exactly on the next stage's MinZ.
-        static double SampleZ(Stage s, int i, int resolution) => i == resolution - 1 ? s.MaxZ : s.MinZ + i / (resolution - 1.0) * s.SizeZ;
+        internal static double SampleZ(Stage s, int i, int resolution) => i == resolution - 1 ? s.MaxZ : s.MinZ + i / (resolution - 1.0) * s.SizeZ;
 
         static bool OutsideZ(double z, double a, double b, double margin) => z < Math.Min(a, b) - margin || z > Math.Max(a, b) + margin;
 

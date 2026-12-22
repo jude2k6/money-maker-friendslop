@@ -87,10 +87,17 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 - `NetSession`: Host, Join and Leave, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>` and `-port <n>` command-line flags.
 - Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.
 
+## Generated mountain
+
+**Downhill > Build Mountain Scene** makes `Assets/Scenes/MountainTest.unity`: press Play and it builds a full three-stage mountain, then sets a junk car down at the start camp. Change **Seed** and **Mountain Number** on the `Mountain` object. It doesn't rebuild the junk car prefab if there already is one.
+
+- `World/StageGround` and `World/StageProps` turn a `MountainLayout` into height and surface samples and a list of props. They are plain C# with tests (`Tools/run-tests.sh Mountain`).
+- `World/MountainBuilder` makes the terrains, colliders and props from those while the game runs. Models come from `Assets/Generated/MountainCatalogue.asset`, which the menu item fills in.
+- **Build Test Scenes** resets the list of scenes in the build, so run **Build Mountain Scene** after it.
 
 ## Game rules
 
-`Assets/Scripts/Rules/` holds the rules of the full game as plain C# with no Unity code, so they are tested by `Tools/run-tests.sh`. Nothing in the game uses them yet.
+`Assets/Scripts/Rules/` holds the rules of the full game as plain C# with no Unity code, so they are tested by `Tools/run-tests.sh`. Only the mountain is used by the game so far.
 
 - `Core/`: `Wallet`, and `SeededRandom`, which gives the same numbers on every machine.
 - `Economy/`: `RunState` is one run, from the first garage to winning or being fired. The host calls `Tick` and passes player requests to its `Try...` methods. `MountainLedger` does the quota and payout sums. Numbers are in `EconomyConfig`.

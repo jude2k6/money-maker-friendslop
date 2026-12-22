@@ -346,6 +346,20 @@ namespace Downhill.EditorTools
 
         // ---------- Car ----------
 
+        /// <summary>
+        /// The offline junk car, built if it isn't there yet. An existing one is left alone, because building it
+        /// again replaces materials that the networked car shares.
+        /// </summary>
+        internal static GameObject JunkCarPrefab()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (existing != null) return existing;
+            EnsureFolder("Assets", "Generated");
+            EnsureFolder("Assets", "Prefabs");
+            var mats = new Materials();
+            return BuildCarPrefab(mats, PrefabPath, BuildWalkerPrefab(mats, WalkerPath, network: false), network: false);
+        }
+
         static GameObject BuildCarPrefab(Materials mats, string path, GameObject walker, bool network)
         {
             var root = new GameObject(network ? "JunkCarNet" : "JunkCar");
@@ -616,7 +630,7 @@ namespace Downhill.EditorTools
             return asset;
         }
 
-        static void EnsureFolder(string parent, string name)
+        internal static void EnsureFolder(string parent, string name)
         {
             if (!AssetDatabase.IsValidFolder($"{parent}/{name}")) AssetDatabase.CreateFolder(parent, name);
         }

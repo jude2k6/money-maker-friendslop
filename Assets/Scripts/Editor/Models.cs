@@ -140,6 +140,9 @@ namespace Downhill.EditorTools
         void OnPostprocessMaterial(Material material)
         {
             if (!assetPath.StartsWith(Models.Folder + "/")) return;
+            // A mountain has thousands of the same few trees, drawn together in batches. Builds only keep the
+            // shader that does this if a material asks for it.
+            if (assetPath.StartsWith(Models.Folder + "/Scenery/")) material.enableInstancing = true;
             if (material.name.StartsWith("Glass")) MakeSeeThrough(material);
             if (!material.name.StartsWith(Glow.Headlight) && !material.name.StartsWith(Glow.Taillight)) return;
             material.EnableKeyword("_EMISSION");
