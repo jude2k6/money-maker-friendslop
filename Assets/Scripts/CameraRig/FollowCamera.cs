@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Downhill.CameraRig
@@ -12,9 +13,17 @@ namespace Downhill.CameraRig
         public float positionSmoothing = 4f;
         public float rotationSmoothing = 6f;
 
+        static readonly List<FollowCamera> all = new List<FollowCamera>();
+
         Vector3 heading = Vector3.forward;
         Vector3 velocity;
         Vector3 lastTargetPos;
+
+        void Awake() => all.Add(this);
+        void OnDestroy() => all.Remove(this);
+
+        /// <summary>The camera watching this car on this machine, or null.</summary>
+        public static FollowCamera Following(Rigidbody car) => all.Find(c => c.target == car);
 
         /// <summary>Point the camera at a new car, e.g. the local player's car once it spawns.</summary>
         public void SetTarget(Rigidbody newTarget)

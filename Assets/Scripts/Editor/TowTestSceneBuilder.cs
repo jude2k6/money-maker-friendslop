@@ -4,6 +4,7 @@ using Downhill.Cars;
 using Downhill.Debugging;
 using Downhill.Haptics;
 using Downhill.Networking;
+using Downhill.OnFoot;
 using Downhill.Radio;
 using Downhill.Towing;
 using Unity.Netcode;
@@ -30,6 +31,7 @@ namespace Downhill.EditorTools
         const string NetScenePath = "Assets/Scenes/NetTest.unity";
         const string PrefabPath = "Assets/Prefabs/JunkCar.prefab";
         const string NetPrefabPath = "Assets/Prefabs/JunkCarNet.prefab";
+        const string WalkerPath = "Assets/Prefabs/PlayerOnFoot.prefab", NetWalkerPath = "Assets/Prefabs/PlayerOnFootNet.prefab";
 
         // Mountain shape, in metres.
         const float Width = 160f, Length = 600f, MaxHeight = 160f, TopHeight = 150f;
@@ -47,10 +49,11 @@ namespace Downhill.EditorTools
 
             var mats = new Materials();
             TerrainData mountain = BuildMountainData();
-            GameObject localPrefab = BuildCarPrefab(mats, PrefabPath, network: false);
-            GameObject netPrefab = BuildCarPrefab(mats, NetPrefabPath, network: true);
+            GameObject localPrefab = BuildCarPrefab(mats, PrefabPath, BuildWalkerPrefab(mats, WalkerPath, network: false), network: false);
+            GameObject netWalker = BuildWalkerPrefab(mats, NetWalkerPath, network: true);
+            GameObject netPrefab = BuildCarPrefab(mats, NetPrefabPath, netWalker, network: true);
 
-            BuildNetScene(mountain, mats, netPrefab);
+            BuildNetScene(mountain, mats, netPrefab, netWalker);
             BuildLocalScene(mountain, mats, localPrefab);
 
             // NetTest first: it's what the Linux build opens into.
@@ -78,7 +81,7 @@ namespace Downhill.EditorTools
             return terrain;
         }
 
-        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab)
+        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab, GameObject netWalker)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Terrain terrain = BuildEnvironment(mountain, mats);
@@ -99,6 +102,7 @@ namespace Downhill.EditorTools
             var session = netGo.AddComponent<NetSession>();
             session.spawnPoints = spawns;
             session.wreckPoint = wreckPoint;
+            session.walkerPrefab = netWalker;
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
@@ -326,7 +330,7 @@ namespace Downhill.EditorTools
             var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ramp.name = "Ramp";
             ramp.transform.SetParent(parent);
-            ramp.transform.localScale = new Vector3(6f, 0.6f, 7f);
+            ramp.transform.localScale = new Vector3(5f, 0.6f, 7f);
             Quaternion onSlope = Quaternion.LookRotation(Vector3.ProjectOnPlane(dir, normal), normal);
             ramp.transform.rotation = onSlope * Quaternion.Euler(-14f, 0f, 0f);
             ramp.transform.position = ground + normal * 0.6f;
@@ -342,7 +346,7 @@ namespace Downhill.EditorTools
 
         // ---------- Car ----------
 
-        static GameObject BuildCarPrefab(Materials mats, string path, bool network)
+        static GameObject BuildCarPrefab(Materials mats, string path, GameObject walker, bool network)
         {
             var root = new GameObject(network ? "JunkCarNet" : "JunkCar");
             var rb = root.AddComponent<Rigidbody>();
@@ -403,6 +407,8 @@ namespace Downhill.EditorTools
             var player = Models.Add("Characters/Player", root.transform);
             if (player != null) root.AddComponent<CarDriver>().driver = player.AddComponent<PlayerAnimator>();
 
+            root.AddComponent<CarBoarding>().walkerPrefab = walker.GetComponent<PlayerWalker>();
+
             var ropeGo = new GameObject("TowRopeLine");
             ropeGo.transform.SetParent(root.transform, false);
             var line = ropeGo.AddComponent<LineRenderer>();
@@ -417,18 +423,63 @@ namespace Downhill.EditorTools
 
             if (network)
             {
-                // The host simulates every car; clients get positions through NetworkTransform,
-                // and NetworkRigidbody makes their copy kinematic.
-                root.AddComponent<NetworkObject>();
-                var nt = root.AddComponent<NetworkTransform>();
-                nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
-                nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
-                nt.Interpolate = true;
-                root.AddComponent<NetworkRigidbody>();
+                AddNetworkBody(root);
                 var netCar = root.AddComponent<NetworkCar>();
                 netCar.paint = paint;
             }
 
+            return SavePrefab(root, path, network);
+        }
+
+        /// <summary>A player out of their car: a capsule that gets about, with the player model inside it.</summary>
+        static GameObject BuildWalkerPrefab(Materials mats, string path, bool network)
+        {
+            var root = new GameObject(System.IO.Path.GetFileNameWithoutExtension(path));
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 75f;
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            var capsule = root.AddComponent<CapsuleCollider>();
+            capsule.height = 1.62f;
+            capsule.radius = 0.28f;
+            capsule.center = new Vector3(0f, 0.81f, 0f);
+            capsule.sharedMaterial = mats.player;
+
+            var walker = root.AddComponent<PlayerWalker>();
+            var player = Models.Add("Characters/Player", root.transform);
+            if (player != null)
+            {
+                walker.model = player.AddComponent<PlayerAnimator>();
+                player.AddComponent<PlayerRagdoll>();
+            }
+            else
+            {
+                var shape = Part(root.transform, "Shape", PrimitiveType.Capsule, capsule.center, new Vector3(0.56f, 0.81f, 0.56f), mats.paint);
+                Object.DestroyImmediate(shape.GetComponent<Collider>());
+            }
+
+            if (network)
+            {
+                AddNetworkBody(root);
+                root.AddComponent<NetworkWalker>();
+            }
+            return SavePrefab(root, path, network);
+        }
+
+        /// <summary>The host simulates it. Clients get its position through NetworkTransform, and NetworkRigidbody makes their copy kinematic.</summary>
+        static void AddNetworkBody(GameObject root)
+        {
+            root.AddComponent<NetworkObject>();
+            var nt = root.AddComponent<NetworkTransform>();
+            nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+            root.AddComponent<NetworkRigidbody>();
+        }
+
+        static GameObject SavePrefab(GameObject root, string path, bool network)
+        {
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
             if (network)
@@ -533,6 +584,8 @@ namespace Downhill.EditorTools
             public readonly Material wood = Mat("RampWood", new Color(0.7f, 0.55f, 0.3f));
             public readonly PhysicsMaterial carBody = PhysMat("CarBody", 0.25f, 0.1f);
             public readonly PhysicsMaterial ground = PhysMat("Ground", 0.6f, 0f);
+            // Slippery against everything, so they don't stick to walls. PlayerWalker does its own gripping.
+            public readonly PhysicsMaterial player = PhysMat("Player", 0f, 0f, PhysicsMaterialCombine.Minimum);
         }
 
         static Material Mat(string name, Color color)
@@ -544,14 +597,14 @@ namespace Downhill.EditorTools
             return ReplaceAsset(m, $"{GenFolder}/{name}.mat");
         }
 
-        static PhysicsMaterial PhysMat(string name, float friction, float bounce)
+        static PhysicsMaterial PhysMat(string name, float friction, float bounce, PhysicsMaterialCombine combine = PhysicsMaterialCombine.Average)
         {
             var m = new PhysicsMaterial(name)
             {
                 dynamicFriction = friction,
                 staticFriction = friction,
                 bounciness = bounce,
-                frictionCombine = PhysicsMaterialCombine.Average,
+                frictionCombine = combine,
             };
             return ReplaceAsset(m, $"{GenFolder}/{name}PhysicsMaterial.asset");
         }

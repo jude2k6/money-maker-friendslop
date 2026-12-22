@@ -68,4 +68,19 @@ namespace Downhill.Animation
             }
         }
     }
+
+    /// <summary>How hard loose parts are pushed about: cake tiers, canopies, milk bottles.</summary>
+    public static class Rattle
+    {
+        /// <summary>
+        /// The push that turns a part about its hinge, m/s^2. Positive turns it the positive way.
+        /// (rx, ry, rz) is where the part's middle is from the hinge, f the push on it and a the hinge's direction.
+        /// </summary>
+        public static float Turn(float rx, float ry, float rz, float fx, float fy, float fz, float ax, float ay, float az)
+        {
+            float reach = (float)Math.Sqrt(rx * rx + ry * ry + rz * rz);
+            if (reach < 0.001f) return 0f;
+            return ((ry * fz - rz * fy) * ax + (rz * fx - rx * fz) * ay + (rx * fy - ry * fx) * az) / reach;
+        }
+    }
 }

@@ -5,14 +5,23 @@ using UnityEngine.InputSystem;
 
 namespace Downhill.Controls
 {
+    /// <summary>One frame of a player's controls on foot, before their camera turns them into a direction.</summary>
+    public struct OnFootControls
+    {
+        public float right, forward;
+        /// <summary>Looking round: the mouse in pixels, and the right stick from -1 to 1.</summary>
+        public float lookX, lookY, stickX, stickY;
+        public bool jumpPressed, usePressed;
+    }
+
     /// <summary>
     /// Driving input for one player, keyboard and gamepad together, so either works at any moment.
     /// All of it goes through the Input System actions in <see cref="DriverProfile"/>, so every
     /// driving control can be rebound in the Controls screen (F11). Defaults:
     /// <list type="bullet">
-    /// <item>Keyboard: WASD, Space handbrake, E tow, R flip, Q lights, V talk (Player 1); arrows, Right Ctrl, Right Shift, Backspace, slash, full stop (Player 2).</item>
+    /// <item>Keyboard: WASD, Space handbrake, E tow, R flip, Q lights, V talk, F get out (Player 1); arrows, Right Ctrl, Right Shift, Backspace, slash, full stop, Enter (Player 2).</item>
     /// <item>Gamepad (Xbox names; PlayStation and Switch pads use the same positions): RT accelerate,
-    /// LT brake then reverse, left stick or D-pad steer, A handbrake, X tow rope, Y flip upright, RB lights, LB talk.</item>
+    /// LT brake then reverse, left stick or D-pad steer, A handbrake, X tow rope, Y flip upright, RB lights, LB talk, B get out.</item>
     /// </list>
     /// </summary>
     public static class DriverControls
@@ -37,7 +46,26 @@ namespace Downhill.Controls
 #endif
         }
 
+        /// <summary>The same player's controls while they are out of the car. Call once per frame from Update.</summary>
+        public static OnFootControls ReadOnFoot(LocalCarInput.Scheme keys, int gamepadSlot, bool useMouse)
+        {
 #if ENABLE_INPUT_SYSTEM
+            return ControlBindings.For(keys).ReadOnFoot(GamepadFor(gamepadSlot), useMouse);
+#else
+            return default;
+#endif
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        public static bool EscapePressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+
+        /// <summary>What to press to get in or out, on the keyboard and gamepad.</summary>
+        public static string UseHelp(LocalCarInput.Scheme keys)
+        {
+            var p = ControlBindings.For(keys);
+            return $"{p.Display(p.use, DeviceFamily.Keyboard)} or {p.Display(p.use, DeviceFamily.Gamepad)}";
+        }
+
         /// <summary>The gamepad for a slot: AnyGamepad for the last one used, or 0, 1, ... for split-screen players.</summary>
         public static Gamepad GamepadFor(int slot)
         {
@@ -52,6 +80,8 @@ namespace Downhill.Controls
         /// <summary>Live help line for one player's gamepad.</summary>
         public static string GamepadHelp(LocalCarInput.Scheme keys) => "Gamepad: " + ControlBindings.For(keys).Describe(DeviceFamily.Gamepad);
 #else
+        public static bool EscapePressed => false;
+        public static string UseHelp(LocalCarInput.Scheme keys) => "";
         public static string KeyboardHelp(LocalCarInput.Scheme keys) => "driving needs the Input System package";
         public static string GamepadHelp(LocalCarInput.Scheme keys) => "";
 #endif

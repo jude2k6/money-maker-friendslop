@@ -291,7 +291,7 @@ def log_obstacle():
 def ramp():
     """The deck is one closed mesh with a flat top: the planks and the arrow are only colours, so nothing catches a wheel."""
     p = Part("Ramp")
-    length, rise, half, rows = 7.0, 1.7, 2.84, 14
+    length, rise, half, rows = 7.0, 1.7, 2.34, 14  # 5 m wide with the plank ends, as MountainConfig.rampHalfWidth plans for
     height = lambda z: (z + 3.5) / length * rise
     arrow = {4: (.35, 1.3), 8: (.35, 1.3), 11: (.06, .12)}  # plank edge -> half-widths of the shaft and the head
     verts, faces, colors = [], [], []
@@ -323,15 +323,15 @@ def ramp():
             p.box((side * (half + out / 2 - .02), height(z) - .08, z), (out + .04, .07, .4), "Wood" if i % 2 else "DarkWood", rot=(-slope, 0, 0))
     for z in (-1.2, .9, 3.2):  # legs and the beams they hold up
         top = height(z) - .12
-        for x in (-2.5, 0, 2.5):
+        for x in (-2.05, 0, 2.05):
             post(p, x + rng.uniform(-.06, .06), z, top, .2)
-        p.box((0, top - .12, z + .13), (5.4, .16, .08), "Wood", rot=(0, 0, rng.uniform(-.8, .8)))
-    for x in (-2.62, 2.62):  # braces down the sides
+        p.box((0, top - .12, z + .13), (4.4, .16, .08), "Wood", rot=(0, 0, rng.uniform(-.8, .8)))
+    for x in (-2.17, 2.17):  # braces down the sides
         p.rod((x, .1, 3.1), (x, height(1.0) - .25, 1.0), .05, "Wood", sides=4)
         p.rod((x, .05, .8), (x, height(3.1) - .3, 3.1), .05, "Rust", sides=4)
-    p.rod((-2.4, 0, 3.34), (0, 1.35, 3.34), .06, "Wood", sides=4)
-    p.rod((0, 0, 3.34), (2.4, 1.35, 3.34), .06, "Wood", sides=4)
-    p.box((-2.5, .8, 3.2), (.25, .16, .25), "Tape")
+    p.rod((-1.95, 0, 3.34), (0, 1.35, 3.34), .06, "Wood", sides=4)
+    p.rod((0, 0, 3.34), (1.95, 1.35, 3.34), .06, "Wood", sides=4)
+    p.box((-2.05, .8, 3.2), (.25, .16, .25), "Tape")
     drum(p, (1.25, .02, 2.5), "Blue")
     return [p]
 

@@ -7,6 +7,8 @@ namespace Downhill.Animation
     {
         public float speed;
         public bool carry, fall, talk, panic, tumble;
+        [Tooltip("Thrown about as if it were on a car, to show its loose parts.")]
+        public bool shake;
 
         PlayerRagdoll ragdoll;
         Vector3 home;
@@ -30,6 +32,14 @@ namespace Downhill.Animation
             }
             ragdoll = GetComponent<PlayerRagdoll>();
             if (tumble && ragdoll != null) InvokeRepeating(nameof(Tumble), 1.5f, 4f);
+        }
+
+        void Update()
+        {
+            if (!shake) return;
+            float t = Time.time;
+            transform.position = home + new Vector3(Mathf.Sin(t * 2.1f) * 0.25f, Mathf.Abs(Mathf.Sin(t * 5f)) * 0.06f, Mathf.Sin(t * 1.3f) * 0.3f);
+            transform.rotation = homeRotation * Quaternion.Euler(Mathf.Sin(t * 1.7f) * 6f, 0f, Mathf.Sin(t * 2.3f) * 6f);
         }
 
         void Tumble()

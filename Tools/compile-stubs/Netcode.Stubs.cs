@@ -71,6 +71,7 @@ namespace Unity.Netcode
         public bool IsSpawned { get; internal set; }
         public ulong OwnerClientId { get; internal set; }
         public void Spawn(bool destroyWithScene = false) { }
+        public void SpawnWithOwnership(ulong clientId, bool destroyWithScene = false) { }
         public void Despawn(bool destroy = true) { }
     }
 
@@ -143,6 +144,7 @@ namespace Unity.Netcode
         public event Action<ulong> OnClientDisconnectCallback;
         public event Action OnServerStarted = null;
 
+        public void AddNetworkPrefab(GameObject prefab) { }
         public bool StartServer() => false;
         public bool StartClient() => false;
         public bool StartHost() => false;

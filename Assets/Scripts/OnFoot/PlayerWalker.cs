@@ -1,0 +1,214 @@
+using System;
+using Downhill.Animation;
+using Downhill.Cars;
+using UnityEngine;
+
+namespace Downhill.OnFoot
+{
+    /// <summary>
+    /// A player out of their car. An upright capsule with real mass, so cars shove it, it can stand on a moving
+    /// roof, and a hard enough knock turns it into a ragdoll until it gets up. The machine simulating the cars
+    /// simulates this too. Everywhere else it only shows what the host sends.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
+    public class PlayerWalker : MonoBehaviour
+    {
+        [Tooltip("The player model, a child with a PlayerAnimator and a PlayerRagdoll. Can be missing.")]
+        public PlayerAnimator model;
+
+        [Header("Moving")]
+        public float runSpeed = 4.8f;
+        public float acceleration = 30f;
+        [Tooltip("Steering in the air, m/s^2.")]
+        public float airAcceleration = 5f;
+        public float jumpSpeed = 4.2f;
+        [Tooltip("Steepest ground to stand on, degrees. Anything steeper is slid down.")]
+        public float maxSlope = 50f;
+        public float turnSpeed = 720f;
+
+        [Header("Falling over")]
+        [Tooltip("Change in speed that knocks them down, m/s. A car needs about half as much.")]
+        public float knockDownSpeed = 7f;
+
+        const float CastRadius = 0.25f, Stride = 0.25f; // how far below the feet still counts as standing
+
+        /// <summary>False on network clients, as for CarController.</summary>
+        public bool Simulate { get; set; } = true;
+        public Rigidbody Body { get; private set; }
+        /// <summary>The car they got out of. On clients it is set once both have arrived.</summary>
+        public CarBoarding Car { get; set; }
+        public bool Limp { get; private set; }
+        /// <summary>How fast they were thrown when last knocked down.</summary>
+        public Vector3 ThrownAt { get; private set; }
+        public bool Grounded { get; private set; }
+        /// <summary>What a camera should look at.</summary>
+        public Vector3 Focus => Limp && ragdoll != null && ragdoll.Hips != null
+            ? ragdoll.Hips.position + Vector3.up * 0.4f
+            : transform.position + Vector3.up * 1.3f;
+
+        CapsuleCollider capsule;
+        PlayerRagdoll ragdoll;
+        WalkInputState input;
+        RaycastHit ground;
+        float limpTime, airTime, noGroundUntil;
+
+        void Awake()
+        {
+            Body = GetComponent<Rigidbody>();
+            capsule = GetComponent<CapsuleCollider>();
+            if (model != null) ragdoll = model.GetComponent<PlayerRagdoll>();
+        }
+
+        // While limp the model isn't a child, so it has to be cleared up by hand.
+        void OnDestroy()
+        {
+            if (model != null && model.transform.parent != transform) Destroy(model.gameObject);
+        }
+
+        /// <summary>One-shot buttons are kept until the next physics tick reads them.</summary>
+        public void SetInput(WalkInputState state)
+        {
+            WalkMath.Limit(ref state.moveX, ref state.moveZ);
+            state.jumpPressed |= input.jumpPressed;
+            state.usePressed |= input.usePressed;
+            input = state;
+        }
+
+        public void SetColor(Color color)
+        {
+            if (model != null) model.SetColor(color);
+        }
+
+        void FixedUpdate()
+        {
+            if (!Simulate) return;
+            bool jump = input.jumpPressed, use = input.usePressed;
+            input.jumpPressed = input.usePressed = false;
+            if (Limp) { Tumble(); return; }
+            if (use && Car != null && Car.CanReach(this)) { Car.GetIn(); return; }
+
+            FindGround();
+            Move(jump, Time.fixedDeltaTime);
+        }
+
+        void FindGround()
+        {
+            float middle = capsule.center.y;
+            // Starts inside our own capsule, which a cast ignores.
+            bool hit = Physics.SphereCast(transform.position + Vector3.up * middle, CastRadius, Vector3.down, out ground,
+                middle - CastRadius + Stride, ~0, QueryTriggerInteraction.Ignore);
+            Grounded = hit && Time.time >= noGroundUntil && Vector3.Angle(ground.normal, Vector3.up) <= maxSlope;
+        }
+
+        void Move(bool jump, float dt)
+        {
+            Vector3 wanted = new Vector3(input.moveX, 0f, input.moveZ) * runSpeed;
+            Vector3 velocity = Body.linearVelocity;
+            if (Grounded)
+            {
+                Vector3 carried = ground.rigidbody != null ? ground.rigidbody.GetPointVelocity(ground.point) : Vector3.zero;
+                velocity -= carried;
+                Vector3 alongSlope = Vector3.ProjectOnPlane(wanted, ground.normal).normalized * wanted.magnitude;
+                Vector3 along = Vector3.MoveTowards(Vector3.ProjectOnPlane(velocity, ground.normal), alongSlope, acceleration * dt);
+                if (jump)
+                {
+                    along.y = Mathf.Max(along.y, 0f) + jumpSpeed;
+                    velocity = along;
+                    noGroundUntil = Time.time + 0.2f;
+                }
+                else
+                {
+                    // Follow the ground down over bumps rather than skipping off each one.
+                    float gap = Mathf.Max(0f, ground.distance - (capsule.center.y - CastRadius) - 0.02f);
+                    velocity = along - ground.normal * Mathf.Min(gap / dt, 3f);
+                }
+                velocity += carried;
+            }
+            else if (wanted.sqrMagnitude > 0.01f)
+            {
+                Vector3 flat = Vector3.ProjectOnPlane(velocity, Vector3.up);
+                // Steers, but never brakes someone thrown faster than they can run.
+                Vector3 steered = Vector3.ClampMagnitude(flat + wanted.normalized * airAcceleration * dt, Mathf.Max(flat.magnitude, runSpeed));
+                velocity += steered - flat;
+            }
+            Body.linearVelocity = velocity;
+
+            if (wanted.sqrMagnitude > 0.01f)
+                Body.MoveRotation(Quaternion.RotateTowards(Body.rotation, Quaternion.LookRotation(wanted), turnSpeed * dt));
+        }
+
+        void OnCollisionEnter(Collision collision)
+        {
+            if (!Simulate || Limp) return;
+            float hitBy = collision.rigidbody != null ? collision.rigidbody.linearVelocity.magnitude : 0f;
+            if (WalkMath.KnocksDown(collision.impulse.magnitude / Body.mass, hitBy, knockDownSpeed)) KnockDown(Body.linearVelocity);
+        }
+
+        /// <summary>Goes limp, thrown at this speed. The host decides when they get up. Clients are told.</summary>
+        public void KnockDown(Vector3 velocity)
+        {
+            if (Limp || ragdoll == null) return;
+            // Loose, so moving this object doesn't drag the tumbling body about.
+            capsule.enabled = false;
+            model.transform.SetParent(null, true);
+            ragdoll.Go(velocity);
+            if (!ragdoll.Limp) { Reattach(); return; }
+            Limp = true;
+            Grounded = false;
+            ThrownAt = velocity;
+            limpTime = 0f;
+            if (Simulate) Body.isKinematic = true;
+        }
+
+        void Tumble()
+        {
+            limpTime += Time.fixedDeltaTime;
+            // The body's place on the host is the one that counts.
+            transform.position = ragdoll.Hips.position;
+            if (WalkMath.ShouldGetUp(limpTime, ragdoll.Hips.linearVelocity.magnitude)) GetUp();
+        }
+
+        public void GetUp()
+        {
+            if (!Limp) return;
+            Limp = false;
+            ragdoll.GetUp(); // stands the model on the ground where it lies
+            if (Simulate)
+            {
+                transform.SetPositionAndRotation(model.transform.position + Vector3.up * 0.02f, model.transform.rotation);
+                Body.position = transform.position;
+                Body.rotation = transform.rotation;
+                Body.isKinematic = false;
+                Body.linearVelocity = Vector3.zero;
+            }
+            Reattach();
+        }
+
+        void Reattach()
+        {
+            model.transform.SetParent(transform, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            capsule.enabled = true;
+        }
+
+        /// <summary>Puts them somewhere else, on their feet and still.</summary>
+        public void MoveTo(Vector3 position)
+        {
+            GetUp();
+            transform.position = Body.position = position;
+            Body.linearVelocity = Vector3.zero;
+        }
+
+        void LateUpdate()
+        {
+            if (model == null || Limp) return;
+            if (!Simulate) FindGround();
+            airTime = Grounded ? 0f : airTime + Time.deltaTime;
+            model.Falling = airTime > 0.4f;
+            // Standing on a moving car isn't running.
+            var under = Grounded && ground.collider != null ? ground.collider.GetComponentInParent<CarController>() : null;
+            model.groundVelocity = under != null ? under.Velocity : Vector3.zero;
+        }
+    }
+}

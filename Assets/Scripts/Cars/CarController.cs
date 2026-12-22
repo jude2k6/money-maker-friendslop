@@ -89,6 +89,13 @@ namespace Downhill.Cars
         /// </summary>
         public bool Simulate { get; set; } = true;
 
+        /// <summary>The driver has got out, so the controls do nothing. Set by CarBoarding.</summary>
+        public bool Driverless
+        {
+            get => driverless;
+            set { driverless = value; if (value) input = default; }
+        }
+
         /// <summary>World velocity. On clients it's estimated from movement, since the body is kinematic there.</summary>
         public Vector3 Velocity => Simulate ? Body.linearVelocity : remoteVelocity;
         public CarInputState Input => input;
@@ -102,6 +109,8 @@ namespace Downhill.Cars
         public event Action TowToggleRequested;
         /// <summary>The same, for the lights button.</summary>
         public event Action LightsToggleRequested;
+        /// <summary>The same, for getting out.</summary>
+        public event Action ExitRequested;
         public event Action<int> WheelDetached;
 
         static readonly List<CarController> all = new List<CarController>();
@@ -110,6 +119,7 @@ namespace Downhill.Cars
         public static IReadOnlyList<CarController> All => all;
 
         CarInputState input;
+        bool driverless;
         float currentSteer;
         Vector3 remoteVelocity;
         Vector3 lastRemotePosition;
@@ -140,9 +150,11 @@ namespace Downhill.Cars
         /// <summary>Set the driver's input. One-shot buttons are kept until the next physics tick reads them.</summary>
         public void SetInput(CarInputState state)
         {
+            if (driverless) return;
             state.towPressed |= input.towPressed;
             state.resetPressed |= input.resetPressed;
             state.lightsPressed |= input.lightsPressed;
+            state.usePressed |= input.usePressed;
             input = state;
         }
 
@@ -166,6 +178,11 @@ namespace Downhill.Cars
             {
                 input.lightsPressed = false;
                 LightsToggleRequested?.Invoke();
+            }
+            if (input.usePressed)
+            {
+                input.usePressed = false;
+                ExitRequested?.Invoke();
             }
 
             UpdateSteering(dt);

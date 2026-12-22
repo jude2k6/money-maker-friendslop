@@ -70,7 +70,7 @@ namespace Downhill.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
         }
 
-        /// <summary>A last row of players and animals moving as they do in the game.</summary>
+        /// <summary>A last row of players, animals, cargo and loaner cars moving as they do in the game.</summary>
         static void BuildShow(float z)
         {
             var row = new GameObject("Moving").transform;
@@ -78,8 +78,8 @@ namespace Downhill.EditorTools
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "Floor";
             floor.transform.SetParent(row);
-            floor.transform.localScale = new Vector3(40f, 1f, 6f);
-            floor.transform.position = new Vector3(16f, -0.5f, z);
+            floor.transform.localScale = new Vector3(64f, 1f, 6f);
+            floor.transform.position = new Vector3(28f, -0.5f, z);
 
             float x = 0f;
             ModelShow Act(string model, string name)
@@ -103,6 +103,23 @@ namespace Downhill.EditorTools
             Act("Rides/Goat", "Goat grazing");
             if (Act("Rides/Pig", "Pig walking") is ModelShow pig) pig.speed = 1f;
             if (Act("Rides/Cow", "Cow panicking") is ModelShow cow) { cow.speed = 4.5f; cow.panic = true; }
+
+            var fire = Add("Camp/Campfire", row);
+            if (fire != null)
+            {
+                fire.transform.position = new Vector3(x, 0f, z);
+                fire.AddComponent<CampfireAnimator>();
+            }
+            x += 3f;
+            foreach (string loose in new[] { "Cargo/WeddingCake", "Cargo/Fridge", "Cargo/Sofa", "Vehicles/GolfCart", "Vehicles/MilkFloat", "Vehicles/Hearse" })
+            {
+                var go = Add(loose, row);
+                if (go == null) continue;
+                go.transform.position = new Vector3(x, 0.3f, z);
+                go.AddComponent<RattleAnimator>();
+                go.AddComponent<ModelShow>().shake = true;
+                x += loose.StartsWith("Cargo") ? 2.5f : 4f;
+            }
         }
     }
 

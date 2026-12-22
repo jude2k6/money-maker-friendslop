@@ -108,6 +108,7 @@ namespace Downhill.Haptics
         /// </summary>
         public void Emit(float low, float high, float seconds, bool simulationOnly)
         {
+            if (car.Driverless) return; // nobody at the wheel to feel it
             if (locallyDriven) PulseLocal(low, high, seconds);
             else if (simulationOnly) ForwardToOwner?.Invoke(low, high, seconds);
         }
@@ -125,7 +126,7 @@ namespace Downhill.Haptics
         void LateUpdate()
         {
 #if ENABLE_INPUT_SYSTEM
-            if (!locallyDriven) return;
+            if (!locallyDriven || car.Driverless) return;
             Gamepad pad = DriverControls.GamepadFor(gamepadSlot);
             if (pad == null) return;
 

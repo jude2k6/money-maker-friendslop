@@ -3,6 +3,7 @@ using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Haptics;
+using Downhill.OnFoot;
 using Downhill.Radio;
 using Downhill.Towing;
 using Unity.Netcode;
@@ -86,12 +87,14 @@ namespace Downhill.Networking
         readonly NetworkVariable<sbyte> steer = new NetworkVariable<sbyte>();
 
         readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
+        readonly NetworkVariable<bool> driverOut = new NetworkVariable<bool>();
 
         CarController car;
         CarLights lights;
         CarRadio radio;
         TowRope rope;
         CarHaptics haptics;
+        CarBoarding boarding;
 
         // Owner side: what was last sent.
         CarInputState lastSent;
@@ -109,6 +112,7 @@ namespace Downhill.Networking
             radio = GetComponent<CarRadio>();
             rope = GetComponent<TowRope>();
             haptics = GetComponent<CarHaptics>();
+            boarding = GetComponent<CarBoarding>();
         }
 
         /// <summary>
@@ -150,6 +154,16 @@ namespace Downhill.Networking
 
             // Nobody drives the wreck.
             if (TryGetComponent(out CarDriver driver)) driver.Occupied = NetworkObject.IsPlayerObject;
+            if (boarding != null && IsServer)
+            {
+                boarding.GotOut += SpawnWalker;
+                boarding.Remove = w => w.GetComponent<NetworkObject>().Despawn();
+            }
+            if (boarding != null && !IsServer)
+            {
+                driverOut.OnValueChanged += OnDriverOutChanged;
+                if (driverOut.Value) boarding.SetDriverOut(true);
+            }
 
             if (haptics != null)
             {
@@ -175,12 +189,22 @@ namespace Downhill.Networking
             towTarget.OnValueChanged -= OnTowChanged;
             towToFront.OnValueChanged -= OnTowChanged;
             lightsOn.OnValueChanged -= OnLightsChanged;
+            driverOut.OnValueChanged -= OnDriverOutChanged;
+            if (boarding != null) boarding.GotOut -= SpawnWalker;
             if (radio != null) radio.Transmit = null;
         }
 
         void OnLightsChanged(bool previous, bool current)
         {
             if (lights != null) lights.On = current;
+        }
+
+        void OnDriverOutChanged(bool previous, bool current) => boarding.SetDriverOut(current);
+
+        void SpawnWalker(PlayerWalker walker)
+        {
+            walker.GetComponent<NetworkWalker>().PrimeStateBeforeSpawn(NetworkObject);
+            walker.GetComponent<NetworkObject>().SpawnWithOwnership(OwnerClientId, destroyWithScene: true);
         }
 
         void OnTowChanged<T>(T previous, T current) => ApplyTowVisual();
@@ -202,6 +226,7 @@ namespace Downhill.Networking
             // Setting a NetworkVariable to an equal value sends nothing, so this is cheap.
             damage.Value = DamageSync.From(car.damage);
             if (lights != null) lightsOn.Value = lights.On;
+            driverOut.Value = car.Driverless;
             steer.Value = (sbyte)Mathf.RoundToInt(Mathf.Clamp(car.CurrentSteer, -1f, 1f) * 127f);
             bool tied = rope != null && rope.IsAttached && rope.Towed != null && rope.Towed.TryGetComponent<NetworkObject>(out _);
             towing.Value = tied;
@@ -216,6 +241,11 @@ namespace Downhill.Networking
 
         void SendInput()
         {
+            if (car.Driverless) // the NetworkWalker has the controls
+            {
+                if (radio != null) radio.SetTalkButton(false);
+                return;
+            }
             CarInputState s = DriverControls.Read(scheme, DriverControls.AnyGamepad);
             if (radio != null) radio.SetTalkButton(s.talk);
 
@@ -225,7 +255,7 @@ namespace Downhill.Networking
                 return;
             }
 
-            if (s.towPressed || s.resetPressed || s.lightsPressed) SubmitButtonsRpc(s.towPressed, s.resetPressed, s.lightsPressed);
+            if (s.towPressed || s.resetPressed || s.lightsPressed || s.usePressed) SubmitButtonsRpc(s.towPressed, s.resetPressed, s.lightsPressed, s.usePressed);
 
             bool changed = s.throttle != lastSent.throttle || s.steer != lastSent.steer || s.handbrake != lastSent.handbrake;
             if (changed || Time.unscaledTime - lastSendTime >= inputResendInterval)
@@ -253,12 +283,13 @@ namespace Downhill.Networking
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void SubmitButtonsRpc(bool tow, bool reset, bool toggleLights)
+        void SubmitButtonsRpc(bool tow, bool reset, bool toggleLights, bool use)
         {
             CarInputState s = car.Input;
             s.towPressed = tow;
             s.resetPressed = reset;
             s.lightsPressed = toggleLights;
+            s.usePressed = use;
             car.SetInput(s);
         }
 

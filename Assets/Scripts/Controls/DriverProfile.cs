@@ -34,20 +34,20 @@ namespace Downhill.Controls
     {
         /// <summary>Short tag used in the stable binding IDs. Never change it, or saved rebinds stop matching.</summary>
         public string tag;
-        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip, lights, talk;
+        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip, lights, talk, use;
 
         public static readonly KeyboardDefaults Wasd = new KeyboardDefaults
         {
             tag = "wasd", throttle = "<Keyboard>/w", brake = "<Keyboard>/s", steerLeft = "<Keyboard>/a", steerRight = "<Keyboard>/d",
             handbrake = "<Keyboard>/space", tow = "<Keyboard>/e", flip = "<Keyboard>/r",
-            lights = "<Keyboard>/q", talk = "<Keyboard>/v",
+            lights = "<Keyboard>/q", talk = "<Keyboard>/v", use = "<Keyboard>/f",
         };
 
         public static readonly KeyboardDefaults Arrows = new KeyboardDefaults
         {
             tag = "arrows", throttle = "<Keyboard>/upArrow", brake = "<Keyboard>/downArrow", steerLeft = "<Keyboard>/leftArrow",
             steerRight = "<Keyboard>/rightArrow", handbrake = "<Keyboard>/rightCtrl", tow = "<Keyboard>/rightShift", flip = "<Keyboard>/backspace",
-            lights = "<Keyboard>/slash", talk = "<Keyboard>/period",
+            lights = "<Keyboard>/slash", talk = "<Keyboard>/period", use = "<Keyboard>/enter",
         };
     }
 
@@ -74,14 +74,15 @@ namespace Downhill.Controls
         /// </summary>
         public static readonly DriveActionDef[] Actions =
         {
-            new DriveActionDef("Throttle", "Accelerate", required: true, InputActionType.Value, "Axis"),
-            new DriveActionDef("Brake", "Brake / reverse", required: true, InputActionType.Value, "Axis"),
-            new DriveActionDef("Steer", "Steer (and roll in the air)", required: true, InputActionType.Value, "Axis"),
-            new DriveActionDef("Handbrake", "Handbrake", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Throttle", "Accelerate / walk forward", required: true, InputActionType.Value, "Axis"),
+            new DriveActionDef("Brake", "Brake / walk back", required: true, InputActionType.Value, "Axis"),
+            new DriveActionDef("Steer", "Steer / walk sideways", required: true, InputActionType.Value, "Axis"),
+            new DriveActionDef("Handbrake", "Handbrake / jump", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Tow", "Tie / untie tow rope", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Flip", "Flip upright", required: true, InputActionType.Button, "Button"),
             new DriveActionDef("Lights", "Lights on / off", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Talk", "CB radio (hold to talk)", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Use", "Get out / in", required: false, InputActionType.Button, "Button"),
         };
 
         public static IEnumerable<ActionRule> Rules
@@ -97,7 +98,7 @@ namespace Downhill.Controls
         public readonly string label;
         public readonly InputActionAsset asset;
         public readonly InputActionMap map;
-        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk;
+        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use;
 
         /// <summary>True while an interactive rebind on this profile is listening, so reads don't re-enable it.</summary>
         public bool rebinding;
@@ -134,6 +135,7 @@ namespace Downhill.Controls
             flip = Add("Flip");
             lights = Add("Lights");
             talk = Add("Talk");
+            use = Add("Use");
 
             foreach (var k in keyboards)
             {
@@ -148,6 +150,7 @@ namespace Downhill.Controls
                 Bind(flip, kb, k.flip, KeyboardGroup);
                 Bind(lights, kb, k.lights, KeyboardGroup);
                 Bind(talk, kb, k.talk, KeyboardGroup);
+                Bind(use, kb, k.use, KeyboardGroup);
             }
 
             // Gamepad (Xbox names; PlayStation and Switch pads use the same positions). Triggers and
@@ -161,6 +164,7 @@ namespace Downhill.Controls
             Bind(flip, "pad", "<Gamepad>/buttonNorth", GamepadGroup);
             Bind(lights, "pad", "<Gamepad>/rightShoulder", GamepadGroup);
             Bind(talk, "pad", "<Gamepad>/leftShoulder", GamepadGroup);
+            Bind(use, "pad", "<Gamepad>/buttonEast", GamepadGroup);
         }
 
         static void Bind(InputAction action, string slot, string path, string group, string processors = null)
@@ -221,7 +225,42 @@ namespace Downhill.Controls
                 resetPressed = flip.WasPressedThisFrame(),
                 lightsPressed = lights.WasPressedThisFrame(),
                 talk = talk.IsPressed(),
+                usePressed = use.WasPressedThisFrame(),
             };
+        }
+
+        /// <summary>
+        /// The same controls on foot: the driving keys walk and the handbrake jumps, so rebinding one changes both.
+        /// The sticks and the mouse are read directly, because they aren't bindings anyone needs to change.
+        /// </summary>
+        public OnFootControls ReadOnFoot(Gamepad pad, bool useMouse)
+        {
+            used = true;
+            UseDevices(pad);
+            if (rebinding) return default;
+            if (!asset.enabled) asset.Enable();
+
+            var s = new OnFootControls
+            {
+                right = DriveMath.Clamp(steer.ReadValue<float>(), -1f, 1f),
+                forward = DriveMath.Throttle(throttle.ReadValue<float>(), brake.ReadValue<float>()),
+                jumpPressed = handbrake.WasPressedThisFrame(),
+                usePressed = use.WasPressedThisFrame(),
+            };
+            if (pad != null)
+            {
+                Vector2 walk = pad.leftStick.ReadValue(), look = pad.rightStick.ReadValue();
+                if (walk != Vector2.zero) { s.right = walk.x; s.forward = walk.y; } // the deadzone is already taken off
+                s.stickX = look.x;
+                s.stickY = look.y;
+            }
+            if (useMouse && Mouse.current != null)
+            {
+                Vector2 moved = Mouse.current.delta.ReadValue();
+                s.lookX = moved.x;
+                s.lookY = moved.y;
+            }
+            return s;
         }
 
         public static DeviceFamily FamilyOf(InputBinding b) =>
@@ -287,7 +326,7 @@ namespace Downhill.Controls
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
             $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright, " +
-            $"{Display(lights, family)} lights, hold {Display(talk, family)} CB radio";
+            $"{Display(lights, family)} lights, hold {Display(talk, family)} CB radio, {Display(use, family)} get out or in";
     }
 }
 #endif

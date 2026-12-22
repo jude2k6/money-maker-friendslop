@@ -66,17 +66,21 @@ Last updated: 2026-12-22
 - [x] Animate the car: steering wheel, aerial, and doors, lids and bumpers knocked loose by crashes (compiles, swinging tested, not run yet)
 - [ ] Tune the car animations by eye (`CarAnimator`; F12 springs everything)
 - [x] Animal walk, gallop, graze and panic (`AnimalAnimator`; compiles, gaits tested, not run yet)
-- [ ] Animate the rest: cargo wobble, campfire, loaner parts (golf cart canopy, milk bottle, coffin)
+- [x] Animate the rest: cargo wobble, campfire, loaner parts (`RattleAnimator`, `CampfireAnimator`; compiles, sums tested, not run yet)
+- [ ] Check them in the gallery (Play, last row) and tune how much parts rattle
 - [x] Body panels are separate paint materials with default colours
 - [ ] Car customisation: panel colours, rust and other finishes. The `paint-shop` branch has a first go at a colour picker, saving and online sync (compiles, never run)
 - [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every player's junk car (compiles, poses tested and drawn in Blender, not run yet)
 - [ ] Check the player in Unity: ragdoll tumbling and getting up (gallery > Play, last row), driver's hands on the wheel, camera view with the higher roof
 - [ ] Put a driver in the loaners once they can be driven (seats, pedals and headroom are ready)
-- [ ] Walk about on foot: a controller, a camera, getting in and out of the car, syncing
+- [x] Walk about on foot: a controller, a camera, getting in and out of the car, syncing (compiles, sums tested, not run yet)
+- [ ] Try walking in both scenes: slopes, jumping, riding on a roof, being hit by a car, bailing out at speed, the camera in split-screen, and a client joining while someone is on foot
+- [ ] Walking over real lag (`Tools/lag.sh on 60`): is the delay bearable without client prediction?
+- [ ] Getting into other cars (only your own works now), which loaners will need
 - [ ] Emotes and set pieces (wave, dance, payday) as Unity animation clips
 - [ ] Player customisation: skin, helmets, clothes
 - [ ] Show the fitted mods and the loaner bodies on the car
-- [ ] Ramp width: the model is 6 m wide but `MountainConfig` plans for 5 m, so scale one to match
+- [x] Ramp width: the model and its collider are now 5 m wide, as `MountainConfig` plans for
 
 ### Features
 

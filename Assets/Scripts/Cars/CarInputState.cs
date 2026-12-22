@@ -26,6 +26,9 @@ namespace Downhill.Cars
         /// <summary>One-shot: switch the lights on or off.</summary>
         public bool lightsPressed;
 
+        /// <summary>One-shot: get out of the car.</summary>
+        public bool usePressed;
+
         /// <summary>Held: talking on the CB. The car's physics ignores it.</summary>
         public bool talk;
     }

@@ -1,5 +1,6 @@
 using Downhill.Controls;
 using Downhill.Haptics;
+using Downhill.OnFoot;
 using Downhill.Radio;
 using UnityEngine;
 
@@ -39,10 +40,13 @@ namespace Downhill.Cars
             // The scene builder sets the slot after Awake has run in the editor, so re-apply it.
             var haptics = GetComponent<CarHaptics>();
             if (haptics != null) haptics.gamepadSlot = gamepadSlot;
+            if (TryGetComponent(out CarBoarding boarding))
+                boarding.GotOut += w => w.gameObject.AddComponent<LocalWalkerInput>().Begin(car, scheme, gamepadSlot, w.SetInput);
         }
 
         void Update()
         {
+            if (car.Driverless) { if (radio != null) radio.SetTalkButton(false); return; } // LocalWalkerInput has the controls
             CarInputState s = DriverControls.Read(scheme, gamepadSlot);
             car.SetInput(s);
             if (radio != null) radio.SetTalkButton(s.talk);

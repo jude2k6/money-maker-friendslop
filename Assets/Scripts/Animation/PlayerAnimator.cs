@@ -37,6 +37,8 @@ namespace Downhill.Animation
         [NonSerialized] public Vector3 leftHand, rightHand, leftFoot, rightFoot;
         /// <summary>While sitting: how far the body is thrown to the right and forwards, and how far the head turns, in degrees.</summary>
         [NonSerialized] public float leanRight, leanForward, lookRight;
+        /// <summary>How fast whatever they stand on is moving, so riding on a roof doesn't look like running.</summary>
+        [NonSerialized] public Vector3 groundVelocity;
 
         readonly PlayerPose pose = new PlayerPose(), target = new PlayerPose();
         readonly ModelJoint[] joints = new ModelJoint[Slots.Length];
@@ -77,7 +79,7 @@ namespace Downhill.Animation
 
         void OnFoot(float dt)
         {
-            Vector3 moved = transform.position - lastPosition;
+            Vector3 moved = transform.position - lastPosition - groundVelocity * dt;
             lastPosition = transform.position;
             // Backwards runs the walk backwards.
             Vector3 flat = Vector3.ProjectOnPlane(moved, transform.up) / dt;

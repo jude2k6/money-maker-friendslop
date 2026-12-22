@@ -1,0 +1,128 @@
+using System;
+using Downhill.Cars;
+using Downhill.Controls;
+using Downhill.OnFoot;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace Downhill.Networking
+{
+    /// <summary>
+    /// Networks a player on foot, the same way as NetworkCar: the owner sends input, the host simulates, and
+    /// everyone else watches. The camera turns on the owner's machine, so looking round never lags. Each machine
+    /// tumbles its own ragdoll, and they all stand up where the host's one ended.
+    /// </summary>
+    [RequireComponent(typeof(PlayerWalker))]
+    public class NetworkWalker : NetworkBehaviour
+    {
+        [Tooltip("Send the direction at least this often even when nothing changed, seconds. Covers lost packets.")]
+        public float inputResendInterval = 0.1f;
+
+        struct TumbleSync : INetworkSerializable, IEquatable<TumbleSync>
+        {
+            public bool limp;
+            public float x, y, z;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+            {
+                s.SerializeValue(ref limp);
+                s.SerializeValue(ref x);
+                s.SerializeValue(ref y);
+                s.SerializeValue(ref z);
+            }
+
+            public bool Equals(TumbleSync o) => limp == o.limp && x == o.x && y == o.y && z == o.z;
+            public override bool Equals(object obj) => obj is TumbleSync o && Equals(o);
+            public override int GetHashCode() => HashCode.Combine(limp, x, y, z);
+        }
+
+        readonly NetworkVariable<NetworkObjectReference> carObject = new NetworkVariable<NetworkObjectReference>();
+        readonly NetworkVariable<TumbleSync> tumble = new NetworkVariable<TumbleSync>();
+
+        PlayerWalker walker;
+        bool linked;
+        WalkInputState lastSent;
+        float lastSendTime;
+        ushort sendSequence, lastReceivedSequence;
+        bool receivedAny;
+
+        void Awake() => walker = GetComponent<PlayerWalker>();
+
+        /// <summary>Call on the host before spawning, so everyone knows whose this is from the first message.</summary>
+        public void PrimeStateBeforeSpawn(NetworkObject car) => carObject.Value = car;
+
+        public override void OnNetworkSpawn()
+        {
+            if (!IsServer)
+            {
+                walker.Simulate = false;
+                tumble.OnValueChanged += OnTumble;
+                OnTumble(default, tumble.Value);
+            }
+            Link();
+        }
+
+        public override void OnNetworkDespawn() => tumble.OnValueChanged -= OnTumble;
+
+        /// <summary>Finds the car they came from, which may not have arrived here yet for someone who just joined.</summary>
+        void Link()
+        {
+            if (linked || !carObject.Value.TryGet(out NetworkObject target) || !target.TryGetComponent(out CarBoarding boarding)) return;
+            linked = true;
+            walker.Car = boarding;
+            if (target.TryGetComponent(out CarPaint paint)) walker.SetColor(paint.Color);
+            if (IsOwner) gameObject.AddComponent<LocalWalkerInput>().Begin(boarding.Car, LocalCarInput.Scheme.Both, DriverControls.AnyGamepad, Send);
+        }
+
+        void Update()
+        {
+            if (IsSpawned) Link();
+        }
+
+        void FixedUpdate()
+        {
+            if (!IsSpawned || !IsServer) return;
+            Vector3 v = walker.ThrownAt;
+            tumble.Value = walker.Limp ? new TumbleSync { limp = true, x = v.x, y = v.y, z = v.z } : default;
+        }
+
+        void OnTumble(TumbleSync previous, TumbleSync now)
+        {
+            if (now.limp) walker.KnockDown(new Vector3(now.x, now.y, now.z));
+            else walker.GetUp();
+        }
+
+        void Send(WalkInputState s)
+        {
+            if (!IsSpawned) return;
+            if (IsServer) { walker.SetInput(s); return; }
+
+            if (s.jumpPressed || s.usePressed) SubmitButtonsRpc(s.jumpPressed, s.usePressed);
+            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ;
+            if (!changed && Time.unscaledTime - lastSendTime < inputResendInterval) return;
+            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ);
+            lastSent = s;
+            lastSendTime = Time.unscaledTime;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
+        void SubmitMoveRpc(ushort sequence, float x, float z)
+        {
+            // Drop packets older than the newest one seen (with wrap-around).
+            if (receivedAny && (short)(sequence - lastReceivedSequence) <= 0) return;
+            receivedAny = true;
+            lastReceivedSequence = sequence;
+            lastSent = new WalkInputState { moveX = x, moveZ = z };
+            walker.SetInput(lastSent);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitButtonsRpc(bool jump, bool use)
+        {
+            var s = lastSent; // on the host this is the newest direction received
+            s.jumpPressed = jump;
+            s.usePressed = use;
+            walker.SetInput(s);
+        }
+    }
+}

@@ -20,6 +20,11 @@ namespace Downhill.Debugging
         [Tooltip("Load the saved tuning when play starts.")]
         public bool loadOnStart = true;
 
+        static TuningPanel instance;
+        public static bool IsOpen => instance != null && instance.visible;
+
+        void Awake() => instance = this;
+
         const int WindowId = 0x7475; // any id unique among OnGUI windows
 
         CarTuning tuning;

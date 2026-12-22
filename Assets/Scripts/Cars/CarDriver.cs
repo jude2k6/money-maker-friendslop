@@ -23,6 +23,7 @@ namespace Downhill.Cars
         Transform wheel, mic, pedals;
         Vector3 lastVelocity, thrown;
         float airTime;
+        bool canSit;
 
         public bool Occupied
         {
@@ -46,6 +47,7 @@ namespace Downhill.Cars
                 }
             }
             if (driver == null || seat == null || pedals == null || wheel == null) { occupied = false; Show(); return; }
+            canSit = true;
             driver.Seat = seat;
             Show();
         }
@@ -60,7 +62,7 @@ namespace Downhill.Cars
         void LateUpdate()
         {
             float dt = Time.deltaTime;
-            if (!occupied || dt <= 0f) return;
+            if (!occupied || !canSit || dt <= 0f) return;
 
             Vector3 acceleration = transform.InverseTransformDirection((car.Velocity - lastVelocity) / dt);
             lastVelocity = car.Velocity;

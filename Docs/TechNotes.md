@@ -46,7 +46,7 @@ Last updated: 2026-12-22
 ## Input and rebinding
 
 - **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F12 debug keys. Active Input Handling stays "Both".
-- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` per player with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights and Talk are optional.
+- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` per player with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights, Talk and Use are optional. On foot the same actions walk and jump. The sticks and mouse are read directly there and can't be rebound.
 - **Three profiles** (`Controls/ControlBindings.cs`): Player 1 (WASD and the first gamepad), Player 2 (arrows and the second gamepad), and Online (WASD and arrows, plus whichever gamepad was used last). Split-screen players don't steal each other's pads because each asset's `devices` is set to the keyboard plus that player's gamepad. They share the keyboard, and their bindings keep them apart.
 - **Binding IDs are fixed** (`BindingRules.StableId`, an MD5 of a name like `Steer/kb-wasd/negative`). `LoadBindingOverridesFromJson` matches overrides to bindings by ID only, and a binding made in code gets a new random ID on every run, so saved rebinds wouldn't load without fixed IDs. Don't rename those slot names, or saved rebinds stop matching.
 - **The steering curve** (`sign(x)*|x|^1.6`) is a custom processor, `SteerCurveProcessor`, on the stick binding only. The D-pad and keys stay linear, and the curve stays on that binding when it's rebound.
@@ -101,6 +101,15 @@ Sources:
 - Packets are 163 bytes, 25 a second, sent unreliably: driver to host, then host to everyone else. The host checks the size, and only a car's owner can talk on its radio.
 - Lenses glow through the `Headlight` and `Taillight` materials, which the model importer sets up so that builds keep the emissive shader.
 
+## On foot
+
+- **A Rigidbody capsule, not a CharacterController.** A CharacterController acts like an immovable post, so a car would crash into a person instead of shoving them.
+- **A separate network object per walker**, spawned with `SpawnWithOwnership` when a player gets out. The car stays their player object, so ownership, colour and the radio don't move. `NetSession` registers the prefab with `AddNetworkPrefab` before starting, on every machine.
+- **Host-authoritative like the cars**, so clients feel their ping when walking. Looking round is local and never lags. If walking feels bad over real lag, this is the first place to try client prediction.
+- **Ragdolls aren't synced.** Everyone is told when someone goes limp and how fast they were thrown, and each machine tumbles its own copy. The host's decides where they stand up, so on a client they may snap a little as they rise.
+- The model is taken out of the walker while limp, because moving a parent drags the tumbling bodies with it.
+- `CarController.Driverless` makes a car ignore all driver input. It is the one place that is checked.
+
 ## Models and paint
 
 - **Export axes:** `kit.py` builds in FBX axes and exports with `use_space_transform=False`. Blender's own axis conversion twisted parts nested two or more deep.
@@ -127,7 +136,7 @@ Sources:
 
 ## Not done yet
 
-- On-foot play and cargo in the world. The economy, garage and mountain rules exist but aren't connected to the game.
+- Cargo in the world, and carrying, sleds, being dragged and voice on foot. The economy, garage and mountain rules exist but aren't connected to the game.
 - Smashed windshield and lost mods from the damage table, and any driving effect from a loose door.
 - Applying wheelbases and mods to the car.
 - Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.

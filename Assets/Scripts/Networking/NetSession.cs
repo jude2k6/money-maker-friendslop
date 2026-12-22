@@ -22,6 +22,8 @@ namespace Downhill.Networking
         public Transform[] spawnPoints = new Transform[0];
         [Tooltip("Where the host leaves a broken, parked car for players to tow.")]
         public Transform wreckPoint;
+        [Tooltip("Spawned when a player gets out of their car.")]
+        public GameObject walkerPrefab;
         public string address = "127.0.0.1";
         public ushort port = 7777;
         [Tooltip("Scene the menu's split-screen button loads.")]
@@ -43,6 +45,7 @@ namespace Downhill.Networking
         void Start()
         {
             net.ConnectionApprovalCallback = Approve;
+            if (walkerPrefab != null) net.AddNetworkPrefab(walkerPrefab); // before starting, on every machine
             net.OnServerStarted += OnServerStarted;
             net.OnClientDisconnectCallback += OnClientDisconnect;
 

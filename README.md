@@ -40,6 +40,8 @@ The game is host-authoritative. The host simulates every car, including both end
 | Flip upright | Y |
 | Lights on or off | RB |
 | CB radio (hold to talk) | LB |
+| Get out of the car, or back in when close to it | B |
+| On foot | Left stick walks, right stick looks round, A jumps |
 
 Online, use any gamepad, WASD or the arrow keys. In split-screen, the first gamepad drives Player 1 and the second drives Player 2, alongside the keyboard keys below.
 
@@ -57,6 +59,10 @@ Online, use any gamepad, WASD or the arrow keys. In split-screen, the first game
 | Flip upright | R | Backspace |
 | Lights on or off | Q | / |
 | CB radio (hold to talk) | V | . |
+| Get out or in | F | Enter |
+| On foot | WASD, Space jumps, mouse looks round | Arrow keys, Right Ctrl jumps |
+
+**On foot:** the camera swings back behind you if you don't look round for 3 seconds, which is how Player 2 turns it on the keyboard. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can only get into your own car.
 
 Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel, F11 opens the Controls screen and F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
 
@@ -71,11 +77,13 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 - `CarLoad`: adds up the weight and position of everything on the car (mods and strapped cargo) and moves its mass, balance point and inertia to match, so heavy loads make it sag, nosedive or tip. The sums are in `Rules/Core/LoadBalance.cs`. Mod weights are set in `GarageConfig`, but mods aren't connected to the cars yet, so only the F8 test loads use it. The overlay shows the front/rear and left/right split.
 - `CarAnimator`: turns the steering wheel, whips the aerial about and swings any doors, bonnet, boot or bumpers a crash has knocked loose. `CarPanelHits` decides which ones a hit springs. It is only for looks: each machine works out the swinging from how the car moves, and only which panels are loose is synced. Repairing shuts them.
 - `CarDriver`: sits a player in the car, in their own colour, with hands on the wheel and feet on the pedals. They get thrown about, reach for the hand mic to talk on the CB, and scream if the car is in the air for long.
+- `OnFoot/`: `CarBoarding` gets the driver out and back in. `PlayerWalker` is the player outside: a 75 kg capsule, so cars shove it, it can ride on a roof, and a hard knock or a long drop makes it a ragdoll until it gets up. `LocalWalkerInput` reads the controls and turns the camera. The sums are in `WalkMath`, with tests.
+- `NetworkWalker`: does for a player on foot what `NetworkCar` does for a car. The host spawns it when they get out and removes it when they get in.
 - `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
 - `Radio/`: the CB. Hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In split-screen the button only clicks, since you're in the same room. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
 - `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage, lights, CB voice and the tow rope back to clients and tints each player's car a different colour.
-- `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
+- `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
 - `NetSession`: Host, Join and Leave, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>` and `-port <n>` command-line flags.
 - Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.
 
@@ -98,9 +106,10 @@ The low-poly models in `Assets/Art/Models` are generated by the Python scripts i
 - `Tools/build-models.sh` rebuilds them all (Blender must be on the PATH; made with 5.3.1). `Tools/build-models.sh vehicles --only JunkCar --preview /tmp/previews` rebuilds one and renders pictures of it.
 - `kit.py` holds the shared colour palette, shape helpers and export settings. Coordinates in the scripts are Unity's: x right, y up, z forward, in metres.
 - Everything is life-size next to the player, who is 1.62 m tall in a helmet. `Tools/build-models.sh lineup /tmp/lineup.png` draws every model beside them to check.
-- **Downhill > Build Model Gallery** lays every model out in one scene. Press Play there to swing every joint through its range. The last row shows players and animals moving as they do in the game.
+- **Downhill > Build Model Gallery** lays every model out in one scene. Press Play there to swing every joint through its range. The last row shows players, animals, the campfire, and shaken cargo and loaner cars moving as they do in the game.
 - Moving parts are separate solid pieces with joints, not skinned meshes. A script sets them with `joints=[turn("y", -70, 0)]`, and in Unity each becomes a `ModelJoint` with named limits: `SetAmount(1)` goes to the high limit and `SetAmount(-1)` to the low one. The Goat, Cow and Pig share one skeleton. Their front shins fold with +1 and rear shins with -1.
-- `PlayerAnimator` moves the player: standing, walking, running, carrying, falling, talking and sitting. On foot it picks the walk or run from how fast the object moves. `PlayerRagdoll` makes them go limp and get up again, and `AnimalAnimator` does the goat, cow and pig. Nobody can walk around in the game yet: these are ready for when on-foot play is built.
+- `PlayerAnimator` moves the player: standing, walking, running, carrying, falling, talking and sitting. On foot it picks the walk or run from how fast the object moves. `PlayerRagdoll` makes them go limp and get up again, and `AnimalAnimator` does the goat, cow and pig.
+- `RattleAnimator` shakes the loose parts of any model with joints as it is thrown about, such as cake tiers, the golf cart's canopy or the hearse's coffin. `CampfireAnimator` flickers the campfire. Nothing outside the gallery uses either yet, because cargo, loaners and camps aren't in the game.
 - Order matters for a few: slide the Hearse's Coffin fully in before shutting its Tailgate, set all six Shack roller door slats to the same amount, and keep the doors shut when the roll cage is fitted.
 - The test scenes use the junk car, wheel, tree, boulder and ramp models. Colliders are still plain shapes, and a missing model falls back to one.
 - The game recolours the materials called `Paint` (the body) and `Paint_Bonnet`, `Paint_Roof`, `Paint_LeftDoor` and so on. Each panel has a default colour, which for most is the player's own. `CarPaint.Job` can give any panel its own colour, but nothing in the game sets it yet.
