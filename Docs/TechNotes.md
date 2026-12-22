@@ -108,6 +108,10 @@ Sources:
 - **Names the game looks for:** `CBLamp`, `CBMic`, `LightPoint_L` and `LightPoint_R`, plus materials starting `Paint`, `Headlight`, `Taillight` and `Glass` (made see-through on import).
 - **Panel colours** are a `PaintJob`: one 64-bit number with a byte per panel, where 0 means the default colour. Panels and palette colours are stored by position, so only add to the end of each list.
 - The `paint-shop` branch adds a colour picker, saving and online sync. It's parked until customisation, including rust, is designed.
+- **Scale:** life-size, set by the player: 1.62 m tall in the helmet. The junk car's roof was raised 15 cm (its cabin collider too) and the loaners got lower cab floors so a driver fits.
+- **Animation is in code, not clips,** wherever it reacts to something: feet that match any speed, hands on a turning wheel, doors swinging. It is also testable without Unity. Fixed performances such as emotes should be Unity animation clips. The parts are plain transforms, so clips can drive them, but switch `PlayerAnimator` off while one plays and turn animation import back on in `ModelImportSettings` if it comes from Blender.
+- Player poses are plain C# in `Animation/PlayerPose.cs`. Its limb lengths must match `Tools/blender/characters.py`.
+- `DriverSeat` and `Pedals` are empty parts on every vehicle that say where the driver goes.
 - **Car animation is not synced.** Clients get which panels are loose (one byte in `DamageSync`) and swing them locally, since a door's exact angle never matters. The sums are plain C# in `Animation/Swing.cs`.
 - None of this has been imported into Unity yet.
 

@@ -25,6 +25,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Cars/PaintJob.cs"
   "$ROOT/Assets/Scripts/Cars/CarPanels.cs"
   "$ROOT/Assets/Scripts/Animation/Swing.cs"
+  "$ROOT/Assets/Scripts/Animation/PlayerPose.cs"
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
 )

@@ -616,7 +616,8 @@ def goat():
         eyes(a.head, .09, .43, .20, .125, ((-.5, .3), (.3, -.4)))
         beard.box((0, .13, .31), (.09, .20, .07), "Cream", rot=(180, 0, 0), top=(.25, .4))
         tongue.box((.05, .14, .455), (.05, .11, .02), "ClothRed", rot=(-16, 0, 14))
-    return a.parts + [beard, tongue] + legs(a.body, .13, .24, -.30, .56, .075, .042, "White", "DarkMetal", lean=.03)
+    parts = a.parts + [beard, tongue] + legs(a.body, .13, .24, -.30, .56, .075, .042, "White", "DarkMetal", lean=.03)
+    return kit.scale(parts, .8)  # 1.3 m to the horn tips: a big goat, not a cow
 
 
 def cow():

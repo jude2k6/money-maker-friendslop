@@ -1,3 +1,4 @@
+using Downhill.Animation;
 using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Debugging;
@@ -148,6 +149,11 @@ namespace Downhill.EditorTools
             wreck.damage.loosePanels = CarPanels.Bonnet | CarPanels.LeftDoor | CarPanels.FrontBumper;
             wreck.parked = true;
             PrefabUtility.RecordPrefabInstancePropertyModifications(wreck);
+            if (wreck.TryGetComponent(out CarDriver nobody))
+            {
+                nobody.Occupied = false;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(nobody);
+            }
 
             BuildCamera("Camera_P1", p1, new Rect(0f, 0.5f, 1f, 0.5f), true);
             BuildCamera("Camera_P2", p2, new Rect(0f, 0f, 1f, 0.5f), false);
@@ -348,7 +354,7 @@ namespace Downhill.EditorTools
 
             var body = Part(root.transform, "Body", PrimitiveType.Cube, new Vector3(0f, 0.65f, 0f), new Vector3(1.8f, 0.7f, 3.9f), mats.paint);
             body.GetComponent<Collider>().sharedMaterial = mats.carBody;
-            var cabin = Part(root.transform, "Cabin", PrimitiveType.Cube, new Vector3(0f, 1.25f, -0.3f), new Vector3(1.6f, 0.55f, 1.9f), mats.glass);
+            var cabin = Part(root.transform, "Cabin", PrimitiveType.Cube, new Vector3(0f, 1.32f, -0.3f), new Vector3(1.6f, 0.7f, 1.9f), mats.glass);
             cabin.GetComponent<Collider>().sharedMaterial = mats.carBody;
 
             // The two boxes stay as the colliders; the model is only for looks.
@@ -394,6 +400,8 @@ namespace Downhill.EditorTools
             root.AddComponent<CarRadio>();
             root.AddComponent<CarHaptics>();
             root.AddComponent<CarAnimator>();
+            var player = Models.Add("Characters/Player", root.transform);
+            if (player != null) root.AddComponent<CarDriver>().driver = player.AddComponent<PlayerAnimator>();
 
             var ropeGo = new GameObject("TowRopeLine");
             ropeGo.transform.SetParent(root.transform, false);

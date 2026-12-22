@@ -114,7 +114,7 @@ namespace Downhill.Rules.Garage
             new ModSpec(ModKind.CargoRack, "Cargo rack", 150, s =>
             {
                 s.cargoCapacity += 2;
-                s.weights.Add(new Weight(40f, 0f, 1.6f, -0.3f));
+                s.weights.Add(new Weight(40f, 0f, 1.75f, -0.3f));
                 s.quirks |= CarQuirks.CargoSnags;
             }),
             new ModSpec(ModKind.ReinforcedAxles, "Reinforced axles", 180, s =>

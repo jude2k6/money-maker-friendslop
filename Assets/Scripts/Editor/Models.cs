@@ -66,7 +66,43 @@ namespace Downhill.EditorTools
                 }
                 z += depth + 3f;
             }
+            BuildShow(z + 2f);
             EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        /// <summary>A last row of players and animals moving as they do in the game.</summary>
+        static void BuildShow(float z)
+        {
+            var row = new GameObject("Moving").transform;
+            // Something for the tumbling one to land on.
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.name = "Floor";
+            floor.transform.SetParent(row);
+            floor.transform.localScale = new Vector3(40f, 1f, 6f);
+            floor.transform.position = new Vector3(16f, -0.5f, z);
+
+            float x = 0f;
+            ModelShow Act(string model, string name)
+            {
+                var go = Add(model, row);
+                if (go == null) return null;
+                go.name = name;
+                go.transform.position = new Vector3(x, 0f, z);
+                x += model.StartsWith("Characters") ? 2f : 3f;
+                if (model.StartsWith("Characters")) go.AddComponent<PlayerAnimator>();
+                else go.AddComponent<AnimalAnimator>();
+                return go.AddComponent<ModelShow>();
+            }
+            Act("Characters/Player", "Standing");
+            if (Act("Characters/Player", "Talking") is ModelShow talk) talk.talk = true;
+            if (Act("Characters/Player", "Walking") is ModelShow walk) walk.speed = 1.4f;
+            if (Act("Characters/Player", "Running") is ModelShow run) run.speed = 4.5f;
+            if (Act("Characters/Player", "Carrying") is ModelShow carry) { carry.speed = 1.1f; carry.carry = true; }
+            if (Act("Characters/Player", "Falling") is ModelShow fall) fall.fall = true;
+            if (Act("Characters/Player", "Tumbling") is ModelShow tumble) { tumble.tumble = true; tumble.gameObject.AddComponent<PlayerRagdoll>(); }
+            Act("Rides/Goat", "Goat grazing");
+            if (Act("Rides/Pig", "Pig walking") is ModelShow pig) pig.speed = 1f;
+            if (Act("Rides/Cow", "Cow panicking") is ModelShow cow) { cow.speed = 4.5f; cow.panic = true; }
         }
     }
 

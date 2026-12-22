@@ -124,9 +124,14 @@ def wiper(glass, name, at, tip, across, low, high):
     return part
 
 
-def seat(part, x, z, y=.42, color="Cloth", width=.42):
-    part.box((x, y + .13, z), (width, .26, .48), color, wobble=.015)
+def seat(part, x, z, y=.42, color="Cloth", width=.42, thick=.26):
+    part.box((x, y + thick / 2, z), (width, thick, .48), color, wobble=.015)
     part.box((x, y + .48, z - .25), (width, .55, .13), color, rot=(-10, 0, 3), wobble=.015)
+
+
+def driver_points(body, x, hips, z, floor, pedals):
+    """Empties the game sits the driver on: hip height at the seat, and the floor by the pedals."""
+    return [kit.Part("DriverSeat", (x, hips, z), body), kit.Part("Pedals", (x, floor, pedals), body)]
 
 
 def light_point(body, x, y, z):
@@ -203,8 +208,8 @@ def tape_cross(part, at, size, rot=0, facing="z"):
 
 # ---- Junk car ------------------------------------------------------------------------------
 
-# Cabin corners: sill line at y 1.0, roof line at y 1.47.
-SILL_X, ROOF_X, SILL_Y, ROOF_Y = .82, .70, 1.0, 1.47
+# Cabin corners: sill line at y 1.0, roof line at y 1.62. A 1.62 m player has to fit under it.
+SILL_X, ROOF_X, SILL_Y, ROOF_Y = .82, .70, 1.0, 1.62
 
 
 def cabin_point(side, high, z, out=0.0):
@@ -267,10 +272,10 @@ def junk_car():
     span(body, (-.86, .86), (.93, 1.012), (.60, .785), "Paint")
     span(body, (-.76, .76), (.80, .98), (.45, .64), "Black")
     # Roof, sagging to one side, with a dent patch
-    body.box((0, 1.49, -.38), (1.46, .065, 1.36), "Paint_Roof", rot=(0, 0, 1), top=(.93, .93), wobble=.008)
-    body.box((-.30, 1.52, -.62), (.46, .03, .40), "Rust", rot=(0, 14, 1), wobble=.02)
+    body.box((0, 1.64, -.38), (1.46, .065, 1.36), "Paint_Roof", rot=(0, 0, 1), top=(.93, .93), wobble=.008)
+    body.box((-.30, 1.67, -.62), (.46, .03, .40), "Rust", rot=(0, 14, 1), wobble=.02)
     # Back window
-    sheet(body, [(-.76, .99, -1.27), (.76, .99, -1.27), (.66, 1.47, -1.03), (-.66, 1.47, -1.03)], "Glass")
+    sheet(body, [(-.76, .99, -1.27), (.76, .99, -1.27), (.66, 1.62, -1.03), (-.66, 1.62, -1.03)], "Glass")
     span(body, (-.84, .84), (.96, 1.012), (-1.34, -.90), "Paint")
     # Boot: a lid not quite shut, held down with rope that parts at the edge
     span(body, (-.64, .64), (.40, .985), (-1.94, -1.84), "Paint")
@@ -316,9 +321,10 @@ def junk_car():
     whip = aerial(body, (-.80, .99, .92))
     # Inside
     for x in (-.36, .36):
-        seat(body, x, 0, color="ClothRed" if x > 0 else "Cloth")
+        seat(body, x, 0, color="ClothRed" if x > 0 else "Cloth", thick=.13)  # squashed flat, so tall helmets fit
     span(body, (-.60, .60), (.41, .66), (-1.0, -.50), "Cloth")
-    wheel_rim = steering_wheel(body, (-.36, .98, .30))
+    wheel_rim = steering_wheel(body, (-.36, 1.02, .34))
+    driver = driver_points(body, -.36, .64, -.04, .43, .50)
     radio = cb_radio(body, (.12, 1.035, .42), .42)
     # Engine
     body.box((0, .62, 1.25), (.55, .42, .62), "Rust", wobble=.02)
@@ -327,13 +333,13 @@ def junk_car():
     span(body, (.34, .56), (.42, .74), (.90, 1.15), "Black")
 
     glass = kit.Part("Windshield", parent=body, pivot=(0, 1.01, .64))
-    low, high = (1.015, .645), (1.465, .285)
+    low, high = (1.015, .645), (1.615, .285)
     sheet(glass, [(-.77, *low), (.77, *low), (.67, *high), (-.67, *high)], "Glass", .025)
     on = lambda x, t: Vector((x, low[0] + t * (high[0] - low[0]) + .012, low[1] + t * (high[1] - low[1]) + .010))
     hit = on(.30, .55)
     for x, t in ((.62, .75), (.50, .12), (.12, .10), (-.05, .62), (.34, .95)):
         glass.rod(hit, on(x, t), .008, "White", 3)
-    glass.box(on(-.45, .85), (.36, .02, .06), "Tape", rot=(-51, 0, 12))
+    glass.box(on(-.45, .85), (.36, .02, .06), "Tape", rot=(-59, 0, 12))
     one_wiper = wiper(glass, "WiperL", on(-.55, .02), on(-.12, .30), (0, high[0] - low[0], high[1] - low[1]), -14, 70)
 
     bonnet = kit.Part("Bonnet", (0, 1.02, .79), body, kit.turn("x", -72, 0))
@@ -345,7 +351,7 @@ def junk_car():
         bonnet.box((s * .22, .998, 1.33), (.07, .04, .92), "Primer", rot=(0, s * 14, 0))
     bonnet.box((0, .996, 1.33), (1.10, .035, .08), "Primer")
     doors = junk_door(body, "Door_L", -1, "Paint_LeftDoor", "half") + junk_door(body, "Door_R", 1, "Paint_RightDoor", "bin bag")
-    return [body, glass, *doors, bonnet, boot, wheel_rim, front, back, exhaust, *whip, one_wiper, *radio, *lights]
+    return [body, glass, *doors, bonnet, boot, wheel_rim, front, back, exhaust, *whip, one_wiper, *radio, *lights, *driver]
 
 
 # ---- Wheels --------------------------------------------------------------------------------
@@ -389,7 +395,11 @@ def bottle(part, x, y, z, h=.24, r=.05):
 def milk_float():
     body = kit.Part("Body")
     lights = []
-    span(body, (-WELL_X, WELL_X), (.30, .96), (-1.93, 1.86), "DarkMetal")
+    span(body, (-WELL_X, WELL_X), (.30, .96), (-1.93, .62), "DarkMetal")
+    span(body, (-WELL_X, WELL_X), (.30, .60), (.62, 1.86), "DarkMetal")  # the cab floor is lower than the deck
+    for s in SIDES:
+        span(body, sorted((s * (WELL_X - .02), s * .88)), (.90, .97), (.62, 1.86), "DarkMetal")
+        span(body, sorted((s * (WELL_X - .04), s * WELL_X)), (.60, .97), (.62, 1.86), "DarkMetal")
     for s in SIDES:
         shell_side(body, s, (-1.95, 1.90), (.32, .97), "Paint", JUNK_AXLES)
         body.box((s * .905, .60, -.1), (.03, .12, 1.35), "Cream", rot=(1, 0, 0))
@@ -444,17 +454,18 @@ def milk_float():
                 bottle(crate, x + bx, y + .12, z + bz)
     body.cyl((.66, 1.27, -1.55), .17, .50, "Metal", sides=8, radius2=.14)
     body.cyl((.66, 1.56, -1.55), .11, .10, "Metal", sides=8)
-    seat(body, -.36, .95, .92)
-    wheel_rim = steering_wheel(body, (-.36, 1.38, 1.38))
+    seat(body, -.34, .92, .60, thick=.20)
+    driver = driver_points(body, -.34, .88, .89, .61, 1.42)
+    wheel_rim = steering_wheel(body, (-.34, 1.26, 1.28))
     span(body, (-.80, .80), (1.17, 1.24), (1.56, 1.84), "Black")  # dash shelf
-    radio = cb_radio(body, (.12, 1.295, 1.64), .96)
+    radio = cb_radio(body, (.12, 1.295, 1.64), .60)
     whip = aerial(body, (-.78, 2.09, 1.30), 1.2)
 
     glass = kit.Part("Windshield", parent=body, pivot=(0, 1.25, 1.80))
     sheet(glass, [(-.80, 1.26, 1.81), (.80, 1.26, 1.81), (.76, 1.98, 1.54), (-.76, 1.98, 1.54)], "Glass", .03)
     one_wiper = wiper(glass, "Wiper", (0, 1.27, 1.84), (.34, 1.72, 1.67), (0, .72, -.27), -40, 70)
     glass.box((-.48, 1.84, 1.612), (.34, .05, .02), "Tape", rot=(-20, 0, 35))
-    return [body, glass, big, *crates, wheel_rim, one_wiper, *radio, *whip, *lights]
+    return [body, glass, big, *crates, wheel_rim, one_wiper, *radio, *whip, *lights, *driver]
 
 
 def golf_cart():
@@ -475,21 +486,22 @@ def golf_cart():
         body.box((s * .46, .70, -1.33), (.20, .24, .06), "Black")
         body.box((s * .46, .70, -1.36), (.14, .18, .06), "Taillight")
         # Roof posts, back ones bent
-        canopy.rod((s * .59, .88, .543), (s * .66, 1.92, .30), .028, "Metal", 5)
-        tube(canopy, [(s * .57, .74, -.82), (s * .60 + .08, 1.4, -.80), (s * .66, 1.92, -.74)], .028, "Metal", (0, 0, 1), 5)
+        canopy.rod((s * .59, .88, .543), (s * .66, 2.04, .30), .028, "Metal", 5)
+        tube(canopy, [(s * .57, .74, -.82), (s * .60 + .08, 1.4, -.80), (s * .66, 2.04, -.74)], .028, "Metal", (0, 0, 1), 5)
         tube(body, [(s * .60, .95, -.15), (s * .74, 1.12, -.15), (s * .74, 1.12, -.55), (s * .60, 1.1, -.72)], .025, "Metal", (0, 1, 0), 5)
     body.box((0, .92, -.38), (1.18, .16, .52), "Cream", wobble=.012)
     body.box((0, 1.24, -.68), (1.18, .46, .13), "Cream", rot=(-9, 0, 1.5), wobble=.012)
     tape_cross(body, (.28, 1.25, -.60), .30)
-    wheel_rim = steering_wheel(body, (-.32, 1.18, .20), .15)
+    wheel_rim = steering_wheel(body, (-.32, 1.24, .16), .15)
+    driver = driver_points(body, -.32, 1.06, -.30, .44, .22)
     radio = cb_radio(body, (.14, .95, .34), .43)  # bolted under the back of the cowl
     whip = aerial(body, (-.80, 1.0, .95), 1.4, .3)
     body.box((0, .46, 1.38), (1.10, .12, .10), "Metal", rot=(0, 0, -4))
     body.box((0, .42, -1.40), (1.10, .12, .10), "Wood", rot=(0, 0, 3))
     # Sunday-best fringed roof, one corner sagging
     tilt = (2, 0, -3)
-    canopy.box((0, 1.97, -.22), (1.60, .09, 1.52), "White", rot=tilt, top=(.86, .86), wobble=.01)
-    drop = lambda x, z: 1.93 - x * math.tan(math.radians(3)) - (z + .22) * math.tan(math.radians(2))
+    canopy.box((0, 2.09, -.22), (1.60, .09, 1.52), "White", rot=tilt, top=(.86, .86), wobble=.01)
+    drop = lambda x, z: 2.05 - x * math.tan(math.radians(3)) - (z + .22) * math.tan(math.radians(2))
     for i in range(8):
         x, z = -.70 + i * .2, -.91 + i * .197
         color = ("Paint", "Yellow")[i % 2]
@@ -518,7 +530,7 @@ def golf_cart():
     sheet(glass, [(-.57, 1.04, .515), (.57, 1.04, .515), (.61, 1.62, .375), (-.61, 1.62, .375)], "Glass", .025)
     glass.box((.05, 1.62, .375), (1.22, .04, .05), "Tape")
     glass.box((-.25, 1.35, .455), (.42, .05, .02), "Tape", rot=(-14, 0, 38))
-    return [body, canopy, glass, *bags, pole, flag, wheel_rim, *radio, *whip, *lights]
+    return [body, canopy, glass, *bags, pole, flag, wheel_rim, *radio, *whip, *lights, *driver]
 
 
 def coffin(body, at, length, turn):
@@ -565,7 +577,9 @@ def hearse():
     axles = (1.75, -1.75)
     body = kit.Part("Body")
     lights = []
-    span(body, (-WELL_X, WELL_X), (.30, .96), (-2.52, 2.40), "DarkMetal")
+    span(body, (-WELL_X, WELL_X), (.30, .96), (-2.52, .12), "DarkMetal")
+    span(body, (-WELL_X, WELL_X), (.30, .42), (.12, 1.06), "DarkMetal")  # the driver sits down inside
+    span(body, (-WELL_X, WELL_X), (.30, .96), (1.06, 2.40), "DarkMetal")
     for s in SIDES:
         shell_side(body, s, (-2.55, 2.45), (.30, 1.0), "Black", axles)
         # Coachline in the player's colour, broken where the panel was swapped
@@ -587,7 +601,7 @@ def hearse():
         body.box((s * .76, .78, -2.57), (.14, .32, .06), "Taillight")
     tape_cross(body, (.66, .84, 2.545), .30)
     # Deck, bulkhead
-    span(body, (-.84, .84), (.95, 1.015), (-2.54, .20), "DarkWood")
+    span(body, (-.84, .84), (.95, 1.015), (-2.54, .12), "DarkWood")
     body.box((0, 1.28, .08), (1.52, .60, .05), "ClothRed", top=(.95, 1))
     # Long roof with vinyl cap in the player's colour
     body.box((0, 1.655, -.90), (1.58, .08, 3.10), "Black", rot=(.5, 0, -.8), top=(.95, .98), wobble=.006)
@@ -622,16 +636,18 @@ def hearse():
     tube(body, ring(centre, .32, "y", 10), .08, "Leaf", (0, 1, 0), 5, closed=True)
     for i, p in enumerate(ring(centre, .33, "y", 7)):
         body.blob(p + Vector((0, .07, 0)), (.17, .13, .17), ("Pink", "White", "Yellow")[i % 3], seed=i, wobble=.01)
-    seat(body, -.38, .55, .92)
-    wheel_rim = steering_wheel(body, (-.38, 1.22, .82), .14)
+    for x in (-.38, .38):
+        seat(body, x, .42, .42, thick=.13)
+    driver = driver_points(body, -.38, .64, .39, .43, .93)
+    wheel_rim = steering_wheel(body, (-.38, 1.02, .75), .14)
     span(body, (-.78, .78), (.96, 1.08), (.84, 1.02), "Black")  # dash
-    radio = cb_radio(body, (.14, 1.135, .85), .96)
+    radio = cb_radio(body, (.14, 1.135, .85), .43)
     whip = aerial(body, (-.76, 1.0, 1.30), back=.7)
 
     glass = kit.Part("Windshield", parent=body, pivot=(0, 1.01, 1.08))
     sheet(glass, [(-.78, 1.02, 1.09), (.78, 1.02, 1.09), (.70, 1.61, .66), (-.70, 1.61, .66)], "Glass", .025)
     one_wiper = wiper(glass, "Wiper", (-.1, 1.04, 1.10), (.42, 1.30, .905), (0, .59, -.43), -25, 90)
-    return [body, glass, box, lid, gate, wheel_rim, one_wiper, *radio, *whip, *lights]
+    return [body, glass, box, lid, gate, wheel_rim, one_wiper, *radio, *whip, *lights, *driver]
 
 
 # ---- Mods for the junk car -----------------------------------------------------------------
@@ -735,29 +751,29 @@ def mod_lowered_suspension():
 def mod_roll_cage():
     part = kit.Part("ModRollCage")
     # The back hoop stands on the wing: any lower and it would be in the wheel
-    legs = {z: [(1.0, .36, z0), (.98, 1.02, z0), (.86, 1.60, z)] for z, z0 in ((.36, .72), (-.32, -.32))}
-    legs[-1.05] = [(.87, 1.0, -1.22), (.94, 1.06, -1.22), (.86, 1.60, -1.05)]
+    legs = {z: [(1.0, .36, z0), (.98, 1.02, z0), (.86, 1.75, z)] for z, z0 in ((.36, .72), (-.32, -.32))}
+    legs[-1.05] = [(.87, 1.0, -1.22), (.94, 1.06, -1.22), (.86, 1.75, -1.05)]
     for z, leg in legs.items():
         hoop = [(-x, y, lz) for x, y, lz in leg] + [(x, y, lz) for x, y, lz in leg[::-1]]
         tube(part, hoop, .036, "Orange", (0, 0, 1), 6)
     for s in SIDES:
-        part.rod((s * .86, 1.60, .40), (s * .86, 1.60, -1.09), .034, "Orange")
+        part.rod((s * .86, 1.75, .40), (s * .86, 1.75, -1.09), .034, "Orange")
         part.rod((s * .99, .55, .72), (s * .99, .92, -.32), .03, "Orange")
         part.rod((s * .99, .55, -.32), (s * .93, 1.04, -1.22), .03, "Orange")
         for z0 in (.72, -.32):
             span(part, sorted((s * .88, s * 1.04)), (.30, .37), (z0 - .06, z0 + .06), "DarkMetal")
         span(part, sorted((s * .78, s * .97)), (.99, 1.04), (-1.31, -1.13), "DarkMetal")
-        part.rod((s * .87, 1.60, .10), (s * .87, 1.60, -.22), .06, "Blue", 6)  # pool-noodle padding
-    part.rod((-.86, 1.60, -.32), (.86, 1.60, -1.05), .03, "Orange")
+        part.rod((s * .87, 1.75, .10), (s * .87, 1.75, -.22), .06, "Blue", 6)  # pool-noodle padding
+    part.rod((-.86, 1.75, -.32), (.86, 1.75, -1.05), .03, "Orange")
     return [part]
 
 
 def mod_cargo_rack():
     part = kit.Part("ModCargoRack")
-    y = 1.70
+    y = 1.85
     for s in SIDES:
         for z in (.12, -.88):
-            part.rod((s * .60, 1.50, z), (s * .66, y, z), .03, "DarkMetal", 5)
+            part.rod((s * .60, 1.65, z), (s * .66, y, z), .03, "DarkMetal", 5)
         span(part, sorted((s * .60, s * .68)), (y - .05, y), (-1.15, .40), "DarkWood")
         for z in (.38, -.38, -1.13):
             part.rod((s * .76, y, z), (s * .79, y + .17, z), .022, "Metal", 5)
@@ -837,13 +853,13 @@ def mod_stripped_interior():
         for z in (-.34, -.83):
             part.box((x, .69, z), (.05, .54, .05), "Primer")
     # Peeled roof: ribs over a hole
-    part.box((0, 1.535, -.36), (1.10, .035, 1.0), "Black", rot=(0, 0, 1))
+    part.box((0, 1.685, -.36), (1.10, .035, 1.0), "Black", rot=(0, 0, 1))
     for z in (-.84, -.36, .12):
-        part.box((0, 1.55, z), (1.20, .05, .07), "Primer", rot=(0, 0, 1))
+        part.box((0, 1.70, z), (1.20, .05, .07), "Primer", rot=(0, 0, 1))
     for s in SIDES:
-        part.box((s * .57, 1.55 + s * .01, -.36), (.07, .05, 1.02), "Primer")
+        part.box((s * .57, 1.70 + s * .01, -.36), (.07, .05, 1.02), "Primer")
     # The skin rolled back like a sardine tin
-    part.cyl((0, 1.60, -.95), .08, 1.14, "Metal", "x", 7, wobble=.01)
+    part.cyl((0, 1.75, -.95), .08, 1.14, "Metal", "x", 7, wobble=.01)
     # Wiring left dangling, foam trailing out
     wires = kit.Part("Wires", (-.52, .97, -1.93), part, [kit.turn("x", -2, 40), kit.turn("z", -10, 10)])
     for i, (color, x) in enumerate((("ClothRed", -.60), ("Yellow", -.52), ("Blue", -.44))):

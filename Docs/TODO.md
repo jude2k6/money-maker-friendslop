@@ -65,10 +65,14 @@ Last updated: 2026-12-22
 - [ ] Check in Unity that the joints import (gallery > Play), the glass is see-through and the lamps glow
 - [x] Animate the car: steering wheel, aerial, and doors, lids and bumpers knocked loose by crashes (compiles, swinging tested, not run yet)
 - [ ] Tune the car animations by eye (`CarAnimator`; F12 springs everything)
-- [ ] Animate the rest: animal walk and panic, cargo wobble, campfire, loaner parts (golf cart canopy, milk bottle, coffin)
+- [x] Animal walk, gallop, graze and panic (`AnimalAnimator`; compiles, gaits tested, not run yet)
+- [ ] Animate the rest: cargo wobble, campfire, loaner parts (golf cart canopy, milk bottle, coffin)
 - [x] Body panels are separate paint materials with default colours
 - [ ] Car customisation: panel colours, rust and other finishes. The `paint-shop` branch has a first go at a colour picker, saving and online sync (compiles, never run)
-- [ ] Player character
+- [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every car (compiles, poses tested and drawn in Blender, not run yet)
+- [ ] Walk about on foot: a controller, a camera, getting in and out of the car, syncing
+- [ ] Emotes and set pieces (wave, dance, payday) as Unity animation clips
+- [ ] Player customisation: skin, helmets, clothes
 - [ ] Show the fitted mods and the loaner bodies on the car
 - [ ] Ramp width: the model is 6 m wide but `MountainConfig` plans for 5 m, so scale one to match
 

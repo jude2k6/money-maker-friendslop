@@ -148,6 +148,9 @@ namespace Downhill.Networking
                     : unownedColor;
             }
 
+            // Nobody drives the wreck.
+            if (TryGetComponent(out CarDriver driver)) driver.Occupied = NetworkObject.IsPlayerObject;
+
             if (haptics != null)
             {
                 bool mine = IsOwner && NetworkObject.IsPlayerObject;

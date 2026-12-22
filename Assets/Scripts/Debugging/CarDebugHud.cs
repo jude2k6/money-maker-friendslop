@@ -21,7 +21,7 @@ namespace Downhill.Debugging
             ("none", 0f, Vector3.zero),
             ("300 kg in the back", 300f, new Vector3(0f, 0.8f, -1.7f)),
             ("300 kg on the bonnet", 300f, new Vector3(0f, 1.1f, 1.5f)),
-            ("300 kg on the roof", 300f, new Vector3(0f, 1.8f, -0.3f)),
+            ("300 kg on the roof", 300f, new Vector3(0f, 1.95f, -0.3f)),
             ("300 kg on the left", 300f, new Vector3(-0.8f, 0.8f, 0f)),
         };
         int testLoad;

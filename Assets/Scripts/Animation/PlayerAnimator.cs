@@ -1,0 +1,161 @@
+using System;
+using UnityEngine;
+
+namespace Downhill.Animation
+{
+    /// <summary>
+    /// Moves the player model (Characters/Player). On foot it walks or runs by itself to match how fast the object
+    /// moves. Set the properties for the rest. Only for looks, so it runs separately on every machine.
+    /// </summary>
+    [DefaultExecutionOrder(100)] // after the car has moved its steering wheel
+    public class PlayerAnimator : MonoBehaviour
+    {
+        // The model's parts and axes, in PlayerJoint order. Mirrored axes are "out" on the left side.
+        static readonly (string part, int axis, bool mirrored)[] Slots =
+        {
+            ("Hips", 0, false), ("Hips", 1, false), ("Hips", 2, false),
+            ("Chest", 0, false), ("Chest", 1, false), ("Chest", 2, false),
+            ("Head", 0, false), ("Head", 1, false), ("Head", 2, false), ("Jaw", 0, false),
+            ("Arm_L", 0, false), ("Arm_L", 1, true), ("Forearm_L", 0, false), ("Hand_L", 0, false),
+            ("Arm_R", 0, false), ("Arm_R", 1, false), ("Forearm_R", 0, false), ("Hand_R", 0, false),
+            ("Leg_L", 0, false), ("Leg_L", 1, true), ("Shin_L", 0, false), ("Foot_L", 0, false),
+            ("Leg_R", 0, false), ("Leg_R", 1, false), ("Shin_R", 0, false), ("Foot_R", 0, false),
+        };
+
+        [Tooltip("Walk on the spot at this speed, m/s. Below 0 it follows how the object really moves.")]
+        public float fixedSpeed = -1f;
+
+        /// <summary>Holding something big in both arms.</summary>
+        public bool Carrying { get; set; }
+        /// <summary>In the air, or wishing the car wasn't.</summary>
+        public bool Falling { get; set; }
+        public bool Talking { get; set; }
+
+        /// <summary>Sitting with the hips on this transform. Null when on foot.</summary>
+        public Transform Seat { get; set; }
+        /// <summary>World points for the hands and feet while sitting.</summary>
+        [NonSerialized] public Vector3 leftHand, rightHand, leftFoot, rightFoot;
+        /// <summary>While sitting: how far the body is thrown to the right and forwards, and how far the head turns, in degrees.</summary>
+        [NonSerialized] public float leanRight, leanForward, lookRight;
+
+        readonly PlayerPose pose = new PlayerPose(), target = new PlayerPose();
+        readonly ModelJoint[] joints = new ModelJoint[Slots.Length];
+        Transform hips, chest;
+        Vector3 lastPosition, hipsRest;
+        float phase, speed, clock;
+        bool ready;
+
+        void Awake()
+        {
+            foreach (var joint in GetComponentsInChildren<ModelJoint>(true))
+            {
+                for (int i = 0; i < Slots.Length; i++)
+                    if (Slots[i].part == joint.name && Slots[i].axis < joint.axes.Length) joints[i] = joint;
+                if (joint.name == "Hips") hips = joint.transform;
+                if (joint.name == "Chest") chest = joint.transform;
+            }
+            ready = Array.TrueForAll(joints, j => j != null) && hips != null && chest != null;
+            if (!ready) { Debug.LogWarning($"{name} is missing parts of the player model, so it won't move.", this); return; }
+            hipsRest = transform.InverseTransformPoint(hips.position);
+            clock = UnityEngine.Random.value * 50f; // so a crowd doesn't breathe in step
+        }
+
+        void OnEnable()
+        {
+            lastPosition = transform.position;
+            speed = 0f;
+        }
+
+        void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            if (!ready || dt <= 0f) return;
+            clock += dt;
+            if (Seat != null) Sit(dt);
+            else OnFoot(dt);
+        }
+
+        void OnFoot(float dt)
+        {
+            Vector3 moved = transform.position - lastPosition;
+            lastPosition = transform.position;
+            // Backwards runs the walk backwards.
+            Vector3 flat = Vector3.ProjectOnPlane(moved, transform.up) / dt;
+            float now = flat.magnitude * (Vector3.Dot(flat, transform.forward) < -0.1f ? -1f : 1f);
+            if (fixedSpeed >= 0f) now = fixedSpeed;
+            else if (Mathf.Abs(now) > 20f) now = speed; // a teleport, not a sprint
+            speed = Mathf.Lerp(speed, now, 1f - Mathf.Exp(-12f * dt));
+
+            float pace = Mathf.Abs(speed);
+            phase = Mathf.Repeat(phase + PlayerPose.StepRate(pace) * Mathf.Sign(speed) * dt, 1f);
+            if (Falling) target.Fall(clock);
+            else if (pace > 0.15f) target.Walk(phase, pace);
+            else target.Stand(clock);
+            if (Carrying && !Falling) target.Carry();
+            if (Talking) target.Talk(clock);
+            // Quick enough that planted feet barely slide, slow enough to blend one move into the next.
+            pose.MoveTowards(target, 1f - Mathf.Exp(-(Falling ? 10f : 25f) * dt));
+            Apply();
+        }
+
+        void Sit(float dt)
+        {
+            transform.rotation = Seat.rotation;
+            transform.position = Seat.position - transform.rotation * Vector3.Scale(hipsRest, transform.localScale);
+            lastPosition = transform.position;
+
+            target.Clear();
+            target[PlayerJoint.ChestPitch] = 4f + leanForward + Mathf.Sin(clock * 1.6f);
+            target[PlayerJoint.ChestRoll] = -leanRight;
+            target[PlayerJoint.HeadRoll] = -leanRight * 0.6f;
+            target[PlayerJoint.HeadPitch] = -leanForward * 0.5f;
+            target[PlayerJoint.HeadTurn] = lookRight;
+            if (Falling)
+            {
+                target[PlayerJoint.Jaw] = 24f;
+                target[PlayerJoint.HeadPitch] -= 8f;
+            }
+            else if (Talking) target.Talk(clock);
+            // Ease the body, but not the limbs: hands must stay on the wheel.
+            float blend = 1f - Mathf.Exp(-14f * dt);
+            for (int i = 0; i <= (int)PlayerJoint.Jaw; i++) pose.values[i] = Mathf.Lerp(pose.values[i], target.values[i], blend);
+            Apply();
+            ReachFrom(true, true, leftHand);
+            ReachFrom(true, false, rightHand);
+            ReachFrom(false, true, leftFoot);
+            ReachFrom(false, false, rightFoot);
+            Apply();
+        }
+
+        void ReachFrom(bool arm, bool left, Vector3 world)
+        {
+            var limb = joints[(int)(arm ? left ? PlayerJoint.ArmLPitch : PlayerJoint.ArmRPitch : left ? PlayerJoint.LegLPitch : PlayerJoint.LegRPitch)].transform;
+            Transform body = arm ? chest : hips;
+            Vector3 p = body.InverseTransformPoint(world) - body.InverseTransformPoint(limb.position);
+            pose.Reach(arm, left, p.x, p.y, p.z);
+        }
+
+        void Apply()
+        {
+            for (int i = 0; i < Slots.Length; i++)
+                joints[i].Set(Slots[i].mirrored ? -pose.values[i] : pose.values[i], Slots[i].axis);
+        }
+
+        /// <summary>Colours the player's clothes.</summary>
+        public void SetColor(Color color)
+        {
+            var block = new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null || !mats[i].name.StartsWith("Outfit")) continue;
+                    r.GetPropertyBlock(block, i);
+                    block.SetColor("_Color", color);
+                    r.SetPropertyBlock(block, i);
+                }
+            }
+        }
+    }
+}

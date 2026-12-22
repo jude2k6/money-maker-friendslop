@@ -6,7 +6,8 @@ A script defines one function per model and ends with kit.main({"Name": ("Catego
 Models are written to Assets/Art/Models/<Category>/<Name>.fbx.
 
 ALL COORDINATES ARE UNITY'S, in metres: x right, y up, z forward (the way a car drives). The kit
-converts to Blender's axes. Parts are flat-shaded, one palette colour each, no textures.
+converts to Blender's axes. Everything is life-size next to the player, who is 1.62 m tall in a helmet: check a
+new model with Tools/build-models.sh lineup. Parts are flat-shaded, one palette colour each, no textures.
 """
 import argparse, math, os, random, sys
 import bpy, bmesh
@@ -24,6 +25,8 @@ PALETTE = {
     "Paint_RightDoor": (0.16, 0.36, 0.68),  # from another car
     "Paint_LeftRear": (0.72, 0.16, 0.12),
     "Paint_RightRear": (0.52, 0.50, 0.46),  # never painted
+    "Outfit": (0.72, 0.16, 0.12),      # the player's clothes; the game recolours this per player
+    "Skin": (0.80, 0.58, 0.42),
     "Primer": (0.52, 0.50, 0.46),      # mismatched replacement panels
     "Rust": (0.42, 0.22, 0.11),
     "Metal": (0.55, 0.57, 0.60),
@@ -226,6 +229,17 @@ class Part:
         ob.location = _b(self.pivot - (self.parent.pivot if self.parent else Vector()))
         ob.parent = parent
         return ob
+
+
+def scale(parts, size):
+    """Makes a finished model bigger or smaller, joints included."""
+    for p in parts:
+        p.pivot = p.pivot * size
+        p.verts = [v * size for v in p.verts]
+        for j in p.joints:
+            if j.kind == "slide":
+                j.low, j.high = j.low * size, j.high * size
+    return parts
 
 
 def _clear():

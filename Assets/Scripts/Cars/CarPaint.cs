@@ -43,6 +43,7 @@ namespace Downhill.Cars
 
         void Apply()
         {
+            if (TryGetComponent(out CarDriver seat) && seat.driver != null) seat.driver.SetColor(color);
             var block = new MaterialPropertyBlock();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
