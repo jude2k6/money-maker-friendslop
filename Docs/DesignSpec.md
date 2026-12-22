@@ -141,6 +141,7 @@ Each player picks a wheelbase, then fills up to two mod slots. Every option is a
 **Rules**
 
 - Mods cost money at the garage, so they compete with repairs.
+- Body panels can each have their own colour. Every car has default colours for now. Choosing colours and finishes such as rust comes later.
 - Mods are visible on the car, so teammates can read each other's builds at a glance.
 - Mods can break off in crashes and be lost on the mountain.
 - Mods can be scavenged from wrecked cars.

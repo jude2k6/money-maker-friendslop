@@ -7,7 +7,7 @@ Last updated: 2026-12-22
 ## Now: blocked on the Unity license
 
 - [ ] Activate the Unity license
-- [ ] Open the project and fix anything Unity reports on import (check that `Packages/manifest.json` gets created)
+- [ ] Open the project and fix anything Unity reports on import
 - [ ] Run **Downhill > Build Test Scenes** and press Play in both TowTest and NetTest
 - [ ] Run `Tools/build-linux.sh` and launch the build on Linux
 - [x] Commit the work so far
@@ -68,7 +68,6 @@ Last updated: 2026-12-22
 - [ ] Car customisation: panel colours, rust and other finishes. The `paint-shop` branch has a first go at a colour picker, saving and online sync (compiles, never run)
 - [ ] Player character
 - [ ] Show the fitted mods and the loaner bodies on the car
-- [ ] Use the car's separate doors, bonnet and windscreen for damage
 - [ ] Ramp width: the model is 6 m wide but `MountainConfig` plans for 5 m, so scale one to match
 
 ### Features
@@ -81,7 +80,7 @@ Last updated: 2026-12-22
 - [ ] Quota check and payout screens
 - [ ] Base garage: scene and UI
 - [ ] Mod and wheelbase visuals, and the effects the car has no setting for yet (loose-surface grip, rollover, tow strength, cargo slots, rocket misfires)
-- [ ] Remaining damage types: smashed windshield, a door hanging off, lost mods
+- [ ] Remaining damage types (the models already have the separate parts): smashed windshield, a door hanging off, lost mods
 - [ ] Scavenging parts from wrecks
 - [ ] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs
 - [ ] Season and Endless: mode select, win and fired screens

@@ -6,7 +6,7 @@ Unity 6.7 (6000.7.1f1), built-in render pipeline, Input System plus the legacy I
 
 ## Linux
 
-- `Tools/run-tests.sh` runs the plain C# tests (game rules, controls and Linux rumble) on the .NET runtime bundled with the editor. No license needed. Add `Economy`, `Garage` or `Mountain` to run just that part.
+- `Tools/run-tests.sh` runs the plain C# tests (game rules, controls, CB radio sound, paint and Linux rumble) on the .NET runtime bundled with the editor. No license needed. Add `Economy`, `Garage` or `Mountain` to run just that part.
 - `Tools/check-compile.sh` compiles every script with the compiler that ships inside the Unity editor, as both the Linux player and the editor. It doesn't need a license, so run it after any code change.
 - `Tools/build-linux.sh` (add `-dev` for a development build) builds the player headless to `Builds/Linux/money-maker-friendslop.x86_64`. The same build is in the menu under **Downhill > Build Linux Player**. This one needs an activated license.
 - The build enforces these Linux player settings: keeps running when unfocused (so a host doesn't freeze everyone when they alt-tab), borderless fullscreen with a resizable window, Vulkan with OpenGL Core as a fallback, and the Mono scripting backend. Mono is the only Linux backend installed. IL2CPP needs the "Linux Build Support (IL2CPP)" module from Unity Hub.
@@ -72,8 +72,8 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 - `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
 - `Radio/`: the CB. Hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In split-screen the button only clicks, since you're in the same room. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
-- `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage and the tow rope back to clients and tints each player's car a different colour.
-- `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
+- `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage, lights, CB voice and the tow rope back to clients and tints each player's car a different colour.
+- `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
 - `NetSession`: Host, Join and Leave, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>` and `-port <n>` command-line flags.
 - Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.
 

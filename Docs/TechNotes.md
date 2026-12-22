@@ -10,14 +10,17 @@ Last updated: 2026-12-22
 | --- | --- | --- |
 | Engine | Unity 6.7 (6000.7.1f1) | Already installed and used to create the project |
 | Main platform | Linux, native build (not Windows through Proton) | It's the main OS for development and play |
-| Render pipeline | Built-in | No packages installed yet; it keeps the prototype simple |
-| Input | Input System 6.7.0 and the legacy Input Manager ("Both") | Gamepads come from the Input System, and the keyboard still uses legacy `Input`. Everything ends up in one `CarInputState` struct (`DriverControls`) |
+| Render pipeline | Built-in | It keeps the prototype simple |
+| Input | Input System 6.7.0 and the legacy Input Manager ("Both") | All driving input comes from the Input System, and the debug F-keys use legacy `Input`. Driving ends up in one `CarInputState` struct (`DriverControls`) |
 | Rumble | Linux kernel evdev force feedback on Linux; Input System `SetMotorSpeeds` elsewhere; Steam Input later | Unity's Input System has no rumble on Linux (its gamepad-haptics docs list only Windows, macOS, consoles and mobile) |
 | Scripting backend | Mono | It's the only Linux backend installed. IL2CPP needs the "Linux Build Support (IL2CPP)" module |
 | Linux graphics | Vulkan, with OpenGL Core as a fallback | Vulkan is the modern default, and OpenGL covers older drivers |
 | Car physics | Raycast suspension on a Rigidbody, not WheelColliders | Easier to tune for floaty arcade handling, and damage just changes parameters |
 | Tow rope | `ConfigurableJoint` with a soft linear limit | Goes slack inside its length, stretches past it, and can snap |
 | Netcode | Netcode for GameObjects 3.2.1 over Unity Transport, with Steam to come (decided 2026-12-19) | Certain to work on Linux, free, and bundled with this editor, so everything can be installed and compile-checked here |
+| CB radio voice | Our own 8 kHz code | Works on Linux and Mono with no SDK, and a CB should sound bad |
+| Models | Blender 5.3.1, built by Python scripts in `Tools/blender` | Repeatable, needs no Unity license, and any model can be changed in code |
+| Moving parts | Separate solid pieces with joints (`ModelJoint`), not skinned meshes | Suits the blocky look, and scripts or physics can move each piece |
 | Network model | Host-authoritative physics | The host simulates both ends of a tow rope, so the rope can't desync. Clients feel their ping as steering lag |
 
 ## Linux build
@@ -43,11 +46,11 @@ Last updated: 2026-12-22
 ## Input and rebinding
 
 - **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F10 debug keys. Active Input Handling stays "Both".
-- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` per player with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake and Tow are optional.
+- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` per player with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights and Talk are optional.
 - **Three profiles** (`Controls/ControlBindings.cs`): Player 1 (WASD and the first gamepad), Player 2 (arrows and the second gamepad), and Online (WASD and arrows, plus whichever gamepad was used last). Split-screen players don't steal each other's pads because each asset's `devices` is set to the keyboard plus that player's gamepad. They share the keyboard, and their bindings keep them apart.
 - **Binding IDs are fixed** (`BindingRules.StableId`, an MD5 of a name like `Steer/kb-wasd/negative`). `LoadBindingOverridesFromJson` matches overrides to bindings by ID only, and a binding made in code gets a new random ID on every run, so saved rebinds wouldn't load without fixed IDs. Don't rename those slot names, or saved rebinds stop matching.
 - **The steering curve** (`sign(x)*|x|^1.6`) is a custom processor, `SteerCurveProcessor`, on the stick binding only. The D-pad and keys stay linear, and the curve stays on that binding when it's rebound.
-- **One-shots:** tow and flip use `WasPressedThisFrame()`, read from `Update`. That relies on the default update mode (dynamic update).
+- **One-shots:** tow, flip and lights use `WasPressedThisFrame()`, read from `Update`. That relies on the default update mode (dynamic update).
 - **Rebinding** uses `PerformInteractiveRebinding` with the action map disabled, Escape to cancel, and the mouse, pointer, F-keys and Escape excluded. Keyboard bindings only accept keys, and gamepad bindings only accept gamepad controls. If the new control is used by another of the same player's bindings in the same family, the two swap. If the other split-screen player's keyboard uses it, the rebind goes through and the screen shows a warning.
 - **Saving:** `~/.config/unity3d/DefaultCompany/money-maker-friendslop/Controls.json` (`Application.persistentDataPath`) holds a versioned envelope, `{"format":"downhill-controls","version":1,"profiles":{"P1":"<SaveBindingOverridesAsJson>",...}}`. It's written to a `.tmp` file and swapped in. The envelope parser (`ControlsFile.cs`) is plain C#. A corrupt, foreign or newer-version file is ignored with a warning, and defaults are used. If one profile's overrides fail to load, that profile falls back to defaults.
 - **Required bindings:** `BindingRules.FindMissing` (plain C#, tested) checks each player's keyboard and gamepad separately. A path that is empty or `<none>` is unbound. A composite with an empty part (steer left) doesn't count, but another complete binding for the same action does (for example the D-pad when the stick is cleared, or the arrows online). Save is refused while anything required is missing, so the file on disk is always drivable. Closing the Controls screen saves valid changes, and if anything is invalid it reverts to the last saved controls. On load, a required action the file leaves unbound gets its defaults back, for that action and device only, with a warning.
@@ -97,6 +100,15 @@ Sources:
 - `RadioCodec`, `RadioTransmitter` and `RadioReceiver` are plain C# with tests. `MicrophoneInput` and `RadioSpeaker` connect them to Unity and have not been run.
 - Packets are 163 bytes, 25 a second, sent unreliably: driver to host, then host to everyone else. The host checks the size, and only a car's owner can talk on its radio.
 - Lenses glow through the `Headlight` and `Taillight` materials, which the model importer sets up so that builds keep the emissive shader.
+
+## Models and paint
+
+- **Export axes:** `kit.py` builds in FBX axes and exports with `use_space_transform=False`. Blender's own axis conversion twisted parts nested two or more deep.
+- **Joints** travel as a text property called `joint` on each FBX part, and the importer turns it into a `ModelJoint`. A model's lone root part can't have one, because the placed prop would jump. The build script refuses it.
+- **Names the game looks for:** `CBLamp`, `CBMic`, `LightPoint_L` and `LightPoint_R`, plus materials starting `Paint`, `Headlight`, `Taillight` and `Glass` (made see-through on import).
+- **Panel colours** are a `PaintJob`: one 64-bit number with a byte per panel, where 0 means the default colour. Panels and palette colours are stored by position, so only add to the end of each list.
+- The `paint-shop` branch adds a colour picker, saving and online sync. It's parked until customisation, including rust, is designed.
+- None of this has been imported into Unity yet.
 
 ## Game rules
 
