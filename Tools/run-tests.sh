@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Run the plain-C# tests (game code with no UnityEngine dependency) on the .NET runtime
 # bundled with the Unity editor. No license and no NuGet needed.
+#
+#   Tools/run-tests.sh            # everything
+#   Tools/run-tests.sh Garage     # only Rules/Core, Rules/Garage and their tests
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,12 +25,19 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
 )
+TESTS=("$ROOT"/Tools/tests/*.cs)
+if [[ $# -gt 0 ]]; then
+  mapfile -t SOURCES < <(find "$ROOT/Assets/Scripts/Rules/Core" "$ROOT/Assets/Scripts/Rules/$1" -name '*.cs')
+  TESTS=("$ROOT"/Tools/tests/{Main,CoreTests}.cs "$ROOT/Tools/tests/$1Tests.cs")
+else
+  mapfile -t -O "${#SOURCES[@]}" SOURCES < <(find "$ROOT/Assets/Scripts/Rules" -name '*.cs')
+fi
 
 refs=()
 for dll in "$REFDIR"/*.dll; do refs+=(-r:"$dll"); done
 
-"$DOTNET" "$CSC" -nologo -noconfig -nostdlib -target:exe -langversion:latest -nullable:disable -out:"$OUT/tests.dll" \
-  "${refs[@]}" "${SOURCES[@]}" "$ROOT"/Tools/tests/*.cs
+"$DOTNET" "$CSC" -nologo -noconfig -nostdlib -target:exe -optimize+ -langversion:latest -nullable:disable -out:"$OUT/tests.dll" \
+  "${refs[@]}" "${SOURCES[@]}" "${TESTS[@]}"
 
 cat > "$OUT/tests.runtimeconfig.json" <<JSON
 { "runtimeOptions": { "tfm": "$TFM", "framework": { "name": "Microsoft.NETCore.App", "version": "$RUNTIME" } } }

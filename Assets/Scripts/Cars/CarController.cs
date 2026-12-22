@@ -122,9 +122,6 @@ namespace Downhill.Cars
 
         void Start()
         {
-            // Wheels that start off (a pre-wrecked car, or damage carried over) have no visual.
-            for (int i = 0; i < wheels.Length; i++)
-                if (IsDetached(i)) HideWheel(i);
             lastRemotePosition = transform.position;
         }
 
@@ -134,11 +131,6 @@ namespace Downhill.Cars
             damage.EnsureArrays();
             damage.wheelDetached[i] = true;
             wheels[i].grounded = false;
-            if (wheels[i].visual != null)
-            {
-                wheels[i].visual.gameObject.SetActive(false);
-                wheels[i].visual = null;
-            }
         }
 
         /// <summary>Set the driver's input. One-shot buttons are kept until the next physics tick reads them.</summary>
@@ -330,7 +322,11 @@ namespace Downhill.Cars
         void UpdateWheelVisual(int i)
         {
             Wheel w = wheels[i];
-            if (w.visual == null || IsDetached(i)) return;
+            if (w.visual == null) return;
+            // Follows the damage every frame, so a repair brings the wheel back however the damage was cleared.
+            bool attached = !IsDetached(i);
+            if (w.visual.gameObject.activeSelf != attached) w.visual.gameObject.SetActive(attached);
+            if (!attached) return;
 
             float drop = w.grounded ? w.hit.distance - wheelRadius : restLength;
             w.visual.position = transform.TransformPoint(w.localPosition) - transform.up * drop;
@@ -342,7 +338,7 @@ namespace Downhill.Cars
 
         public bool IsDetached(int i) => damage.wheelDetached != null && i < damage.wheelDetached.Length && damage.wheelDetached[i];
 
-        /// <summary>Knock a wheel off. The visual becomes a loose physics object left on the mountain.</summary>
+        /// <summary>Knock a wheel off. A copy of it becomes a loose physics object left on the mountain.</summary>
         public void DetachWheel(int i)
         {
             if (IsDetached(i)) return;
@@ -350,10 +346,12 @@ namespace Downhill.Cars
             damage.wheelLoose[i] = 1f;
             wheels[i].grounded = false;
 
-            Transform visual = wheels[i].visual;
-            if (visual != null)
+            Transform attached = wheels[i].visual;
+            if (attached != null)
             {
-                visual.SetParent(null, true);
+                // The car keeps its own wheel, hidden, for when it is repaired.
+                Transform visual = Instantiate(attached.gameObject, attached.position, attached.rotation).transform;
+                attached.gameObject.SetActive(false);
                 var col = visual.GetComponentInChildren<Collider>(true);
                 if (col == null)
                 {
@@ -368,7 +366,6 @@ namespace Downhill.Cars
                 rb.mass = 20f;
                 rb.linearVelocity = Velocity + transform.right * Mathf.Sign(wheels[i].localPosition.x) * 3f;
                 rb.angularVelocity = Simulate ? Body.angularVelocity : Vector3.zero;
-                wheels[i].visual = null;
             }
 
             WheelDetached?.Invoke(i);

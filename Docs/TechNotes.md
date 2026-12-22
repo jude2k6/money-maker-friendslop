@@ -2,7 +2,7 @@
 
 Technical decisions and research for the downhill delivery game. The game design is in [DesignSpec.md](DesignSpec.md).
 
-Last updated: 2026-12-19
+Last updated: 2026-12-22
 
 ## Decided
 
@@ -54,7 +54,7 @@ Last updated: 2026-12-19
 
 ## Status
 
-- As of 2026-12-19, the Unity license isn't activated. `Unity -batchmode` fails with "No valid Unity Editor license found", so nothing has run in play mode or been built yet.
+- As of 2026-12-22, the Unity license isn't activated. `Unity -batchmode` fails with "No valid Unity Editor license found", so nothing has run in play mode or been built yet.
 - All scripts pass `Tools/check-compile.sh` with no errors and no warnings.
 - A review agent found no compile errors. It did find tuning and logic bugs (downforce, rolling resistance, the wreck rolling away, prefab overrides not saving), and those are fixed.
 
@@ -91,9 +91,19 @@ Sources:
 - [Photon forum: opus DllNotFoundException](https://forum.photonengine.com/discussion/comment/55571)
 - [Unity Linux manual](https://docs.unity.com/en-us/engine/6000.3/manual/platform-specific/linux)
 
+## Game rules
+
+- **Plain C#** in `Assets/Scripts/Rules`, with no UnityEngine, so they can be tested without a license. They run on the host, and illegal player requests are refused without changing anything.
+- **The rules know nothing about positions.** The host must check that a player is close enough, and work out for itself whether they are at a camp or on foot, never taking a client's word.
+- **Player ids must survive a reconnect.** Netcode client ids don't, and a rejoining player would lose their wallet.
+- **Loaners are tracked twice:** `RunState` (`Ride`) and `PlayerGarage` (`hasLoaner`). Calling code has to update both.
+- **Mountain numbers differ:** `RunState.mountain` starts at 0 and `MountainGenerator.Build` counts from 1.
+- **Host and clients build the mountain from the seed.** The generator avoids Sin and Pow, so 64-bit PC builds should match exactly. That is only tested on .NET, not Mono or IL2CPP, so compare `MountainLayout.Checksum()` when a client joins. One test pins a checksum; update it when the generator or its defaults change on purpose.
+- **Stage size:** about 2,800-3,900 m of trail on an area 560 m wide and 1.8-3.0 km long. Car-killer ledges may look soft at terrain resolution 2049.
+
 ## Not done yet
 
-- On-foot play, cargo, economy, garage, procedural mountains. Only towing, driving and damage exist.
+- On-foot play and cargo in the world. The economy, garage and mountain rules exist but aren't connected to the game.
 - Smashed windshield, a door hanging off, and lost mods from the damage table.
-- Wheelbase presets and mods. `CarDamage` has `damageMultiplier` and `axleResistance` hooks ready for them.
+- Applying wheelbases and mods to the car.
 - Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.

@@ -2,7 +2,7 @@
 
 In rough order. Design is in [DesignSpec.md](DesignSpec.md), tech decisions in [TechNotes.md](TechNotes.md).
 
-Last updated: 2026-12-19
+Last updated: 2026-12-22
 
 ## Now: blocked on the Unity license
 
@@ -10,7 +10,7 @@ Last updated: 2026-12-19
 - [ ] Open the project and fix anything Unity reports on import (check that `Packages/manifest.json` gets created)
 - [ ] Run **Downhill > Build Test Scenes** and press Play in both TowTest and NetTest
 - [ ] Run `Tools/build-linux.sh` and launch the build on Linux
-- [ ] Commit the work so far
+- [x] Commit the work so far
 
 ## Towing prototype (milestone 1)
 
@@ -20,6 +20,7 @@ Last updated: 2026-12-19
 - [ ] Try towing the wreck down the trail with two players, and answer the spec's question: are two cars tied together fun?
 - [ ] Feel every damage type with the F-key debug keys and check each one changes driving in a way you can tell
 - [ ] Check flipping, the upright reset and a knocked-off wheel rolling away
+- [ ] Knock a wheel off (F7) and repair it (F9): the wheel should come back, on the host and on clients (fixed 2026-12-22, not run yet)
 
 ## Networking (milestone 2)
 
@@ -35,20 +36,36 @@ Last updated: 2026-12-19
 
 ## Core game
 
-- [ ] Cargo: carrying it, condition and payout (value × condition), falling out and breaking
+### Rules (plain C#, tested without Unity, not connected to the game yet)
+
+- [x] Economy: cargo value × condition, long-haul, cargo board, quota, full crew multiplier, payout split, wallets
+- [x] Run structure: stages, camps, storm timer, par times, loaners, Season and Endless
+- [x] Garage: wheelbases, all 11 mods, buying, selling, parts shed, repairs, chipping in
+- [x] Procedural mountain layout: trail, shortcuts, hazards, surfaces, modifiers
+
+### Connecting the rules to the game (best started once the prototype has run in Unity)
+
+- [ ] Host object that owns `RunState` and the garages, syncs them to clients and keeps loaner state the same in both
+- [ ] Player ids that survive a reconnect
+- [ ] Apply `CarBuildStats` to the car, and copy damage between `CarDamageState` and `CarDamageSummary`
+- [ ] Build Unity terrain and props from `MountainLayout`, one terrain per stage
+- [ ] Make the modifiers do something: fog, ice, night, rockslides, logging truck
+- [ ] Set par and storm times from each generated stage's `DriveSeconds` (they are fixed placeholders now)
+
+### Features
+
+- [ ] Cargo in the world: carrying it, falling out and breaking
 - [ ] Shared cargo strapped between two cars
 - [ ] On foot: hand-carrying, improvised sleds, being dragged behind a car
-- [ ] Checkpoint camps, the cargo board and loaner cars
-- [ ] The storm timer and par times
-- [ ] Quota check at the base, payout split and personal wallets
-- [ ] Base garage: repairs, buying and selling mods, the parts shed
-- [ ] Wheelbase presets (short, medium, long)
-- [ ] Mods, using the existing `damageMultiplier` and `axleResistance` hooks
+- [ ] Checkpoint camps, the cargo board and loaner cars: scenes and UI
+- [ ] The storm in the world, and what it does when it catches someone
+- [ ] Quota check and payout screens
+- [ ] Base garage: scene and UI
+- [ ] Mod and wheelbase visuals, and the effects the car has no setting for yet (loose-surface grip, rollover, tow strength, cargo slots, rocket misfires)
 - [ ] Remaining damage types: smashed windshield, a door hanging off, lost mods
 - [ ] Scavenging parts from wrecks
-- [ ] Procedural mountains: shuffled trail, shortcuts, hazards, modifiers
 - [ ] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs
-- [ ] Season and Endless modes
+- [ ] Season and Endless: mode select, win and fired screens
 
 ## Linux and polish
 
@@ -64,8 +81,12 @@ Last updated: 2026-12-19
 
 ## Decisions needed
 
-- [ ] Netcode and voice SDK
+- [ ] Steam App ID: test with 480 or buy one
 - [ ] MVP scope
 - [ ] Working title
 - [ ] Art direction, camera and tone
-- [ ] The open questions listed at the end of DesignSpec.md
+- [ ] What happens to a player who dies again on foot (right now they would hold up the whole team at camp)
+- [ ] What the storm does when it catches the team
+- [ ] Whether a straggler quitting should let the others keep the full crew bonus (right now it does)
+- [ ] The placeholder prices and quotas in `EconomyConfig` and `GarageConfig`
+- [ ] The other open questions listed at the end of DesignSpec.md

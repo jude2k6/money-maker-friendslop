@@ -6,7 +6,7 @@ Unity 6.7 (6000.7.1f1), built-in render pipeline, Input System plus the legacy I
 
 ## Linux
 
-- `Tools/run-tests.sh` runs the plain C# tests (currently the Linux rumble code) on the .NET runtime bundled with the editor. No license needed.
+- `Tools/run-tests.sh` runs the plain C# tests (game rules, controls and Linux rumble) on the .NET runtime bundled with the editor. No license needed. Add `Economy`, `Garage` or `Mountain` to run just that part.
 - `Tools/check-compile.sh` compiles every script with the compiler that ships inside the Unity editor, as both the Linux player and the editor. It doesn't need a license, so run it after any code change.
 - `Tools/build-linux.sh` (add `-dev` for a development build) builds the player headless to `Builds/Linux/money-maker-friendslop.x86_64`. The same build is in the menu under **Downhill > Build Linux Player**. This one needs an activated license.
 - The build enforces these Linux player settings: keeps running when unfocused (so a host doesn't freeze everyone when they alt-tab), borderless fullscreen with a resizable window, Vulkan with OpenGL Core as a fallback, and the Mono scripting backend. Mono is the only Linux backend installed. IL2CPP needs the "Linux Build Support (IL2CPP)" module from Unity Hub.
@@ -69,3 +69,15 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 - `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
 - `NetSession`: Host, Join and Leave, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>` and `-port <n>` command-line flags.
 - Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.
+
+
+## Game rules
+
+`Assets/Scripts/Rules/` holds the rules of the full game as plain C# with no Unity code, so they are tested by `Tools/run-tests.sh`. Nothing in the game uses them yet.
+
+- `Core/`: `Wallet`, and `SeededRandom`, which gives the same numbers on every machine.
+- `Economy/`: `RunState` is one run, from the first garage to winning or being fired. The host calls `Tick` and passes player requests to its `Try...` methods. `MountainLedger` does the quota and payout sums. Numbers are in `EconomyConfig`.
+- `Garage/`: `GarageRules` handles mods, the parts shed, repairs and loaners, and `Stats` works out how a build drives. Numbers are in `GarageConfig`.
+- `Mountain/`: `MountainGenerator.Build(seed, mountainNumber)` returns a `MountainLayout` with the trail, features, heights and surfaces. Numbers are in `MountainConfig`.
+
+Most numbers in the config classes are placeholders that nobody has playtested.

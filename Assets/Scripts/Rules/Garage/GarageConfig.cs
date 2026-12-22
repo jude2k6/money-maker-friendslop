@@ -1,0 +1,202 @@
+using System;
+
+namespace Downhill.Rules.Garage
+{
+    public enum Wheelbase { Short, Medium, Long }
+
+    public enum ModKind
+    {
+        RearBallast, FrontBallast, LiftKit, LoweredSuspension, RollCage, BigTires,
+        CargoRack, ReinforcedAxles, Winch, StrippedInterior, RocketBooster,
+    }
+
+    public enum LoanerBody { MilkFloat, GolfCart, Hearse }
+
+    /// <summary>One mod in the catalogue: what it costs and what it does to the car, good and bad.</summary>
+    public sealed class ModSpec
+    {
+        public ModKind kind;
+        public string name;
+        public int price;
+        public bool cursed;
+        public Action<CarBuildStats> apply;
+
+        public ModSpec(ModKind kind, string name, int price, Action<CarBuildStats> apply, bool cursed = false)
+        {
+            this.kind = kind;
+            this.name = name;
+            this.price = price;
+            this.apply = apply;
+            this.cursed = cursed;
+        }
+    }
+
+    /// <summary>
+    /// Every garage number. The spec fixes only modSlots, sellBackFraction and shedCapacity's 3-4 range;
+    /// EVERY OTHER NUMBER HERE IS A PLACEHOLDER, never playtested.
+    /// </summary>
+    public class GarageConfig
+    {
+        public int modSlots = 2;
+        /// <summary>The spec allows 3 or 4.</summary>
+        public int shedCapacity = 4;
+        public float sellBackFraction = 0.5f;
+
+        // Placeholders from here down.
+
+        /// <summary>The spec allows a change at the base but names no price.</summary>
+        public int wheelbasePrice = 0;
+
+        /// <summary>Keep this at 1 or more, or patching up at camp first becomes a discount.</summary>
+        public float campMarkup = 1.5f;
+        /// <summary>A camp can only bring a part down to this much damage (0..1), however often it is visited.</summary>
+        public float campDamageLeft = 0.4f;
+
+        // Price of fixing each part from completely broken. Lighter damage costs proportionally less.
+        public int axlePrice = 120;
+        public int steeringPrice = 100;
+        public int brakesPrice = 80;
+        public int looseWheelPrice = 40;
+        /// <summary>On top of looseWheelPrice, for a wheel that came off.</summary>
+        public int missingWheelPrice = 60;
+        public int windshieldPrice = 50;
+        public int doorPrice = 40;
+        /// <summary>On top of the part prices, to get a totalled car running again.</summary>
+        public int totalledPrice = 200;
+
+        /// <summary>
+        /// Always applied in this order, so the slot a mod sits in never changes the result.
+        /// Mass alone already makes a car slower to speed up, stop and tow, since the forces stay the same.
+        /// </summary>
+        public ModSpec[] mods =
+        {
+            new ModSpec(ModKind.RearBallast, "Rear-heavy ballast", 120, s =>
+            {
+                s.frictionCoefficient *= 1.15f;
+                s.centerOfMassForward -= 0.25f;
+                s.mass += 100f;
+                s.steerSpeed *= 0.85f;
+                s.looseSurfaceGrip *= 0.85f;
+            }),
+            new ModSpec(ModKind.FrontBallast, "Front-heavy ballast", 120, s =>
+            {
+                s.maxSteerAngle *= 1.15f;
+                s.steerSpeed *= 1.25f;
+                s.centerOfMassForward += 0.3f; // the nosedive
+                s.mass += 100f;
+            }),
+            new ModSpec(ModKind.LiftKit, "Lift kit", 180, s =>
+            {
+                s.restLength *= 1.4f;
+                s.centerOfMassHeight += 0.15f;
+                s.rolloverResistance *= 0.75f;
+            }),
+            new ModSpec(ModKind.LoweredSuspension, "Lowered suspension", 160, s =>
+            {
+                s.lateralGrip *= 1.2f;
+                s.maxSpeed *= 1.08f;
+                s.centerOfMassHeight -= 0.1f;
+                s.rolloverResistance *= 1.2f;
+                s.springStiffness *= 1.5f; // or the shorter spring bottoms out at rest
+                s.restLength *= 0.65f; // the scraping
+            }),
+            new ModSpec(ModKind.RollCage, "Roll cage", 220, s =>
+            {
+                s.damageMultiplier *= 0.5f;
+                s.mass += 200f;
+                s.maxSpeed *= 0.92f;
+            }),
+            new ModSpec(ModKind.BigTires, "Big tires", 200, s =>
+            {
+                s.looseSurfaceGrip *= 1.4f;
+                s.motorForce *= 0.85f;
+                s.steerSpeed *= 0.7f;
+            }),
+            new ModSpec(ModKind.CargoRack, "Cargo rack", 150, s =>
+            {
+                s.cargoCapacity += 2;
+                s.quirks |= CarQuirks.CargoSnags;
+            }),
+            new ModSpec(ModKind.ReinforcedAxles, "Reinforced axles", 180, s =>
+            {
+                s.axleResistance *= 3f;
+                s.springStiffness *= 1.35f;
+                s.springDamping *= 0.6f;
+            }),
+            new ModSpec(ModKind.Winch, "Winch", 200, s =>
+            {
+                s.towStrength *= 1.5f;
+                s.quirks |= CarQuirks.SelfRecovery;
+                s.mass += 80f;
+                s.centerOfMassForward += 0.15f;
+            }),
+            new ModSpec(ModKind.StrippedInterior, "Stripped interior", 140, s =>
+            {
+                s.mass -= 250f;
+                s.maxSpeed *= 1.08f;
+                s.damageMultiplier *= 1.5f;
+            }),
+            new ModSpec(ModKind.RocketBooster, "Rocket booster", 400, s =>
+            {
+                s.maxSpeed *= 1.6f;
+                s.motorForce *= 2f;
+                s.quirks |= CarQuirks.RocketMisfires;
+            }, cursed: true),
+        };
+
+        public ModSpec Find(ModKind kind) => Array.Find(mods, m => m.kind == kind);
+
+        /// <summary>Medium is the stock car unchanged.</summary>
+        public void ApplyWheelbase(Wheelbase wheelbase, CarBuildStats s)
+        {
+            if (wheelbase == Wheelbase.Short)
+            {
+                s.wheelbase *= 0.8f;
+                s.maxSteerAngle *= 1.2f;
+                s.highSpeedSteerAngle *= 1.4f; // twitchy at speed
+                s.steerSpeed *= 1.2f;
+                s.rolloverResistance *= 0.8f;
+                s.cargoCapacity -= 1;
+            }
+            else if (wheelbase == Wheelbase.Long)
+            {
+                s.wheelbase *= 1.3f; // also what makes it bottom out on crests
+                s.mass += 150f;
+                s.maxSteerAngle *= 0.8f;
+                s.highSpeedSteerAngle *= 0.8f;
+                s.steerSpeed *= 0.85f;
+                s.rolloverResistance *= 1.15f;
+                s.towStrength *= 1.25f;
+                s.cargoCapacity += 2;
+            }
+        }
+
+        public void ApplyLoaner(LoanerBody body, CarBuildStats s)
+        {
+            switch (body)
+            {
+                case LoanerBody.MilkFloat:
+                    s.maxSpeed *= 0.7f;
+                    s.motorForce *= 0.7f;
+                    break;
+                case LoanerBody.GolfCart:
+                    s.mass *= 0.5f;
+                    s.wheelbase *= 0.7f;
+                    s.maxSpeed *= 0.75f;
+                    s.motorForce *= 0.5f;
+                    s.springStiffness *= 0.5f;
+                    s.springDamping *= 0.5f;
+                    s.brakeForce *= 0.5f;
+                    s.rolloverResistance *= 0.7f;
+                    s.cargoCapacity -= 1;
+                    break;
+                case LoanerBody.Hearse:
+                    s.mass += 400f;
+                    s.wheelbase *= 1.35f;
+                    s.maxSteerAngle *= 0.75f;
+                    s.lateralGrip *= 0.8f;
+                    break;
+            }
+        }
+    }
+}

@@ -270,6 +270,7 @@ namespace Downhill.Networking
             for (int i = 0; i < CarDamageState.WheelCount; i++)
             {
                 bool gone = (s.detachedMask & (1 << i)) != 0;
+                if (!gone) d.wheelDetached[i] = false; // repaired
                 if (!gone || car.IsDetached(i)) continue;
                 // Gone before we joined: just hide it. Gone just now: let it fly off.
                 if (initial) car.HideWheel(i);
