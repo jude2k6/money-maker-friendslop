@@ -15,6 +15,24 @@ namespace Downhill.Debugging
         public CarController debugCar;
         public bool showHelp = true;
 
+        static readonly (string name, float kg, Vector3 at)[] TestLoads =
+        {
+            ("none", 0f, Vector3.zero),
+            ("300 kg in the back", 300f, new Vector3(0f, 0.8f, -1.7f)),
+            ("300 kg on the bonnet", 300f, new Vector3(0f, 1.1f, 1.5f)),
+            ("300 kg on the roof", 300f, new Vector3(0f, 1.8f, -0.3f)),
+            ("300 kg on the left", 300f, new Vector3(-0.8f, 0.8f, 0f)),
+        };
+        int testLoad;
+
+        void NextTestLoad()
+        {
+            if (!debugCar.TryGetComponent(out CarLoad load)) return;
+            testLoad = (testLoad + 1) % TestLoads.Length;
+            var next = TestLoads[testLoad];
+            load.Set("debug", next.kg, next.at);
+        }
+
         void Update()
         {
 #if ENABLE_LEGACY_INPUT_MANAGER
@@ -27,6 +45,7 @@ namespace Downhill.Debugging
             if (Input.GetKeyDown(KeyCode.F5)) d.brakeFade = Mathf.Clamp01(d.brakeFade + 0.3f);
             if (Input.GetKeyDown(KeyCode.F6)) d.wheelLoose[0] = Mathf.Clamp01(d.wheelLoose[0] + 0.35f);
             if (Input.GetKeyDown(KeyCode.F7)) debugCar.DetachWheel(1);
+            if (Input.GetKeyDown(KeyCode.F8)) NextTestLoad();
             if (Input.GetKeyDown(KeyCode.F9)) d.Repair();
 #endif
         }
@@ -43,6 +62,9 @@ namespace Downhill.Debugging
                 string tow = rope != null && rope.IsAttached && rope.Towed != null ? $"  towing {rope.Towed.name}" : "";
                 GUILayout.Label($"<b>{car.name}</b>  {Mathf.Abs(car.ForwardSpeed) * 3.6f:F0} km/h  " +
                                 $"wheels down {car.GroundedWheelCount}{tow}\n   {car.damage.Describe()}", style);
+                // Clients don't simulate the car, so they have no balance to show.
+                if (car.Simulate && car.TryGetComponent(out CarLoad load))
+                    GUILayout.Label("   " + load.Describe() + (car == debugCar && testLoad > 0 ? $"  (test load: {TestLoads[testLoad].name})" : ""), style);
             }
 
             if (showHelp)
@@ -64,7 +86,7 @@ namespace Downhill.Debugging
                 if (GUILayout.Button("Controls (F11): change any driving key or button", GUILayout.Width(360))) ControlsScreen.Toggle();
 #endif
                 GUILayout.Label("Debug (P1): F2/F3 bend axle L/R, F4 jam steering, F5 fade brakes,\n" +
-                                "F6 loosen front-left wheel, F7 knock off front-right wheel, F9 repair, F1 hide help, F10 tuning panel, F11 controls", style);
+                                "F6 loosen front-left wheel, F7 knock off front-right wheel, F8 next test load, F9 repair, F1 hide help, F10 tuning panel, F11 controls", style);
             }
             GUILayout.EndArea();
         }

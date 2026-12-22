@@ -73,8 +73,7 @@ namespace Downhill.Rules.Garage
             new ModSpec(ModKind.RearBallast, "Rear-heavy ballast", 120, s =>
             {
                 s.frictionCoefficient *= 1.15f;
-                s.centerOfMassForward -= 0.25f;
-                s.mass += 100f;
+                s.weights.Add(new Weight(200f, 0f, 0.7f, -1.7f));
                 s.steerSpeed *= 0.85f;
                 s.looseSurfaceGrip *= 0.85f;
             }),
@@ -82,8 +81,7 @@ namespace Downhill.Rules.Garage
             {
                 s.maxSteerAngle *= 1.15f;
                 s.steerSpeed *= 1.25f;
-                s.centerOfMassForward += 0.3f; // the nosedive
-                s.mass += 100f;
+                s.weights.Add(new Weight(200f, 0f, 0.9f, 1.7f)); // the nosedive
             }),
             new ModSpec(ModKind.LiftKit, "Lift kit", 180, s =>
             {
@@ -103,7 +101,7 @@ namespace Downhill.Rules.Garage
             new ModSpec(ModKind.RollCage, "Roll cage", 220, s =>
             {
                 s.damageMultiplier *= 0.5f;
-                s.mass += 200f;
+                s.weights.Add(new Weight(200f, 0f, 1f, -0.3f)); // high up, so it also leans more
                 s.maxSpeed *= 0.92f;
             }),
             new ModSpec(ModKind.BigTires, "Big tires", 200, s =>
@@ -115,11 +113,13 @@ namespace Downhill.Rules.Garage
             new ModSpec(ModKind.CargoRack, "Cargo rack", 150, s =>
             {
                 s.cargoCapacity += 2;
+                s.weights.Add(new Weight(40f, 0f, 1.6f, -0.3f));
                 s.quirks |= CarQuirks.CargoSnags;
             }),
             new ModSpec(ModKind.ReinforcedAxles, "Reinforced axles", 180, s =>
             {
                 s.axleResistance *= 3f;
+                s.weights.Add(new Weight(60f, 0f, 0.1f, 0f));
                 s.springStiffness *= 1.35f;
                 s.springDamping *= 0.6f;
             }),
@@ -127,12 +127,11 @@ namespace Downhill.Rules.Garage
             {
                 s.towStrength *= 1.5f;
                 s.quirks |= CarQuirks.SelfRecovery;
-                s.mass += 80f;
-                s.centerOfMassForward += 0.15f;
+                s.weights.Add(new Weight(100f, 0f, 0.5f, 1.95f));
             }),
             new ModSpec(ModKind.StrippedInterior, "Stripped interior", 140, s =>
             {
-                s.mass -= 250f;
+                s.weights.Add(new Weight(-250f, 0f, 0.6f, -0.3f));
                 s.maxSpeed *= 1.08f;
                 s.damageMultiplier *= 1.5f;
             }),
@@ -140,6 +139,7 @@ namespace Downhill.Rules.Garage
             {
                 s.maxSpeed *= 1.6f;
                 s.motorForce *= 2f;
+                s.weights.Add(new Weight(120f, 0f, 1f, -1.7f));
                 s.quirks |= CarQuirks.RocketMisfires;
             }, cursed: true),
         };

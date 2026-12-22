@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Downhill.Rules.Garage
 {
@@ -34,8 +35,11 @@ namespace Downhill.Rules.Garage
         public float highSpeedSteerAngle = 10f;
         public float steerSpeed = 5f;
 
-        /// <summary>CarController.centerOfMass.z. Positive is toward the nose.</summary>
-        public float centerOfMassForward = 0f;
+        /// <summary>
+        /// Heavy things the mods add or take out, and where. `mass` and `centerOfMassHeight` above are the
+        /// car without them. Glue passes each one to CarLoad, which works out the balance.
+        /// </summary>
+        public List<Weight> weights = new List<Weight>();
 
         // Same names as CarDamage.
         public float damageMultiplier = 1f;
@@ -56,6 +60,14 @@ namespace Downhill.Rules.Garage
 
         public CarQuirks quirks;
 
-        public CarBuildStats Copy() => (CarBuildStats)MemberwiseClone();
+        /// <summary>The build's mass and balance with its mods and no cargo.</summary>
+        public LoadBalance Balance() => LoadBalance.Combine(new LoadBalance { mass = mass, y = centerOfMassHeight }, weights);
+
+        public CarBuildStats Copy()
+        {
+            var copy = (CarBuildStats)MemberwiseClone();
+            copy.weights = new List<Weight>(weights);
+            return copy;
+        }
     }
 }

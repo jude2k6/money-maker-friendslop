@@ -54,7 +54,7 @@ Online, use any gamepad, WASD or the arrow keys. In split-screen, the first game
 | Tie or untie the tow rope | E | Right Shift |
 | Flip upright | R | Backspace |
 
-Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F9 repairs everything, F1 hides the help, F10 opens the tuning panel and F11 opens the Controls screen. The F-keys and Escape can't be rebound.
+Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel and F11 opens the Controls screen. The F-keys and Escape can't be rebound.
 
 **Tuning:** press F10 in play mode, or in a Linux build, for sliders covering handling and the tow rope. Changes apply live to every car. **Save** writes `~/.config/unity3d/DefaultCompany/money-maker-friendslop/CarTuning.json`, and in the editor also `Assets/Settings/CarTuning.json`. The scene builder bakes that file into the car prefab, and so does **Downhill > Apply Saved Tuning To Car Prefab**.
 
@@ -64,6 +64,7 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 
 - `CarController`: arcade raycast suspension. Damage in `CarDamageState` is read every physics tick: a bent axle adds toe so the car pulls and crabs, jammed steering weakens one direction, faded brakes are worst nose-down, and loose wheels wobble. A loose wheel can be knocked off and becomes a physics object. Input arrives as a `CarInputState` struct from the keyboard or the network. On network clients `Simulate` is off, and the car only shows what the host sends.
 - `CarDamage`: turns collision impulses into damage based on which corner was hit. `damageMultiplier` and `axleResistance` are hooks for mods such as the stripped interior and reinforced axles.
+- `CarLoad`: adds up the weight and position of everything on the car (mods and strapped cargo) and moves its mass, balance point and inertia to match, so heavy loads make it sag, nosedive or tip. The sums are in `Rules/Core/LoadBalance.cs`. Mod weights are set in `GarageConfig`, but mods aren't connected to the cars yet, so only the F8 test loads use it. The overlay shows the front/rear and left/right split.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
 - `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage and the tow rope back to clients and tints each player's car a different colour.
 - `Controls/`: driving input. `DriverProfile` builds each player's Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, with a required flag next to each). `ControlBindings` holds the three profiles (Player 1, Player 2, Online) and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.

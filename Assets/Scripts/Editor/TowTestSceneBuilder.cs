@@ -127,9 +127,9 @@ namespace Downhill.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Terrain terrain = BuildEnvironment(mountain, mats);
 
-            CarController p1 = SpawnCar(prefab, terrain, "Player1", 20f, 0f, mats.red);
-            CarController p2 = SpawnCar(prefab, terrain, "Player2", 12f, 3f, mats.blue);
-            CarController wreck = SpawnCar(prefab, terrain, "Wreck", 150f, 4f, mats.rust);
+            CarController p1 = SpawnCar(prefab, terrain, "Player1", 20f, 0f, new Color(0.75f, 0.15f, 0.12f));
+            CarController p2 = SpawnCar(prefab, terrain, "Player2", 12f, 3f, new Color(0.15f, 0.35f, 0.75f));
+            CarController wreck = SpawnCar(prefab, terrain, "Wreck", 150f, 4f, new Color(0.45f, 0.3f, 0.18f));
 
             // Each player gets a keyboard half and a gamepad: the first gamepad for P1, the second for P2.
             var in1 = p1.gameObject.AddComponent<LocalCarInput>();
@@ -249,6 +249,9 @@ namespace Downhill.EditorTools
         {
             var root = new GameObject("Props").transform;
             var rng = new System.Random(1234);
+            var looks = new System.Random(5678); // separate, so changing the models never moves the props
+            string[] treeModels = { "TreePineA", "TreePineA", "TreePineB", "TreePineB", "TreeRound", "TreeDead" };
+            string[] boulderModels = { "BoulderA", "BoulderB", "BoulderC" };
 
             // Tree lines: tight slaloms off the trail.
             var trees = new GameObject("Trees").transform;
@@ -269,6 +272,13 @@ namespace Downhill.EditorTools
                 trunk.transform.position = GroundPoint(terrain, x, z) + Vector3.up * (h - 0.3f);
                 trunk.GetComponent<Renderer>().sharedMaterial = mats.bark;
                 trunk.isStatic = true;
+
+                var model = Models.Add("Scenery/" + treeModels[looks.Next(treeModels.Length)], trees);
+                if (model == null) continue;
+                Models.HideShape(trunk);
+                model.transform.SetPositionAndRotation(GroundPoint(terrain, x, z), RandomYaw(looks));
+                model.transform.localScale = Vector3.one * (h / 4f); // h runs from 3 to 5
+                Models.SetStatic(model);
             }
 
             // A jump on the trail and a few boulders.
@@ -286,8 +296,17 @@ namespace Downhill.EditorTools
                 rock.transform.position = GroundPoint(terrain, x, z);
                 rock.GetComponent<Renderer>().sharedMaterial = mats.rock;
                 rock.isStatic = true;
+
+                var model = Models.Add("Scenery/" + boulderModels[looks.Next(boulderModels.Length)], root);
+                if (model == null) continue;
+                Models.HideShape(rock);
+                model.transform.SetPositionAndRotation(rock.transform.position, RandomYaw(looks));
+                model.transform.localScale = new Vector3(s, s * 0.7f, s) * 0.5f; // models have radius 1, the sphere has 0.5
+                Models.SetStatic(model);
             }
         }
+
+        static Quaternion RandomYaw(System.Random rng) => Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
 
         static void AddRamp(Terrain terrain, Transform parent, float z, Material mat)
         {
@@ -305,6 +324,12 @@ namespace Downhill.EditorTools
             ramp.transform.position = ground + normal * 0.6f;
             ramp.GetComponent<Renderer>().sharedMaterial = mat;
             ramp.isStatic = true;
+
+            var model = Models.Add("Scenery/Ramp", parent);
+            if (model == null) return;
+            Models.HideShape(ramp);
+            model.transform.SetPositionAndRotation(ground, onSlope);
+            Models.SetStatic(model);
         }
 
         // ---------- Car ----------
@@ -319,12 +344,21 @@ namespace Downhill.EditorTools
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
-            var body = Part(root.transform, "Body", PrimitiveType.Cube, new Vector3(0f, 0.65f, 0f), new Vector3(1.8f, 0.7f, 3.9f), mats.red);
+            var body = Part(root.transform, "Body", PrimitiveType.Cube, new Vector3(0f, 0.65f, 0f), new Vector3(1.8f, 0.7f, 3.9f), mats.paint);
             body.GetComponent<Collider>().sharedMaterial = mats.carBody;
             var cabin = Part(root.transform, "Cabin", PrimitiveType.Cube, new Vector3(0f, 1.25f, -0.3f), new Vector3(1.6f, 0.55f, 1.9f), mats.glass);
             cabin.GetComponent<Collider>().sharedMaterial = mats.carBody;
 
+            // The two boxes stay as the colliders; the model is only for looks.
+            if (Models.Add("Vehicles/JunkCar", root.transform) != null)
+            {
+                Models.HideShape(body);
+                Models.HideShape(cabin);
+            }
+            var paint = root.AddComponent<CarPaint>();
+
             var car = root.AddComponent<CarController>();
+            car.emptyMass = rb.mass;
             string[] names = { "FL", "FR", "RL", "RR" };
             car.wheels = new CarController.Wheel[4];
             for (int i = 0; i < 4; i++)
@@ -337,6 +371,7 @@ namespace Downhill.EditorTools
                 var mesh = Part(pivot, "Mesh", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.7f, 0.125f, 0.7f), mats.tire);
                 mesh.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                 mesh.GetComponent<Collider>().enabled = false; // turned on only if the wheel is knocked off
+                if (Models.Add("Vehicles/Wheel", pivot) != null) Models.HideShape(mesh);
 
                 car.wheels[i] = new CarController.Wheel
                 {
@@ -352,6 +387,7 @@ namespace Downhill.EditorTools
             car.rearHitch = Marker(root.transform, "RearHitch", new Vector3(0f, 0.55f, -2.05f));
 
             root.AddComponent<CarDamage>();
+            root.AddComponent<CarLoad>();
             root.AddComponent<CarHaptics>();
 
             var ropeGo = new GameObject("TowRopeLine");
@@ -377,7 +413,7 @@ namespace Downhill.EditorTools
                 nt.Interpolate = true;
                 root.AddComponent<NetworkRigidbody>();
                 var netCar = root.AddComponent<NetworkCar>();
-                netCar.bodyRenderer = body.GetComponent<Renderer>();
+                netCar.paint = paint;
             }
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
@@ -393,7 +429,7 @@ namespace Downhill.EditorTools
             return prefab;
         }
 
-        static CarController SpawnCar(GameObject prefab, Terrain terrain, string name, float z, float xOffset, Material bodyColor)
+        static CarController SpawnCar(GameObject prefab, Terrain terrain, string name, float z, float xOffset, Color color)
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             go.name = name;
@@ -403,9 +439,9 @@ namespace Downhill.EditorTools
             PrefabUtility.RecordPrefabInstancePropertyModifications(go);
             PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
 
-            var body = go.transform.Find("Body").GetComponent<Renderer>();
-            body.sharedMaterial = bodyColor;
-            PrefabUtility.RecordPrefabInstancePropertyModifications(body);
+            var paint = go.GetComponent<CarPaint>();
+            paint.Color = color;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(paint);
             return go.GetComponent<CarController>();
         }
 
@@ -475,9 +511,7 @@ namespace Downhill.EditorTools
 
         class Materials
         {
-            public readonly Material red = Mat("CarRed", new Color(0.75f, 0.15f, 0.12f));
-            public readonly Material blue = Mat("CarBlue", new Color(0.15f, 0.35f, 0.75f));
-            public readonly Material rust = Mat("CarRust", new Color(0.45f, 0.3f, 0.18f));
+            public readonly Material paint = Mat(CarPaint.MaterialName, new Color(0.75f, 0.15f, 0.12f));
             public readonly Material glass = Mat("Glass", new Color(0.6f, 0.75f, 0.8f));
             public readonly Material tire = Mat("Tire", new Color(0.08f, 0.08f, 0.08f));
             public readonly Material rope = Mat("Rope", new Color(0.9f, 0.75f, 0.2f));

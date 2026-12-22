@@ -61,6 +61,8 @@ namespace Downhill.Cars
 
         [Header("Feel")]
         public Vector3 centerOfMass = new Vector3(0f, 0.15f, 0f);
+        [Tooltip("Mass in kg with nothing added. CarLoad puts mods and cargo on top.")]
+        public float emptyMass = 1200f;
         [Tooltip("Rotation from input while airborne, rad/s^2.")]
         public float airControl = 2.5f;
         [Tooltip("Extra push into the ground per m/s of speed, m/s^2.")]

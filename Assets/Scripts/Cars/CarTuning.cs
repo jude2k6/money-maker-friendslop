@@ -56,7 +56,7 @@ namespace Downhill.Cars
         {
             var t = new CarTuning
             {
-                mass = car.GetComponent<Rigidbody>().mass,
+                mass = car.emptyMass,
                 centerOfMassHeight = car.centerOfMass.y,
                 restLength = car.restLength,
                 springStiffness = car.springStiffness,
@@ -91,9 +91,10 @@ namespace Downhill.Cars
         public void ApplyTo(CarController car)
         {
             var body = car.GetComponent<Rigidbody>();
-            body.mass = mass;
+            car.emptyMass = mass;
             car.centerOfMass = new Vector3(car.centerOfMass.x, centerOfMassHeight, car.centerOfMass.z);
-            if (Application.isPlaying) body.centerOfMass = car.centerOfMass;
+            if (Application.isPlaying && car.TryGetComponent(out CarLoad load)) load.Refresh();
+            else body.mass = mass;
 
             car.restLength = restLength;
             car.springStiffness = springStiffness;

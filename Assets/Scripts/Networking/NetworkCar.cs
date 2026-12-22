@@ -22,8 +22,8 @@ namespace Downhill.Networking
     public class NetworkCar : NetworkBehaviour
     {
         public LocalCarInput.Scheme scheme = LocalCarInput.Scheme.Both;
-        [Tooltip("Tinted per player so the crew can tell cars apart.")]
-        public Renderer bodyRenderer;
+        [Tooltip("Coloured per player so the crew can tell cars apart.")]
+        public CarPaint paint;
         public Color[] playerColors =
         {
             new Color(0.75f, 0.15f, 0.12f), new Color(0.15f, 0.35f, 0.75f),
@@ -129,14 +129,11 @@ namespace Downhill.Networking
                 ApplyTowVisual();
             }
 
-            if (bodyRenderer != null)
+            if (paint != null)
             {
-                var block = new MaterialPropertyBlock();
-                Color c = NetworkObject.IsPlayerObject && playerColors.Length > 0
+                paint.Color = NetworkObject.IsPlayerObject && playerColors.Length > 0
                     ? playerColors[(int)(OwnerClientId % (ulong)playerColors.Length)]
                     : unownedColor;
-                block.SetColor("_Color", c);
-                bodyRenderer.SetPropertyBlock(block);
             }
 
             if (haptics != null)

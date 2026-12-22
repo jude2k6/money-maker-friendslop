@@ -116,13 +116,16 @@ static class GarageTests
                 foreach (var b in config.mods.Where(m => m != a))
                 {
                     var one = StatsOf(w, a.kind, b.kind);
-                    sane &= one.mass > 500f && one.restLength > 0.2f && one.cargoCapacity >= 1 && one.springDamping > 0f
-                            && one.mass * 9.81f / 4f / one.springStiffness < one.restLength;
+                    sane &= one.Balance().mass > 500f && one.restLength > 0.2f && one.cargoCapacity >= 1 && one.springDamping > 0f
+                            && AxlesHold(one);
                     orderFree &= JsonSerializer.Serialize(one, Fields) == JsonSerializer.Serialize(StatsOf(w, b.kind, a.kind), Fields);
                 }
         Check(sane, "every build can hold its own weight on its springs");
         Check(orderFree, "which slot a mod is in doesn't matter");
-        Check(stock.mass == 1200f, "working out a build leaves the stock numbers alone");
+        Check(StatsOf(Wheelbase.Medium, ModKind.RearBallast).Balance().z < -0.2f && StatsOf(Wheelbase.Medium, ModKind.FrontBallast).Balance().z > 0.2f,
+            "ballast moves the balance to its own end");
+        Check(Math.Abs(StatsOf(Wheelbase.Medium, ModKind.RearBallast, ModKind.FrontBallast).Balance().z) < 0.01f, "ballast at both ends evens out");
+        Check(stock.weights.Count == 0 && stock.mass == 1200f, "working out a build leaves the stock numbers alone");
         Check(StatsOf(Wheelbase.Medium, ModKind.RocketBooster, ModKind.CargoRack).quirks == (CarQuirks.RocketMisfires | CarQuirks.CargoSnags), "quirks from both mods are kept");
 
         Fresh(10);
@@ -143,6 +146,14 @@ static class GarageTests
         return rules.Stats(p, new CarBuildStats());
     }
 
+    /// <summary>Neither axle's springs bottom out at rest, wherever the mods put the weight.</summary>
+    static bool AxlesHold(CarBuildStats s)
+    {
+        var b = s.Balance();
+        float front = b.FrontShare(s.wheelbase / 2, -s.wheelbase / 2);
+        return b.mass * Math.Max(front, 1 - front) * 9.81f / 2f / s.springStiffness < s.restLength && front > 0.2f && front < 0.8f;
+    }
+
     /// <summary>Compares only stats with a clear good direction.</summary>
     static void Compare(CarBuildStats from, CarBuildStats to, out bool better, out bool worse)
     {
@@ -153,7 +164,7 @@ static class GarageTests
             to.maxSteerAngle - from.maxSteerAngle, to.steerSpeed - from.steerSpeed, to.rolloverResistance - from.rolloverResistance,
             to.restLength - from.restLength, to.springDamping - from.springDamping, to.axleResistance - from.axleResistance,
             to.towStrength - from.towStrength, to.cargoCapacity - from.cargoCapacity,
-            from.damageMultiplier - to.damageMultiplier, from.mass - to.mass, from.centerOfMassForward - to.centerOfMassForward,
+            from.damageMultiplier - to.damageMultiplier, from.Balance().mass - to.Balance().mass, from.Balance().z - to.Balance().z, from.Balance().y - to.Balance().y,
             to.quirks.HasFlag(CarQuirks.SelfRecovery) ? 1 : 0,
             to.quirks.HasFlag(CarQuirks.RocketMisfires) || to.quirks.HasFlag(CarQuirks.CargoSnags) ? -1 : 0,
         };

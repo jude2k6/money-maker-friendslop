@@ -47,7 +47,10 @@ Last updated: 2026-12-22
 
 - [ ] Host object that owns `RunState` and the garages, syncs them to clients and keeps loaner state the same in both
 - [ ] Player ids that survive a reconnect
-- [ ] Apply `CarBuildStats` to the car, and copy damage between `CarDamageState` and `CarDamageSummary`
+- [x] Weight distribution: `CarLoad` and `LoadBalance` (compiles, sums tested, not run yet)
+- [ ] Playtest the F8 test loads: can you feel where the weight is?
+- [ ] Pass mod weights and strapped cargo to `CarLoad`
+- [ ] Apply the other `CarBuildStats` to the car, and copy damage between `CarDamageState` and `CarDamageSummary`
 - [ ] Build Unity terrain and props from `MountainLayout`, one terrain per stage
 - [ ] Make the modifiers do something: fog, ice, night, rockslides, logging truck
 - [ ] Set par and storm times from each generated stage's `DriveSeconds` (they are fixed placeholders now)
