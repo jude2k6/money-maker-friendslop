@@ -110,6 +110,14 @@ Sources:
 - The model is taken out of the walker while limp, because moving a parent drags the tumbling bodies with it.
 - `CarController.Driverless` makes a car ignore all driver input. It is the one place that is checked.
 
+## Cargo in the world
+
+- **Held cargo isn't parented to its holder.** Netcode only lets a network object be the child of another network object, and a Rigidbody under a Rigidbody misbehaves. Instead its collider and physics go off and every machine places it on its own copy of the holder each frame. That also hides lag between the two.
+- So stowed cargo can't catch on branches or be hit directly: it takes the car's knocks, through `CarDamage.Impact`. Its weight reaches the car through `CarLoad`.
+- **The host owns all cargo**, even while a client carries it. Picking up is a button press on the player's `NetworkWalker`, and `NetworkCargo` syncs the holder and place together.
+- `CarCargo` remembers the car's speed from before each physics step, so cargo shaken off flies on at the speed the car had before it hit.
+- Cargo for two cars (the log and sofa) can't be picked up yet.
+
 ## Models and paint
 
 - **Export axes:** `kit.py` builds in FBX axes and exports with `use_space_transform=False`. Blender's own axis conversion twisted parts nested two or more deep.
@@ -136,7 +144,7 @@ Sources:
 
 ## Not done yet
 
-- Cargo in the world, and carrying, sleds, being dragged and voice on foot. The economy, garage and mountain rules exist but aren't connected to the game.
+- Cargo strapped between two cars, sleds, being dragged and voice on foot. The economy, garage and mountain rules exist but aren't connected to the game.
 - Smashed windshield and lost mods from the damage table, and any driving effect from a loose door.
 - Applying wheelbases and mods to the car.
 - Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.

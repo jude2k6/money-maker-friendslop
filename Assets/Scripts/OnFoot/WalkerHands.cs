@@ -1,0 +1,142 @@
+using System.Collections.Generic;
+using Downhill.Cargo;
+using UnityEngine;
+
+namespace Downhill.OnFoot
+{
+    /// <summary>
+    /// What a player on foot does with the Use button: get in, or pick up, stow and put down cargo, one item at a
+    /// time. The same choice makes the prompt on the player's screen and the action on the host, so they agree.
+    /// PlayerWalker adds it.
+    /// </summary>
+    public class WalkerHands : MonoBehaviour
+    {
+        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown }
+
+        [Tooltip("How far away cargo can be picked up from, metres.")]
+        public float reach = 1.2f;
+
+        /// <summary>The item in their arms. Set by WorldCargo.</summary>
+        public WorldCargo Held { get; internal set; }
+        /// <summary>Share of normal speed they can walk at.</summary>
+        public float SpeedShare => Held != null ? CarryMath.SpeedShare(Held.Type.weightKg) : 1f;
+
+        static readonly List<Collider> found = new List<Collider>();
+        PlayerWalker walker;
+
+        void Awake() => walker = GetComponent<PlayerWalker>();
+
+        /// <summary>What pressing Use would do now, to which item, and where on the car.</summary>
+        public Action Next(out WorldCargo cargo, out int slot)
+        {
+            cargo = Held;
+            slot = 0;
+            if (walker.Limp) return Action.None;
+            var boarding = walker.Car;
+            bool atCar = boarding != null && boarding.CanReach(walker);
+            CarCargo stowage = null;
+            if (atCar) boarding.TryGetComponent(out stowage);
+
+            if (Held != null)
+                return stowage != null && stowage.Find(full: false, transform.position, out slot) ? Action.Stow : Action.PutDown;
+
+            var best = Action.None;
+            float rank = float.MaxValue;
+            if (atCar)
+            {
+                best = Action.GetIn;
+                if (stowage != null && stowage.IsAtBack(transform.position) && stowage.Find(full: true, transform.position, out slot))
+                {
+                    best = Action.Unload;
+                    cargo = stowage.At(slot);
+                }
+                boarding.GetComponentsInChildren(found);
+                foreach (var c in found)
+                    if (c.enabled && !c.isTrigger) rank = Mathf.Min(rank, Rank(c, out _));
+            }
+            foreach (var other in WorldCargo.All)
+            {
+                if (!other.IsLoose || other.Type.twoCar) continue; // too big for one person
+                float r = Rank(other.Box, out float gap);
+                if (gap > reach || r >= rank) continue;
+                rank = r;
+                best = Action.PickUp;
+                cargo = other;
+            }
+            return best;
+        }
+
+        /// <summary>How little they seem to want this thing, going by how near it is and which way they face.</summary>
+        float Rank(Collider thing, out float gap)
+        {
+            // From the part of the body level with it, so things on the ground don't count as further away.
+            Vector3 from = transform.position;
+            from.y = Mathf.Clamp(thing.bounds.center.y, from.y + 0.2f, from.y + 1.4f);
+            Vector3 to = thing.ClosestPoint(from) - from;
+            gap = to.magnitude;
+            return CarryMath.Rank(gap, gap > 0.01f ? Vector3.Dot(to / gap, transform.forward) : 1f);
+        }
+
+        /// <summary>Does it. True if they got in the car, which removes them.</summary>
+        public bool Use()
+        {
+            switch (Next(out var cargo, out int slot))
+            {
+                case Action.GetIn: walker.Car.GetIn(); return true;
+                case Action.PickUp:
+                case Action.Unload: cargo.PutInHands(this); break;
+                case Action.Stow: cargo.PutOnCar(walker.Car.GetComponent<CarCargo>(), slot); break;
+                case Action.PutDown: PutDown(); break;
+            }
+            return false;
+        }
+
+        /// <summary>Lets go of whatever they hold, for when they are knocked over.</summary>
+        public void Drop(Vector3 velocity)
+        {
+            if (Held != null) Held.Release(velocity);
+        }
+
+        /// <summary>Stands it on the ground in front of them, or beside or behind if there's no room. Keeps hold if there's none anywhere.</summary>
+        void PutDown()
+        {
+            Vector3 half = Held.Box.size * 0.5f;
+            for (int turn = 0; turn < 4; turn++)
+            {
+                Vector3 way = Quaternion.Euler(0f, turn == 0 ? 0f : turn == 1 ? 90f : turn == 2 ? -90f : 180f, 0f) * transform.forward;
+                float away = 0.4f + (turn == 0 || turn == 3 ? half.z : half.x);
+                Vector3 above = transform.position + way * away + Vector3.up * 1.3f;
+                if (!Physics.Raycast(above, Vector3.down, out var hit, 2.6f, ~0, QueryTriggerInteraction.Ignore)) continue;
+
+                Quaternion flat = Quaternion.FromToRotation(Vector3.up, hit.normal) * transform.rotation;
+                Vector3 foot = hit.point + hit.normal * 0.08f; // clear of bumps
+                Vector3 middle = foot + hit.normal * half.y;
+                if (Physics.CheckBox(middle, half - Vector3.one * 0.03f, flat, ~0, QueryTriggerInteraction.Ignore)) continue;
+                // Not through a wall.
+                if (Physics.Linecast(transform.position + Vector3.up, middle, ~0, QueryTriggerInteraction.Ignore)) continue;
+
+                Vector3 moving = hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(hit.point) : Vector3.zero;
+                Held.Release(foot - flat * Held.Foot, flat, moving);
+                return;
+            }
+        }
+
+        /// <summary>Where the bottom of an item goes while it is carried, in the walker's space.</summary>
+        public Vector3 HoldPoint(WorldCargo cargo) =>
+            new Vector3(0f, CarryMath.HoldHeight(cargo.Box.size.y), 0.25f + cargo.Box.size.z * 0.5f);
+
+        /// <summary>What Use would do, in words for the player. Null for nothing.</summary>
+        public string Prompt()
+        {
+            switch (Next(out var cargo, out int slot))
+            {
+                case Action.GetIn: return "get in";
+                case Action.PickUp: return "pick up " + cargo.Describe();
+                case Action.Unload: return "unload " + cargo.Describe();
+                case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().slots[slot].name;
+                case Action.PutDown: return "put down " + cargo.Describe();
+                default: return null;
+            }
+        }
+    }
+}

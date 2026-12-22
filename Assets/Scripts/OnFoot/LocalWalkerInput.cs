@@ -22,7 +22,6 @@ namespace Downhill.OnFoot
         public float recentreSpeed = 100f;
 
         PlayerWalker walker;
-        CarController car;
         FollowCamera chase;
         LocalCarInput.Scheme keys;
         int gamepadSlot;
@@ -36,7 +35,6 @@ namespace Downhill.OnFoot
         public void Begin(CarController from, LocalCarInput.Scheme scheme, int slot, Action<WalkInputState> send)
         {
             walker = GetComponent<PlayerWalker>();
-            car = from;
             keys = scheme;
             gamepadSlot = slot;
             this.send = send;
@@ -109,11 +107,12 @@ namespace Downhill.OnFoot
 
         void OnGUI()
         {
-            if (view == null || car == null || walker.Limp || !car.TryGetComponent(out CarBoarding boarding) || !boarding.CanReach(walker)) return;
+            string prompt = view != null ? walker.Hands.Prompt() : null;
+            if (prompt == null) return;
             Rect area = view.GetComponent<Camera>().pixelRect;
             var style = new GUIStyle(GUI.skin.box) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
             // Screen space counts up from the bottom, and the GUI down from the top.
-            GUI.Box(new Rect(area.center.x - 110f, Screen.height - area.yMin - area.height * 0.25f, 220f, 30f), $"{DriverControls.UseHelp(keys)}: get in", style);
+            GUI.Box(new Rect(area.center.x - 170f, Screen.height - area.yMin - area.height * 0.25f, 340f, 30f), $"{DriverControls.UseHelp(keys)}: {prompt}", style);
         }
     }
 }

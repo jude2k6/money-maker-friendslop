@@ -13,7 +13,7 @@ namespace Downhill.OnFoot
         public float moveX, moveZ;
         /// <summary>One-shot.</summary>
         public bool jumpPressed;
-        /// <summary>One-shot: get in the car.</summary>
+        /// <summary>One-shot: get in the car, or pick up, stow or put down cargo. See WalkerHands.</summary>
         public bool usePressed;
     }
 

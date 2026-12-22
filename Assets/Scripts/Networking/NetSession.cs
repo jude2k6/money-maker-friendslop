@@ -24,6 +24,9 @@ namespace Downhill.Networking
         public Transform wreckPoint;
         [Tooltip("Spawned when a player gets out of their car.")]
         public GameObject walkerPrefab;
+        [Tooltip("Cargo the host puts out at the start, one for each cargo point.")]
+        public GameObject[] cargoPrefabs = new GameObject[0];
+        public Transform[] cargoPoints = new Transform[0];
         public string address = "127.0.0.1";
         public ushort port = 7777;
         [Tooltip("Scene the menu's split-screen button loads.")]
@@ -46,6 +49,7 @@ namespace Downhill.Networking
         {
             net.ConnectionApprovalCallback = Approve;
             if (walkerPrefab != null) net.AddNetworkPrefab(walkerPrefab); // before starting, on every machine
+            foreach (var prefab in cargoPrefabs) net.AddNetworkPrefab(prefab);
             net.OnServerStarted += OnServerStarted;
             net.OnClientDisconnectCallback += OnClientDisconnect;
 
@@ -130,8 +134,15 @@ namespace Downhill.Networking
             return spawnPoints[nextSpawn++ % spawnPoints.Length]; // all crowded: best effort
         }
 
+        void SpawnCargo()
+        {
+            for (int i = 0; i < cargoPrefabs.Length && i < cargoPoints.Length; i++)
+                Instantiate(cargoPrefabs[i], cargoPoints[i].position, cargoPoints[i].rotation).GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
+        }
+
         void OnServerStarted()
         {
+            SpawnCargo();
             if (wreckPoint == null || net.NetworkConfig.PlayerPrefab == null) return;
 
             var wreck = Instantiate(net.NetworkConfig.PlayerPrefab, wreckPoint.position, wreckPoint.rotation);

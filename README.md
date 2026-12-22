@@ -40,7 +40,7 @@ The game is host-authoritative. The host simulates every car, including both end
 | Flip upright | Y |
 | Lights on or off | RB |
 | CB radio (hold to talk) | LB |
-| Get out of the car, or back in when close to it | B |
+| Get out of the car, or back in when close to it. On foot, also pick up, stow and put down cargo | B |
 | On foot | Left stick walks, right stick looks round, A jumps |
 
 Online, use any gamepad, WASD or the arrow keys. In split-screen, the first gamepad drives Player 1 and the second drives Player 2, alongside the keyboard keys below.
@@ -64,6 +64,8 @@ Online, use any gamepad, WASD or the arrow keys. In split-screen, the first game
 
 **On foot:** the camera swings back behind you if you don't look round for 3 seconds, which is how Player 2 turns it on the keyboard. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can only get into your own car.
 
+**Cargo:** five items wait beside the trail just below the start: a crate, a box of china, a fridge, a wedding cake and a piano. On foot, the same button that gets you in the car (F, Enter or B) picks up the nearest one, and a prompt says what it will do. You carry one item at a time, the heavier the slower, and drop it if you are knocked over. With your arms full, press it at your own car to stow the item: on the boot lid if you stand behind the car, or on the roof from anywhere else. Each holds one item. Away from the car, or if it is full, you put the item down. To unload, stand behind the car with empty arms. Hard knocks lower an item's condition, and a hard crash shakes it off the car, the roof first. You can't get in while carrying something.
+
 Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel, F11 opens the Controls screen and F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
 
 **Tuning:** press F10 in play mode, or in a Linux build, for sliders covering handling and the tow rope. Changes apply live to every car. **Save** writes `~/.config/unity3d/DefaultCompany/money-maker-friendslop/CarTuning.json`, and in the editor also `Assets/Settings/CarTuning.json`. The scene builder bakes that file into the car prefab, and so does **Downhill > Apply Saved Tuning To Car Prefab**.
@@ -74,10 +76,12 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 
 - `CarController`: arcade raycast suspension. Damage in `CarDamageState` is read every physics tick: a bent axle adds toe so the car pulls and crabs, jammed steering weakens one direction, faded brakes are worst nose-down, and loose wheels wobble. A loose wheel can be knocked off and becomes a physics object. Input arrives as a `CarInputState` struct from the keyboard or the network. On network clients `Simulate` is off, and the car only shows what the host sends.
 - `CarDamage`: turns collision impulses into damage based on which corner was hit. `damageMultiplier` and `axleResistance` are hooks for mods such as the stripped interior and reinforced axles.
-- `CarLoad`: adds up the weight and position of everything on the car (mods and strapped cargo) and moves its mass, balance point and inertia to match, so heavy loads make it sag, nosedive or tip. The sums are in `Rules/Core/LoadBalance.cs`. Mod weights are set in `GarageConfig`, but mods aren't connected to the cars yet, so only the F8 test loads use it. The overlay shows the front/rear and left/right split.
+- `CarLoad`: adds up the weight and position of everything on the car (mods and strapped cargo) and moves its mass, balance point and inertia to match, so heavy loads make it sag, nosedive or tip. The sums are in `Rules/Core/LoadBalance.cs`. Mod weights are set in `GarageConfig`, but mods aren't connected to the cars yet, so only stowed cargo and the F8 test loads use it. The overlay shows the front/rear and left/right split.
 - `CarAnimator`: turns the steering wheel, whips the aerial about and swings any doors, bonnet, boot or bumpers a crash has knocked loose. `CarPanelHits` decides which ones a hit springs. It is only for looks: each machine works out the swinging from how the car moves, and only which panels are loose is synced. Repairing shuts them.
 - `CarDriver`: sits a player in the car, in their own colour, with hands on the wheel and feet on the pedals. They get thrown about, reach for the hand mic to talk on the CB, and scream if the car is in the air for long.
 - `OnFoot/`: `CarBoarding` gets the driver out and back in. `PlayerWalker` is the player outside: a 75 kg capsule, so cars shove it, it can ride on a roof, and a hard knock or a long drop makes it a ragdoll until it gets up. `LocalWalkerInput` reads the controls and turns the camera. The sums are in `WalkMath`, with tests.
+- `Cargo/`: `WorldCargo` is an item in the world, loose, carried or stowed. `CarCargo` is the boot and roof of a car. `OnFoot/WalkerHands` decides what the Use button does, for both the prompt and the action. How much a knock hurts is in `Rules/Economy/CargoImpact.cs`, and carrying speeds are in `OnFoot/CarryMath.cs`, both with tests.
+- `NetworkCargo`: tells clients who holds an item and what condition it is in. The host spawns the cargo and simulates it.
 - `NetworkWalker`: does for a player on foot what `NetworkCar` does for a car. The host spawns it when they get out and removes it when they get in.
 - `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
 - `Radio/`: the CB. Hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In split-screen the button only clicks, since you're in the same room. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down.
@@ -90,7 +94,7 @@ Debug keys, which apply to Player 1's car: F2 and F3 bend the axle left or right
 
 ## Game rules
 
-`Assets/Scripts/Rules/` holds the rules of the full game as plain C# with no Unity code, so they are tested by `Tools/run-tests.sh`. Nothing in the game uses them yet.
+`Assets/Scripts/Rules/` holds the rules of the full game as plain C# with no Unity code, so they are tested by `Tools/run-tests.sh`. The cargo in the test scenes uses `CargoItem` and `CargoImpact`. Nothing in the game uses the rest yet.
 
 - `Core/`: `Wallet`, and `SeededRandom`, which gives the same numbers on every machine.
 - `Economy/`: `RunState` is one run, from the first garage to winning or being fired. The host calls `Tick` and passes player requests to its `Try...` methods. `MountainLedger` does the quota and payout sums. Numbers are in `EconomyConfig`.
@@ -109,7 +113,7 @@ The low-poly models in `Assets/Art/Models` are generated by the Python scripts i
 - **Downhill > Build Model Gallery** lays every model out in one scene. Press Play there to swing every joint through its range. The last row shows players, animals, the campfire, and shaken cargo and loaner cars moving as they do in the game.
 - Moving parts are separate solid pieces with joints, not skinned meshes. A script sets them with `joints=[turn("y", -70, 0)]`, and in Unity each becomes a `ModelJoint` with named limits: `SetAmount(1)` goes to the high limit and `SetAmount(-1)` to the low one. The Goat, Cow and Pig share one skeleton. Their front shins fold with +1 and rear shins with -1.
 - `PlayerAnimator` moves the player: standing, walking, running, carrying, falling, talking and sitting. On foot it picks the walk or run from how fast the object moves. `PlayerRagdoll` makes them go limp and get up again, and `AnimalAnimator` does the goat, cow and pig.
-- `RattleAnimator` shakes the loose parts of any model with joints as it is thrown about, such as cake tiers, the golf cart's canopy or the hearse's coffin. `CampfireAnimator` flickers the campfire. Nothing outside the gallery uses either yet, because cargo, loaners and camps aren't in the game.
+- `RattleAnimator` shakes the loose parts of any model with joints as it is thrown about, such as cake tiers, the golf cart's canopy or the hearse's coffin. `CampfireAnimator` flickers the campfire. Outside the gallery only cargo uses them so far, because loaners and camps aren't in the game.
 - Order matters for a few: slide the Hearse's Coffin fully in before shutting its Tailgate, set all six Shack roller door slats to the same amount, and keep the doors shut when the roll cage is fitted.
 - The test scenes use the junk car, wheel, tree, boulder and ramp models. Colliders are still plain shapes, and a missing model falls back to one.
 - The game recolours the materials called `Paint` (the body) and `Paint_Bonnet`, `Paint_Roof`, `Paint_LeftDoor` and so on. Each panel has a default colour, which for most is the player's own. `CarPaint.Job` can give any panel its own colour, but nothing in the game sets it yet.

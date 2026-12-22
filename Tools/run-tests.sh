@@ -27,6 +27,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Animation/Swing.cs"
   "$ROOT/Assets/Scripts/Animation/PlayerPose.cs"
   "$ROOT/Assets/Scripts/OnFoot/WalkMath.cs"
+  "$ROOT/Assets/Scripts/OnFoot/CarryMath.cs"
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
 )
