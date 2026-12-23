@@ -593,6 +593,7 @@ namespace Downhill.EditorTools
             var root = new GameObject("RunNet");
             root.AddComponent<NetworkObject>();
             root.AddComponent<NetworkRun>();
+            root.AddComponent<NetworkMountainLife>();
             return SavePrefab(root, path, network: true);
         }
 

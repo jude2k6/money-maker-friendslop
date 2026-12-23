@@ -2,6 +2,7 @@ using System.Linq;
 using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Debugging;
+using Downhill.Rules.Mountain;
 using Downhill.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -33,6 +34,7 @@ namespace Downhill.EditorTools
             (PropKind.Arch, new[] { "Scenery/CheckpointArch" }),
             (PropKind.Tent, new[] { "Camp/Tent" }),
             (PropKind.Campfire, new[] { "Camp/Campfire" }),
+            (PropKind.CliffFlag, new[] { "Scenery/CliffFlag" }),
         };
 
         [MenuItem("Downhill/Build Mountain Scene")]
@@ -102,12 +104,12 @@ namespace Downhill.EditorTools
             catalogue.groundPhysics = LoadOrMake($"{Folder}/MountainGround.asset", () => new PhysicsMaterial { dynamicFriction = 0.6f, staticFriction = 0.6f, bounciness = 0f });
             catalogue.layers = new[] // in the order of Rules.Mountain.Surface
             {
-                Layer("Trail", new Color(0.55f, 0.43f, 0.3f)),
-                Layer("Grass", new Color(0.36f, 0.56f, 0.25f)),
-                Layer("Scree", new Color(0.62f, 0.6f, 0.56f)),
-                Layer("Trees", new Color(0.18f, 0.32f, 0.16f)),
-                Layer("Cliff", new Color(0.33f, 0.31f, 0.33f)),
+                Layer(Surface.Trail), Layer(Surface.Grass), Layer(Surface.Scree), Layer(Surface.Trees), Layer(Surface.Cliff),
             };
+            catalogue.cover = new[] { Model("Scenery/GrassTuft"), Model("Scenery/ScreeStones"), Model("Scenery/Fern") }; // in the order of CoverKind
+            catalogue.animals = new[] { Model("Rides/Goat"), Model("Rides/Cow"), Model("Rides/Pig") }; // in the order of AnimalKind
+            catalogue.truck = Model("Vehicles/LoggingTruck");
+            catalogue.trailer = Model("Vehicles/LoggingTrailer");
             EditorUtility.SetDirty(catalogue);
             AssetDatabase.SaveAssets();
         }
@@ -119,21 +121,24 @@ namespace Downhill.EditorTools
             return model;
         }
 
-        /// <summary>A checker of two shades, so speed and slope read clearly before there is real art.</summary>
-        static TerrainLayer Layer(string name, Color color)
+        /// <summary>One kind of ground, with the texture GroundPaint makes for it.</summary>
+        static TerrainLayer Layer(Surface surface)
         {
-            var texture = LoadOrMake($"{Folder}/Mountain{name}Checker.asset", () =>
+            // Not the old "Checker" names, so that a project with those gets these instead.
+            var texture = LoadOrMake($"{Folder}/Mountain{surface}Ground.asset", () =>
             {
-                var t = new Texture2D(64, 64, TextureFormat.RGBA32, true);
-                Color dark = color * 0.88f;
-                dark.a = color.a = 0f; // the terrain shader reads alpha as shininess
-                for (int y = 0; y < 64; y++)
-                for (int x = 0; x < 64; x++)
-                    t.SetPixel(x, y, (x / 32 + y / 32) % 2 == 0 ? color : dark);
+                const int size = GroundPaint.Size;
+                var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { anisoLevel = 4 };
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    GroundPaint.Pixel(surface, x, y, out float r, out float g, out float b);
+                    t.SetPixel(x, y, new Color(r, g, b, 0f)); // the terrain shader reads alpha as shininess
+                }
                 t.Apply();
                 return t;
             });
-            return LoadOrMake($"{Folder}/Mountain{name}.terrainlayer", () => new TerrainLayer { diffuseTexture = texture, tileSize = new Vector2(6f, 6f) });
+            return LoadOrMake($"{Folder}/Mountain{surface}Ground.terrainlayer", () => new TerrainLayer { diffuseTexture = texture, tileSize = Vector2.one * GroundPaint.TileSize(surface) });
         }
 
         static T LoadOrMake<T>(string path, System.Func<T> make) where T : Object

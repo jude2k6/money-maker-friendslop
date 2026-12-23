@@ -1,6 +1,7 @@
 using System;
 using Downhill.Animation;
 using Downhill.Cars;
+using Downhill.World;
 using UnityEngine;
 
 namespace Downhill.OnFoot
@@ -51,6 +52,10 @@ namespace Downhill.OnFoot
             ? ragdoll.Hips.position + Vector3.up * 0.4f
             : transform.position + Vector3.up * 1.3f;
 
+        /// <summary>The animal they are on, if any.</summary>
+        public Animal Mount { get; private set; }
+        public bool Riding { get; private set; }
+
         CapsuleCollider capsule;
         PlayerRagdoll ragdoll;
         WalkInputState input;
@@ -91,6 +96,13 @@ namespace Downhill.OnFoot
             bool jump = input.jumpPressed, use = input.usePressed;
             input.jumpPressed = input.usePressed = false;
             if (Limp) { Tumble(); return; }
+            if (Riding && (use || Mount == null)) { GetOff(); return; }
+            if (Riding)
+            {
+                Mount.Steer(input.moveX, input.moveZ, jump, Hands.Held != null ? Hands.Held.Type.weightKg : 0f);
+                SitOnMount();
+                return;
+            }
             if (use && Hands.Use()) return; // got in the car
 
             FindGround();
@@ -166,6 +178,11 @@ namespace Downhill.OnFoot
         public void KnockDown(Vector3 velocity)
         {
             if (Limp || ragdoll == null) return;
+            if (Riding)
+            {
+                LeaveMount();
+                transform.position += Vector3.up * HipHeight; // clear of the animal's back
+            }
             if (Simulate) Hands.Drop(velocity);
             // Loose, so moving this object doesn't drag the tumbling body about.
             capsule.enabled = false;
@@ -223,17 +240,118 @@ namespace Downhill.OnFoot
             capsule.enabled = true;
         }
 
+        // ---------- Riding ----------
+
+        // As well as in LateUpdate, so that cargo they hold finds them in the right place.
+        void Update()
+        {
+            if (Riding && Mount != null) SitOnMount();
+        }
+
+        const float HipHeight = 0.66f;
+
+        /// <summary>Climbs on. The host decides; clients are told, and each sits them on its own copy of the animal.</summary>
+        public void Ride(Animal animal)
+        {
+            if (Limp || animal == null || Mount == animal || Simulate && animal.Rider != null) return;
+            LeaveMount();
+            Mount = animal;
+            Riding = true;
+            animal.Rider = this;
+            capsule.enabled = false; // the animal is what gets hit now
+            Hands.Reshape();
+            if (Simulate)
+            {
+                Body.isKinematic = true;
+                Body.interpolation = RigidbodyInterpolation.None;
+            }
+            if (model != null) model.Seat = animal.Saddle;
+            SitOnMount();
+        }
+
+        /// <summary>Gets off beside the animal, or behind it if there's no room.</summary>
+        public void GetOff()
+        {
+            var animal = Mount;
+            LeaveMount();
+            if (!Simulate || animal == null) return;
+            Vector3 velocity = animal.Body.linearVelocity;
+            float side = animal.Spec.halfWidth + 0.45f, behind = animal.Spec.reach + animal.Spec.halfWidth + 0.5f;
+            Vector3 to = animal.transform.position + Vector3.up * (animal.Spec.height + 0.1f); // on its back, if nowhere else
+            foreach (var spot in new[] { new Vector3(-side, 0f, 0f), new Vector3(side, 0f, 0f), new Vector3(0f, 0f, -behind) })
+            {
+                Vector3 above = animal.transform.TransformPoint(spot) + Vector3.up * 1.2f;
+                if (!Physics.Raycast(above, Vector3.down, out var hit, 2.4f, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore)) continue;
+                Vector3 feet = hit.point + Vector3.up * 0.05f;
+                if (Physics.CheckCapsule(feet + Vector3.up * 0.4f, feet + Vector3.up * 1.3f, 0.27f, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore)) continue;
+                to = feet;
+                break;
+            }
+            transform.position = Body.position = to;
+            Body.linearVelocity = velocity;
+        }
+
+        /// <summary>Stops riding, wherever they are.</summary>
+        void LeaveMount()
+        {
+            if (!Riding) return;
+            Riding = false;
+            if (Mount != null && Mount.Rider == this) Mount.Rider = null;
+            Mount = null;
+            capsule.enabled = true;
+            Hands.Reshape();
+            float yaw = transform.eulerAngles.y;
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f); // the animal may have been on a slope
+            if (Simulate)
+            {
+                Body.rotation = transform.rotation;
+                Body.isKinematic = false;
+                Body.interpolation = RigidbodyInterpolation.Interpolate;
+            }
+            if (model == null) return;
+            model.Seat = null;
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>Moves with the animal, a leg each side, holding on to its neck or to what they carry.</summary>
+        void SitOnMount()
+        {
+            Transform saddle = Mount.Saddle;
+            transform.SetPositionAndRotation(saddle.position - saddle.up * HipHeight, saddle.rotation);
+            if (model == null) return;
+            float leg = Mount.Spec.halfWidth + 0.08f;
+            model.leftFoot = saddle.TransformPoint(new Vector3(-leg, -0.42f, 0.1f));
+            model.rightFoot = saddle.TransformPoint(new Vector3(leg, -0.42f, 0.1f));
+            float reach = 0.13f;
+            Vector3 hold = saddle.TransformPoint(new Vector3(0f, 0.18f, 0.36f));
+            if (Hands.Held != null)
+            {
+                reach = Mathf.Min(0.3f, Hands.Held.Box.size.x * 0.5f);
+                hold = transform.TransformPoint(Hands.HoldPoint(Hands.Held) + new Vector3(0f, Hands.Held.Box.size.y * 0.4f, -Hands.Held.Box.size.z * 0.3f));
+            }
+            model.leftHand = hold - saddle.right * reach;
+            model.rightHand = hold + saddle.right * reach;
+            model.leanRight = 0f;
+            model.lookRight = 0f;
+            model.leanForward = 8f;
+            model.Falling = Simulate && !Mount.Grounded;
+        }
+
         /// <summary>Puts them somewhere else, on their feet and still.</summary>
         public void MoveTo(Vector3 position)
         {
             GetUp();
+            LeaveMount();
             transform.position = Body.position = position;
             Body.linearVelocity = Vector3.zero;
         }
 
         void LateUpdate()
         {
-            if (model == null || Limp) return;
+            if (Riding && Mount == null) GetOff(); // its mountain was taken down
+            if (Riding) SitOnMount();
+            if (model == null || Limp || Riding) return;
             if (!Simulate) FindGround();
             airTime = Grounded ? 0f : airTime + Time.deltaTime;
             model.Falling = airTime > 0.4f;
