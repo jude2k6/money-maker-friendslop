@@ -122,6 +122,15 @@ namespace Downhill.Rules.Garage
 
         // ---------- On the mountain ----------
 
+        /// <summary>Whether a hit wrecks the car for good.</summary>
+        /// <param name="changeInSpeed">In m/s.</param>
+        /// <param name="damageMultiplier">CarDamage's, so a roll cage protects and a stripped interior doesn't.</param>
+        public static bool HitTotals(GarageConfig config, float changeInSpeed, float damageMultiplier) =>
+            changeInSpeed * damageMultiplier >= config.totalledByHit; // false for NaN
+
+        /// <summary>Whether losing a wheel leaves too few to drive on.</summary>
+        public static bool WheelLossTotals(GarageConfig config, int wheelsGone) => wheelsGone >= config.totalledByWheelsLost;
+
         /// <summary>Wears a fitted mod down after a hit. Condition can only fall.</summary>
         public GarageResult WearMod(PlayerGarage player, int modId, float wear)
         {

@@ -339,11 +339,11 @@ namespace Downhill.Rules.Economy
 
         // ---- Internals
 
-        /// <summary>The player, if they are connected and the run is on a mountain. Otherwise null.</summary>
+        /// <summary>The player, if they are connected and the run is on a mountain, last deliveries included. Otherwise null.</summary>
         RunPlayer PlayerOnMountain(int playerId)
         {
             var player = FindPlayer(playerId);
-            return player != null && player.connected && (phase == RunPhase.Driving || phase == RunPhase.AtCamp) ? player : null;
+            return player != null && player.connected && (phase == RunPhase.Driving || phase == RunPhase.AtCamp || phase == RunPhase.QuotaCheck) ? player : null;
         }
 
         /// <summary>The player, if they are connected and have reached the current stop. Otherwise null.</summary>

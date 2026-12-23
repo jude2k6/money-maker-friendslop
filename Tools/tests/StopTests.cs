@@ -1,0 +1,76 @@
+// Tests for reaching a stop on a generated mountain, and for checking that everyone built the same one (Assets/Scripts/Rules/Run).
+using System;
+using System.Linq;
+using Downhill.Rules.Mountain;
+using Downhill.Rules.Run;
+
+static class StopTests
+{
+    static int failures;
+
+    static void Check(bool ok, string what)
+    {
+        Console.WriteLine((ok ? "  pass  " : "  FAIL  ") + what);
+        if (!ok) failures++;
+    }
+
+    public static int Run()
+    {
+        failures = 0;
+        Zones();
+        Agreement();
+        return failures;
+    }
+
+    static void Zones()
+    {
+        Console.WriteLine("Reaching a stop");
+        var layout = MountainGenerator.Build(12345, 1);
+        var zones = Enumerable.Range(0, 4).Select(i => StopZone.Of(layout, i)).ToArray();
+        var camp = zones[1];
+        double middle = (camp.StartZ + camp.EndZ) / 2;
+        Check(!camp.Reached(new MapPoint(camp.X, camp.StartZ - 1)) && camp.Reached(new MapPoint(camp.X, camp.StartZ + 1)), "driving in under the arch is arriving");
+        Check(!camp.Reached(new MapPoint(camp.X + 100, middle)) && camp.Reached(new MapPoint(camp.X + 100, camp.EndZ + 1)), "passing the camp by counts once they are below it");
+        Check(zones.All(z => layout.Trail.Points.Any(z.Contains)), "the trail runs through every stop");
+
+        var above = new MapPoint(camp.X, camp.StartZ - 200);
+        Check(!camp.MustComeBack(above, false) && camp.MustComeBack(above, true), "they may go back up for the others, until everyone is in");
+        Check(camp.MustComeBack(new MapPoint(camp.X, camp.EndZ + 40), false) && !camp.MustComeBack(new MapPoint(camp.X, middle), true), "but may never go on ahead");
+        Check(camp.MustComeBack(new MapPoint(-1900, 4000), true), "someone far off the mountain is fetched");
+
+        bool inside = true, apart = true;
+        foreach (var z in zones)
+        {
+            var spots = Enumerable.Range(0, 4).Select(z.CarSpot).ToArray();
+            var cargo = Enumerable.Range(0, 9).Select(z.CargoSpot).ToArray();
+            inside &= spots.Concat(cargo).All(z.Contains);
+            for (int i = 0; i < 4; i++)
+            for (int j = 0; j < i; j++) apart &= spots[i].DistanceTo(spots[j]) >= 5;
+            apart &= cargo.All(c => spots.All(s => s.DistanceTo(c) > 4));
+        }
+        Check(inside && apart, "cars and cargo are put down inside the camp, clear of each other");
+        // The next stage's ground may not be there yet.
+        Check(Enumerable.Range(1, 3).All(i => Enumerable.Range(0, 4).All(n => zones[i].CarSpot(n).Z < layout.Stages[i - 1].MaxZ)), "and on the ground of the stage they came down");
+    }
+
+    static void Agreement()
+    {
+        Console.WriteLine("Building the same mountain");
+        var a = new MountainAgreement();
+        ulong mine = MountainGenerator.Build(5, 2).Checksum(), other = MountainGenerator.Build(6, 2).Checksum();
+        a.Start(1);
+        a.Report(7, 1, mine);
+        Check(a.Check(7) == MountainMatch.Waiting, "a client who finishes first waits for the host's checksum");
+        a.SetHost(MountainGenerator.Build(5, 2).Checksum());
+        a.Report(8, 1, other);
+        Check(a.Check(7) == MountainMatch.Same && a.Check(8) == MountainMatch.Different && a.Check(9) == MountainMatch.Waiting, "same, different and not heard from are told apart");
+        a.SetReady(7, 1);
+        a.SetReady(8, 1);
+        Check(a.AllReady(new ulong[] { 7 }) && !a.AllReady(new ulong[] { 7, 8 }) && !a.AllReady(new ulong[] { 7, 9 }) && a.AllReady(new ulong[0]), "the team is ready when everyone has the right ground");
+        a.Start(2);
+        a.SetHost(mine);
+        a.Report(8, 1, other);
+        a.SetReady(7, 1);
+        Check(a.Check(8) == MountainMatch.Waiting && !a.AllReady(new ulong[] { 7 }), "late reports about the last mountain are ignored");
+    }
+}

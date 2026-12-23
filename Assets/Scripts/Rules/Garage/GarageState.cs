@@ -28,6 +28,8 @@ namespace Downhill.Rules.Garage
         NothingToRepair,
         SharesDontMatchPrice,
         NotEligibleForLoaner,
+        /// <summary>Cargo too big for one car, which can't be carried yet.</summary>
+        NeedsTwoCars,
     }
 
     /// <summary>One physical mod. The id follows it between cars, sheds and the mountain.</summary>

@@ -7,20 +7,21 @@ using Downhill.Rules.Garage;
 namespace Downhill.Rules.Run
 {
     /// <summary>What a player can ask the host for. Sent by number.</summary>
-    public enum RunRequestKind : byte { Buy, Sell, Fit, Remove, Give, ChangeWheelbase, Repair, TakeLoaner, ChipIn }
+    public enum RunRequestKind : byte { Buy, Sell, Fit, Remove, Give, ChangeWheelbase, Repair, TakeLoaner, ChipIn, PledgeRepair, TakeCargo }
 
     /// <summary>One request. The host fills in who sent it, so nobody can ask in someone else's name.</summary>
     public struct RunRequest
     {
         public RunRequestKind kind;
-        /// <summary>Give: who gets the mod. Repair: whose car. Not used by the rest.</summary>
+        /// <summary>Give: who gets the mod. Repair, PledgeRepair: whose car. Not used by the rest.</summary>
         public int target;
         /// <summary>
         /// Buy: the ModKind. Sell, Fit, Remove, Give: the mod's id. ChangeWheelbase: the Wheelbase.
-        /// Repair: a bit for each RepairPart, or 0 for everything. ChipIn: dollars.
+        /// Repair: a bit for each RepairPart, or 0 for everything. ChipIn: dollars. PledgeRepair: the most to
+        /// pay, or 0 to back out. TakeCargo: the id of an item on the board.
         /// </summary>
         public int a;
-        /// <summary>Fit: the id of the fitted mod to swap out, or 0 for none.</summary>
+        /// <summary>Fit: the id of the fitted mod to swap out, or 0 for none. PledgeRepair: the parts, as Repair's a.</summary>
         public int b;
     }
 
@@ -30,7 +31,7 @@ namespace Downhill.Rules.Run
     /// exceptions are the clock, cargo and style bonuses, which the garage has no part in: use state for those.
     /// While RunState says OwnCar or Loaner, hasLoaner agrees. On foot, hasLoaner says which car was wrecked.
     /// </summary>
-    public sealed class TeamRun
+    public sealed partial class TeamRun
     {
         public readonly RunState state;
         public readonly RunGarage garage;
@@ -93,7 +94,20 @@ namespace Downhill.Rules.Run
         public bool TryDisconnect(int playerId) => Step(() => state.TryDisconnect(playerId));
         public bool TryStartMountain(IEnumerable<double> stageDriveSeconds) => Step(() => state.TryStartMountain(stageDriveSeconds));
         public bool TryLeaveCamp() => Step(state.TryLeaveCamp);
-        public bool TryArrive(int playerId) => Step(() => state.TryArrive(playerId));
+
+        /// <param name="leftCarBehind">They walked in from a car that still runs. They get a loaner like anyone on
+        /// foot, and their own car is waiting at the base with whatever damage it had.</param>
+        public bool TryArrive(int playerId, bool leftCarBehind = false)
+        {
+            var ride = state.FindPlayer(playerId)?.ride;
+            if (!Step(() => state.TryArrive(playerId))) return false;
+            if (!leftCarBehind || ride == Ride.OnFoot) return true; // Step has given a walker theirs
+            var player = state.FindPlayer(playerId);
+            MustWork(IssueLoaner(player, arrivedOnFoot: true, state.AtFinalStop ? GaragePlace.Base : GaragePlace.Camp) == GarageResult.Ok);
+            if (ride == Ride.OwnCar) MustWork(state.TryTakeLoaner(playerId));
+            return true;
+        }
+
         public bool TryFinishWithoutStragglers() => Step(state.TryFinishWithoutStragglers);
 
         public bool TrySettle()
@@ -112,10 +126,30 @@ namespace Downhill.Rules.Run
             return true;
         }
 
+        /// <summary>
+        /// Makes the run agree with the world about who has an item, or that nobody does. If the rules won't let
+        /// this player have it, it ends up with nobody and this returns false: take it off them in the world too.
+        /// </summary>
+        public bool TrySetCarrier(int cargoId, int playerId)
+        {
+            var item = state.FindCargo(cargoId);
+            if (item == null) return false;
+            if (item.carrierId == playerId) return true;
+            if (item.carrierId != CargoItem.Nobody && !state.TryDrop(item.carrierId, cargoId)) return false;
+            return playerId == CargoItem.Nobody || state.TryPickUp(playerId, cargoId);
+        }
+
         // ---- Players' requests
 
         /// <summary>Does what a player asked, if the rules allow it. Anything but Ok changed nothing.</summary>
         public GarageResult Handle(int playerId, RunRequest request)
+        {
+            var result = Do(playerId, request);
+            if (result == GarageResult.Ok) UpdateRepairs();
+            return result;
+        }
+
+        GarageResult Do(int playerId, RunRequest request)
         {
             var player = state.FindPlayer(playerId);
             if (player == null || !player.connected) return GarageResult.InvalidRequest;
@@ -137,22 +171,20 @@ namespace Downhill.Rules.Run
                 case RunRequestKind.Repair:
                     if (!Together(playerId, request.target)) return GarageResult.InvalidRequest;
                     return Repair(player, request.target, place, Parts(request.a));
+                case RunRequestKind.PledgeRepair:
+                    if (!Together(playerId, request.target)) return GarageResult.InvalidRequest;
+                    return Pledge(player, request.target, place, request.a, request.b);
+                case RunRequestKind.TakeCargo: return TakeCargo(playerId, request.a);
                 default: return GarageResult.InvalidRequest;
             }
         }
 
-        /// <summary>
-        /// Whoever asks pays for all of the parts they picked, on their own car or a teammate's. So teammates chip
-        /// in part by part, and nobody can spend someone else's money.
-        /// </summary>
-        GarageResult Repair(RunPlayer payer, int ownerId, GaragePlace place, ICollection<RepairPart> parts)
+        GarageResult TakeCargo(int playerId, int cargoId)
         {
-            var owner = garages[ownerId];
-            bool hadLoaner = owner.hasLoaner;
-            var shares = new[] { new RepairShare(payer.wallet, rules.QuoteRepair(owner, place, parts).total) };
-            var result = rules.Repair(owner, place, shares, parts);
-            if (hadLoaner && !owner.hasLoaner) MustWork(state.TryReturnLoaner(ownerId));
-            return result;
+            var item = state.board.Find(c => c.id == cargoId);
+            // Nothing can strap an item between two cars yet, so taking one would only lose it.
+            if (item != null && item.Type.twoCar) return GarageResult.NeedsTwoCars;
+            return state.TryTakeFromBoard(playerId, cargoId) ? GarageResult.Ok : GarageResult.InvalidRequest;
         }
 
         GarageResult TakeLoaner(RunPlayer player, GaragePlace place)
@@ -174,6 +206,7 @@ namespace Downhill.Rules.Run
             var place = state.phase == RunPhase.Garage || state.AtFinalStop ? GaragePlace.Base : GaragePlace.Camp;
             foreach (var player in walking)
                 if (player.ride == Ride.Loaner) MustWork(IssueLoaner(player, arrivedOnFoot: true, place) == GarageResult.Ok);
+            UpdateRepairs();
             return true;
         }
 
