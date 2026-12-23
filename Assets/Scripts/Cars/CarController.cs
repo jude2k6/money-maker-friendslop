@@ -106,6 +106,9 @@ namespace Downhill.Cars
         /// <summary>Share of motorForce the engine gives, 0..1. A misfiring rocket turns it down.</summary>
         public float EnginePower { get; set; } = 1f;
 
+        /// <summary>Added to the driver's steering, or to none, while a passenger pulls at the wheel. Set by CarSeat.</summary>
+        public float SteerNudge { get; set; }
+
         /// <summary>The driver has got out, so the controls do nothing. Set by CarBoarding.</summary>
         public bool Driverless
         {
@@ -250,7 +253,7 @@ namespace Downhill.Cars
 
         void UpdateSteering(float dt)
         {
-            float target = Mathf.Clamp(input.steer, -1f, 1f);
+            float target = Mathf.Clamp(input.steer + SteerNudge, -1f, 1f);
 
             // Jammed steering: turning toward the jammed side barely works.
             float jam = damage.steeringJam;

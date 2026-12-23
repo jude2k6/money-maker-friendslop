@@ -107,6 +107,13 @@ namespace Downhill.Controls
             return $"{p.Display(p.use, DeviceFamily.Keyboard)} or {p.Display(p.use, DeviceFamily.Gamepad)}";
         }
 
+        /// <summary>The handbrake's button, which on foot is for jumping and for a passenger grabs the wheel.</summary>
+        public static string JumpHelp()
+        {
+            var p = ControlBindings.Driver;
+            return $"{p.Display(p.handbrake, DeviceFamily.Keyboard)} or {p.Display(p.handbrake, DeviceFamily.Gamepad)}";
+        }
+
         /// <summary>The button that opens and closes the run's screens.</summary>
         public static bool MenuPressed => ControlBindings.Driver.MenuPressed(CurrentGamepad);
 
@@ -129,6 +136,7 @@ namespace Downhill.Controls
         public static bool EscapePressed => false;
         public static int NumberPressed(int most) => 0;
         public static string UseHelp() => "";
+        public static string JumpHelp() => "";
         public static bool MenuPressed => false;
         public static string MenuHelp() => "";
         public static string KeyboardHelp() => "driving needs the Input System package";

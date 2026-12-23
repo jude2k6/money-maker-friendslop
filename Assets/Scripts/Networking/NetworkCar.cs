@@ -315,7 +315,7 @@ namespace Downhill.Networking
         }
 
         /// <summary>The car this player is driving, or null while they are on foot.</summary>
-        CarController Driven => boarding == null ? car : boarding.Driving != null ? boarding.Driving.Car : null;
+        public CarController Driven => boarding == null ? car : boarding.Driving != null ? boarding.Driving.Car : null;
 
         /// <summary>Has the camera watch the car we are driving. On foot it stays, and LocalWalkerInput borrows it.</summary>
         void FollowDriven()
@@ -409,7 +409,7 @@ namespace Downhill.Networking
         {
             if (Driven == null) // the NetworkWalker has the controls
             {
-                if (radio != null) radio.Control(DriverControls.TalkHeld, onFoot: true);
+                if (radio != null) radio.Control(DriverControls.TalkHeld, onFoot: !HasCb);
                 return;
             }
             CarInputState s = DriverControls.Read();
@@ -483,10 +483,10 @@ namespace Downhill.Networking
             foreach (var other in CarController.All)
             {
                 if (other == car || !other.TryGetComponent(out NetworkCar listener) || !listener.IsSpawned || !listener.NetworkObject.IsPlayerObject) continue;
-                VoiceRoute route = VoiceRules.Route(keyed, Driven == null, listener.Driven == null,
-                    Vector3.Distance(VoicePoint, listener.VoicePoint), VoiceRules.Config);
+                VoiceRoute route = VoiceRules.Route(keyed, !HasCb, !listener.HasCb,
+                    Vector3.Distance(VoicePoint, listener.VoicePoint), VoiceRules.Config, IsInCarWith(listener));
                 if (route != VoiceRoute.None)
-                    HearVoiceRpc(sequence, (byte)route, keyed && Driven != null, packet, RpcTarget.Single(listener.OwnerClientId, RpcTargetUse.Temp));
+                    HearVoiceRpc(sequence, (byte)route, keyed && HasCb, packet, RpcTarget.Single(listener.OwnerClientId, RpcTargetUse.Temp));
             }
         }
 
@@ -505,12 +505,24 @@ namespace Downhill.Networking
             radio.Overhear(onCb);
         }
 
-        /// <summary>This player's mouth: theirs on foot, or else the seat of the car they are in.</summary>
-        Vector3 VoicePoint
+        /// <summary>This player while out of the driver's seat, or null.</summary>
+        PlayerWalker Walking => OnFoot != null || boarding == null ? OnFoot : boarding.Walker;
+        /// <summary>Their place on someone's car as a passenger, or null.</summary>
+        CarSeat RidingSeat => Driven == null && Walking != null && Walking.Mount is CarSeat seat && seat != null ? seat : null;
+        /// <summary>They are inside a car, driving or not, so the talk button keys its CB.</summary>
+        bool HasCb => Driven != null || RidingSeat is CarSeat seat && !seat.OnRoof;
+        /// <summary>The car they are in or on, driving or not, or null while they are on foot.</summary>
+        public CarController Aboard => Driven != null ? Driven : RidingSeat is CarSeat seat ? seat.Boarding.Car : null;
+        bool IsInCarWith(NetworkCar other) => Aboard != null && Aboard == other.Aboard;
+
+        /// <summary>This player's mouth: theirs on foot, or else their place in or on the car they are in.</summary>
+        public Vector3 VoicePoint
         {
             get
             {
-                PlayerWalker walker = OnFoot != null || boarding == null ? OnFoot : boarding.Walker;
+                // From the seat, as someone just sat down or teleported may still be on their way there here.
+                if (RidingSeat is CarSeat seat) return seat.Saddle.position + Vector3.up * 0.64f;
+                PlayerWalker walker = Walking;
                 if (Driven == null && walker != null) return walker.Focus;
                 return (Driven != null ? Driven : car).transform.position + Vector3.up * 1.3f;
             }
@@ -525,7 +537,7 @@ namespace Downhill.Networking
             Vector3 seen = cam.transform.InverseTransformPoint(at);
             VoiceRules.Stereo(VoiceRules.Loudness(Vector3.Distance(at, mine.VoicePoint), VoiceRules.Config), seen.x, seen.z,
                 out float left, out float right);
-            ProximitySpeaker.Instance.mixer.Place(OwnerClientId, left, right);
+            ProximitySpeaker.Instance.mixer.Place(OwnerClientId, left, right, IsInCarWith(mine));
         }
 
         void UpdateVoice()

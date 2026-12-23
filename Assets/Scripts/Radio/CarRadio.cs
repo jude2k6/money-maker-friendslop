@@ -8,7 +8,7 @@ namespace Downhill.Radio
 {
     /// <summary>
     /// A car's CB radio, and its driver's voice wherever they are. In the car the talk button keys the CB, which
-    /// reaches every other car, and you can't hear anyone while you hold it. On foot there is no CB: people
+    /// reaches every other car, and you can't hear anyone outside your car while you hold it. On foot there is no CB: people
     /// nearby hear you. <see cref="VoiceRules"/> says who hears what. This part handles the button, microphone,
     /// lamp and hand mic. NetworkCar carries the packets. A player keeps their own car's radio when they borrow another
     /// car, and the set in that car shows it: see <see cref="AtWheel"/>.
@@ -38,6 +38,10 @@ namespace Downhill.Radio
                 return boarding.Driver != null && boarding.Driver.TryGetComponent(out CarRadio theirs) ? theirs : null;
             }
         }
+
+        /// <summary>Whoever sits beside the driver is on the CB, with this car's set but their own car's radio.</summary>
+        bool PassengerIsTalking => boarding != null && boarding.Passenger != null && boarding.Passenger.Rider != null && boarding.Passenger.Rider.Car != null
+            && boarding.Passenger.Rider.Car.TryGetComponent(out CarRadio theirs) && theirs.IsTalking;
 
         readonly MicrophoneInput microphone = new MicrophoneInput();
         ModelJoint handMic;
@@ -136,7 +140,7 @@ namespace Downhill.Radio
         {
             microphone.Update();
             var driver = AtWheel;
-            bool talking = driver != null && driver.IsTalking;
+            bool talking = driver != null && driver.IsTalking || PassengerIsTalking;
             Glow.Set(lamp, talking ? new Color(1f, 0.1f, 0.05f) : Color.black);
 
             float target = talking ? 1f : 0f;

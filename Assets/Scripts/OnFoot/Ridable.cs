@@ -1,3 +1,4 @@
+using Downhill.Animation;
 using UnityEngine;
 
 namespace Downhill.OnFoot
@@ -23,5 +24,12 @@ namespace Downhill.OnFoot
 
         /// <summary>What its rider wants: a world direction, at most 1 long, and how much they carry.</summary>
         public abstract void Steer(float x, float z, bool jumpNow, float loadKg);
+
+        /// <summary>Where to stand a rider who gets off. False to look for room by its measurements.</summary>
+        public virtual bool FindExit(out Vector3 feet) { feet = default; return false; }
+        /// <summary>Getting off faster than this ends in a tumble, m/s.</summary>
+        public virtual float TumbleSpeed => float.PositiveInfinity;
+        /// <summary>Changes how the rider sits, after the usual pose. Called every frame on every machine.</summary>
+        public virtual void Pose(PlayerAnimator model) { }
     }
 }
