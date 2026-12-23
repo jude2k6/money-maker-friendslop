@@ -171,7 +171,7 @@ namespace Downhill.Networking
         {
             int id = PlayerOf(walker), owner = PlayerOf(wreck);
             if (id == PlayerRoster.Nobody || owner == PlayerRoster.Nobody || !Run.NextOnWreck(id, owner, out var part)) return null;
-            return part.modId != 0 ? LoosePart.NameOf(part.mod) : NameOf(part.spare);
+            return part.modId != 0 ? LoosePart.NameOf(part.mod) : RunText.Spare(part.spare);
         }
 
         public void Strip(PlayerWalker walker, CarController wreck)
@@ -183,7 +183,7 @@ namespace Downhill.Networking
         public string SpareToFit(PlayerWalker walker)
         {
             int id = PlayerOf(walker);
-            return id != PlayerRoster.Nobody && Run.CanFitSpare(id, out var part) ? NameOf(part) : null;
+            return id != PlayerRoster.Nobody && Run.CanFitSpare(id, out var part) ? RunText.Spare(part) : null;
         }
 
         public void FitSpare(PlayerWalker walker)
@@ -191,7 +191,5 @@ namespace Downhill.Networking
             int id = PlayerOf(walker);
             if (IsServer && id != PlayerRoster.Nobody) Change(() => Run.TryFitSpare(id));
         }
-
-        static string NameOf(SparePart part) => part == SparePart.Wheel ? "wheel" : "door";
     }
 }

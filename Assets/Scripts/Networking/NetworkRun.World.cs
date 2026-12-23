@@ -218,7 +218,7 @@ namespace Downhill.Networking
                 if (its.car == null || !player.arrived) continue;
                 // Whoever strayed in a borrowed car leaves it there, and is brought back by the last line here.
                 if (its.Borrowing && zone.MustComeBack(mountain.ToMap(its.PlayerPosition), !OnTheRoad)) its.boarding.Driving.GetOut();
-                if (zone.MustComeBack(mountain.ToMap(its.car.transform.position), !OnTheRoad))
+                if (!IsTeammateOnTheWay(its) && zone.MustComeBack(mountain.ToMap(its.car.transform.position), !OnTheRoad))
                 {
                     var towed = CargoStraps.On(its.car);
                     PutAtStop(pair.Key, zone);
@@ -226,6 +226,14 @@ namespace Downhill.Networking
                 }
                 if (its.Walker != null && zone.MustComeBack(mountain.ToMap(its.PlayerPosition), !OnTheRoad)) MoveWalker(its, its.boarding.FreeSpot());
             }
+        }
+
+        /// <summary>This car's owner is in, but someone still on their way down has borrowed it. Fetching it would carry them past the rest of the stage.</summary>
+        bool IsTeammateOnTheWay(PlayerCar its)
+        {
+            if (!OnTheRoad || its.boarding == null || its.boarding.Driver == null || its.boarding.Driver == its.boarding) return false;
+            var driver = Run.state.FindPlayer(PlayerWith(its.boarding.Driver.Car));
+            return driver != null && !driver.arrived;
         }
 
         /// <summary>
@@ -281,11 +289,13 @@ namespace Downhill.Networking
             world.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
             cargoInWorld[item] = world;
             if (carrier == null || twoCar) return;
+            // A teammate may still be up the mountain with their car.
+            bool carHere = zone.HalfWidth <= 0 || zone.DistanceTo(mountain.ToMap(carrier.car.transform.position)) <= StopZone.LeftBehind;
 
             // Straight into their arms, or on to their car. With no room it stays on the ground, and is nobody's.
             var walker = carrier.Walker;
             if (walker != null && !walker.Limp && walker.Hands.Held == null) world.PutInHands(walker.Hands);
-            else if (!carrier.boarding.Wrecked && carrier.car.TryGetComponent(out CarCargo stowage)
+            else if (carHere && !carrier.boarding.Wrecked && carrier.car.TryGetComponent(out CarCargo stowage)
                      && stowage.FindRoom(world, carrier.car.transform.position - carrier.car.transform.forward * 3f, out int slot)) world.PutOnCar(stowage, slot);
         }
 

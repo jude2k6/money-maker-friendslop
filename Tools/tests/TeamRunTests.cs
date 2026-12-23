@@ -322,6 +322,12 @@ static class TeamRunTests
         was = Save(run);
         Check(Ask(run, 1, RunRequestKind.GiveSpare, 0, target: 0) != GarageResult.Ok && Ask(run, 1, RunRequestKind.GiveSpare, 9, target: 0) != GarageResult.Ok
               && Ask(run, 0, RunRequestKind.GiveSpare, 0, target: 0) != GarageResult.Ok && Save(run) == was, "but not one they don't have, or to themselves");
+        run.TryLeaveCamp();
+        run.TryTotalCar(0);
+        var cat = run.garages[2];
+        cat.spares[0] = 0;
+        while (run.TryStrip(2, 0)) { }
+        Check(ann.hasLoaner && cat.spares[0] == 2 && cat.spares[1] == 0, "a loaner gives up its wheels, but has no doors");
 
         run = OnFirstStage();
         run.garages[0].fitted.Add(new ModInstance { id = 8, kind = ModKind.CargoRack });
@@ -434,6 +440,8 @@ static class TeamRunTests
         string vague = RunText.Refusal((RunRequestKind)200, GarageResult.InvalidRequest);
         Check(All<GarageResult>().Where(r => r != GarageResult.Ok && r != GarageResult.InvalidRequest).All(r => RunText.Refusal(RunRequestKind.Buy, r) != vague), "and none falls back on the vague one");
         Check(RunText.Clock(125f) == "2:05" && RunText.Clock(-3f) == "0:00" && RunText.Clock(59.2f) == "1:00" && RunText.Clock(float.PositiveInfinity).Length > 0, "clocks read as minutes and seconds");
+        Check(Said(All<SparePart>().Select(RunText.Spare)) && RunText.Refusal(RunRequestKind.GiveSpare, GarageResult.NoRoomForSpare) != RunText.Refusal(RunRequestKind.Buy, GarageResult.NoRoomForSpare),
+            "being out of room for spares says whose");
     }
 
     /// <summary>Players do anything at any time. The two halves must stay in step, and a client's copy must match.</summary>

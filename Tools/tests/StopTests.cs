@@ -49,7 +49,7 @@ static class StopTests
             inside &= spots.Concat(cargo).Concat(logs).All(z.Contains);
             // Two metres each way along the camp, and a car has to fit between them.
             apart &= logs.All(a => logs.All(b => a.X == b.X ? a.Z == b.Z || Math.Abs(a.Z - b.Z) >= 5 : Math.Abs(a.X - b.X) >= 5))
-                     && logs.All(a => cargo.All(c => a.Z - c.Z > 3) && spots.All(s => Math.Abs(a.X - s.X) > 4));
+                     && logs.All(a => cargo.All(c => a.DistanceTo(c) > 5) && spots.All(s => Math.Abs(a.X - s.X) > 4));
             for (int i = 0; i < 4; i++)
             for (int j = 0; j < i; j++) apart &= spots[i].DistanceTo(spots[j]) >= 5;
             apart &= cargo.All(c => spots.All(s => s.DistanceTo(c) > 4));
@@ -63,7 +63,7 @@ static class StopTests
     static void Camps()
     {
         Console.WriteLine("What stands in the camps");
-        bool boards = true, garages = true, inside = true, clear = true, offTrail = true, apart = true;
+        bool roomy = true, boards = true, garages = true, inside = true, clear = true, offTrail = true, apart = true;
         foreach (var layout in new[] { MountainGenerator.Build(12345, 1), MountainGenerator.Build(7, 8) })
         {
             // Coarse ground will do, as only the places matter here.
@@ -75,16 +75,21 @@ static class StopTests
             var zones = Enumerable.Range(0, 4).Select(i => StopZone.Of(layout, i)).ToArray();
             var things = stages.SelectMany(ps => ps).Where(p => p.Kind >= PropKind.CargoBoard && p.Kind <= PropKind.Shack).ToArray();
             double Size(Prop p) => p.Kind == PropKind.Shack ? 3.7 : p.Kind == PropKind.ScrapPile ? 1.5 : p.Kind == PropKind.CargoBoard || p.Kind == PropKind.RepairBench ? 1.2 : 0.5;
+            // Lying along the camp, two metres each way, beside tents that reach 1.5 across it.
+            foreach (var p in stages.SelectMany(ps => ps).Where(p => p.Kind == PropKind.Tent || p.Kind == PropKind.Campfire))
+                roomy &= zones.All(z => Enumerable.Range(0, 8).Select(z.LongCargoSpot).All(s => Math.Abs(s.X - p.X) > 3 || Math.Abs(s.Z - p.Z) > 5));
             foreach (var p in things)
             {
                 var at = new MapPoint(p.X, p.Z);
                 var zone = zones.FirstOrDefault(z => z.Contains(at));
                 inside &= zone.Contains(at);
                 clear &= Enumerable.Range(0, 4).All(i => zone.CarSpot(i).DistanceTo(at) > Size(p) + 3) && Enumerable.Range(0, 9).All(i => zone.CargoSpot(i).DistanceTo(at) > Size(p) + 1);
+                clear &= Enumerable.Range(0, 8).All(i => zone.LongCargoSpot(i).DistanceTo(at) > Size(p) + 2.5);
                 offTrail &= layout.Trail.Nearest(at, out double away, out _, out _) && away > layout.Config.trailHalfWidth + Size(p);
                 apart &= things.All(o => o.Equals(p) || new MapPoint(o.X, o.Z).DistanceTo(at) > (p.Kind == PropKind.Shack || o.Kind == PropKind.Shack ? 3 : 1));
             }
         }
+        Check(roomy, "a log doesn't land on a tent or the fire");
         Check(boards, "the top and both camps have a cargo board");
         Check(garages, "every stop below has a repair bench, and the base a garage");
         Check(inside && offTrail, "it all stands in the camp and off the trail");

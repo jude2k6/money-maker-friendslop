@@ -77,6 +77,8 @@ namespace Downhill.Rules.Run
             }
         }
 
+        public static string Spare(SparePart part) => part == SparePart.Wheel ? "wheel" : "door";
+
         public static string Loaner(LoanerBody body)
         {
             switch (body)

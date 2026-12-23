@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Downhill.Cars;
+using Downhill.Controls;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
 using Downhill.Rules.Run;
@@ -74,6 +75,7 @@ namespace Downhill.Menus
             gui.Heading($"Parts shed ({mine.shed.Count} of {config.shedCapacity})");
             if (mine.shed.Count == 0) gui.Text("Empty.");
             foreach (var mod in mine.shed) DrawMod(mod, mine, place, fitted: false);
+            DrawSpares(mine, place);
 
             if (place != GaragePlace.Base) return;
             gui.Heading("Wheelbase");
@@ -110,6 +112,25 @@ namespace Downhill.Menus
                     gui.Button($"Give to {RunText.Player(mate.id)}", () => Ask(RunRequestKind.Give, id, target: mate.id), Narrow);
             if (place == GaragePlace.Base) gui.Button($"Sell for ${Team.rules.SellPrice(mod)}", () => Ask(RunRequestKind.Sell, id), Narrow);
             GUILayout.EndHorizontal();
+        }
+
+        void DrawSpares(PlayerGarage mine, GaragePlace place)
+        {
+            gui.Heading("Spare wheels and doors");
+            gui.Text($"Found on the mountain, up to {CarFitter.Config.mostSpares} of each. Beside a car of yours that is missing one, {DriverControls.UseHelp()} puts it on for nothing.");
+            foreach (SparePart part in Enum.GetValues(typeof(SparePart)))
+            {
+                var kind = part;
+                string name = RunText.Spare(part);
+                int count = mine.spares[(int)part];
+                GUILayout.BeginHorizontal();
+                gui.Text(count == 1 ? $"1 {name}" : $"{count} {name}s");
+                GUILayout.FlexibleSpace();
+                if (count > 0)
+                    foreach (var mate in Here(place))
+                        gui.Button($"Give a {name} to {RunText.Player(mate.id)}", () => Ask(RunRequestKind.GiveSpare, (int)kind, target: mate.id), Narrow);
+                GUILayout.EndHorizontal();
+            }
         }
 
         void DrawShop()
@@ -229,6 +250,6 @@ namespace Downhill.Menus
         }
 
         static string Handling(CargoType type) =>
-            $"{type.weightKg:0} kg" + (type.fragility >= 1f ? ", very fragile" : type.fragility >= 0.6f ? ", fragile" : "") + (type.twoCar ? ", needs two cars" : "") + ".";
+            $"{type.weightKg:0} kg" + (type.fragility >= 1f ? ", very fragile" : type.fragility >= 0.6f ? ", fragile" : "") + (type.twoCar ? ", goes between two cars, so it waits behind the tents" : "") + ".";
     }
 }

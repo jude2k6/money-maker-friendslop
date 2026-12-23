@@ -48,7 +48,7 @@ namespace Downhill.Networking
             if (IsServer)
             {
                 var now = new PartSync { kind = (byte)part.kind, index = (byte)part.index };
-                if (Car != null) now.car = Car;
+                if (Car != null && Car.IsSpawned) now.car = Car;
                 from.Value = now;
                 claimable.Value = part.Claimable;
                 return;

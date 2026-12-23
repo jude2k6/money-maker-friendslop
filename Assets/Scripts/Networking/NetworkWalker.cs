@@ -115,8 +115,10 @@ namespace Downhill.Networking
             mount.Value = riding ? OnSled : walker.Mount is Animal animal && animal != null ? (ushort)(animal.Id + 1) : (ushort)0;
             if (riding && walker.Mount.TryGetComponent(out NetworkObject its) && its.IsSpawned) sled.Value = its;
             else if (riding) mount.Value = 0;
-            roped.Value = walker.Rope.IsHeld;
-            if (walker.Rope.IsHeld && walker.Rope.Car.TryGetComponent(out NetworkObject car)) ropeCar.Value = car;
+            // A car whose player is leaving is despawned a moment before it is gone, and can't be referred to.
+            bool held = walker.Rope.IsHeld && walker.Rope.Car.TryGetComponent(out NetworkObject car) && car.IsSpawned;
+            roped.Value = held;
+            if (held) ropeCar.Value = walker.Rope.Car.GetComponent<NetworkObject>();
         }
 
         void OnTumble(TumbleSync previous, TumbleSync now)

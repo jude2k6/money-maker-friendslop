@@ -78,7 +78,8 @@ namespace Downhill.Rules.Garage
             }
             if (Array.IndexOf(wreck.wheelDetached, false) >= 0 && HasRoomForSpare(player, SparePart.Wheel)) return true;
             part.spare = SparePart.Door;
-            return (wreck.tornPanels & Doors) != Doors && HasRoomForSpare(player, SparePart.Door);
+            return !owner.hasLoaner // those have no doors
+                   && (wreck.tornPanels & Doors) != Doors && HasRoomForSpare(player, SparePart.Door);
         }
 
         const byte Doors = 3; // CarPanels.LeftDoor and RightDoor

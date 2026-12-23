@@ -394,7 +394,7 @@ namespace Downhill.Networking
                 winchHook.Value = winch.Hook;
             }
             steer.Value = (sbyte)Mathf.RoundToInt(Mathf.Clamp(car.CurrentSteer, -1f, 1f) * 127f);
-            bool tied = rope != null && rope.IsAttached && rope.Towed != null && rope.Towed.TryGetComponent<NetworkObject>(out _);
+            bool tied = rope != null && rope.IsAttached && rope.Towed != null && rope.Towed.TryGetComponent(out NetworkObject towed) && towed.IsSpawned;
             towing.Value = tied;
             if (tied)
             {
