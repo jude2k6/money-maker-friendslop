@@ -23,6 +23,8 @@ namespace Downhill.World
             car.transform.SetPositionAndRotation(mountain.transform.TransformPoint(start), mountain.transform.rotation); // the trail starts out along +z
             car.gameObject.SetActive(true);
             follow.SetTarget(car);
+            bool dark = (mountain.Modifiers & Rules.Mountain.MountainModifiers.Night) != 0;
+            if (dark && car.TryGetComponent(out Cars.CarLights lights)) lights.On = true;
         }
 
         void OnGUI()

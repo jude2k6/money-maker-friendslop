@@ -35,7 +35,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
 )
 # Unity-free, and built on Rules/Mountain, so they are tested with it.
-WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps}.cs)
+WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps,WeatherMath}.cs)
 TESTS=("$ROOT"/Tools/tests/*.cs)
 if [[ $# -gt 0 ]]; then
   mapfile -t SOURCES < <(find "$ROOT/Assets/Scripts/Rules/Core" "$ROOT/Assets/Scripts/Rules/$1" -name '*.cs')

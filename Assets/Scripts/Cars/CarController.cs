@@ -100,6 +100,9 @@ namespace Downhill.Cars
         /// </summary>
         public static Func<RaycastHit, Surface> SurfaceUnder;
 
+        /// <summary>The whole mountain is iced over. Set and cleared along with SurfaceUnder.</summary>
+        public static bool Icy;
+
         /// <summary>Share of motorForce the engine gives, 0..1. A misfiring rocket turns it down.</summary>
         public float EnginePower { get; set; } = 1f;
 
@@ -316,7 +319,7 @@ namespace Downhill.Cars
 
             // Sideways grip, capped by load so the car can slide.
             float grip = lateralGrip * (1f - damage.wheelLoose[i] * 0.3f);
-            float surface = SurfaceUnder == null ? 1f : SurfaceGrip.On(SurfaceUnder(w.hit), looseSurfaceGrip);
+            float surface = SurfaceUnder == null ? 1f : SurfaceGrip.On(SurfaceUnder(w.hit), looseSurfaceGrip, Icy);
             grip *= surface;
             if (rear && input.handbrake) grip *= handbrakeRearGrip;
             float lateral = -sideSpeed * massPerWheel * grip;

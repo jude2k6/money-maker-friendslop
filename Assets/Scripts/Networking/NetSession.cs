@@ -31,18 +31,22 @@ namespace Downhill.Networking
         public ushort port = 7777;
         [Tooltip("Scene the menu's solo test button loads.")]
         public string soloScene = "TowTest";
+        [Tooltip("Scene the menu's mountain button loads. The button is hidden if the build doesn't have it.")]
+        public string mountainScene = "MountainTest";
 
         NetworkManager net;
         UnityTransport transport;
         string portText;
         string status = "";
         int nextSpawn;
+        bool hasMountain;
 
         void Awake()
         {
             net = GetComponent<NetworkManager>();
             transport = GetComponent<UnityTransport>();
             portText = port.ToString();
+            hasMountain = Application.CanStreamedLevelBeLoaded(mountainScene);
         }
 
         void Start()
@@ -93,11 +97,11 @@ namespace Downhill.Networking
             status = "Disconnected";
         }
 
-        void OpenSoloTest()
+        void OpenAlone(string scene)
         {
             // NetworkManager survives scene loads, so remove it or its menu follows us there.
             Destroy(gameObject);
-            SceneManager.LoadScene(soloScene);
+            SceneManager.LoadScene(scene);
         }
 
         // Host side: who gets in, and where they start.
@@ -161,7 +165,6 @@ namespace Downhill.Networking
             car.damage.wheelDetached[3] = true;
             car.damage.loosePanels = CarPanels.Bonnet | CarPanels.LeftDoor | CarPanels.FrontBumper;
             car.parked = true;
-            wreck.GetComponent<NetworkCar>().PrimeStateBeforeSpawn();
             wreck.GetComponent<NetworkObject>().Spawn(destroyWithScene: true); // owned by the host, nobody drives it
         }
 
@@ -189,7 +192,8 @@ namespace Downhill.Networking
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Host")) Host();
                 if (GUILayout.Button("Join")) Join();
-                if (!string.IsNullOrEmpty(soloScene) && GUILayout.Button("Solo test")) OpenSoloTest();
+                if (!string.IsNullOrEmpty(soloScene) && GUILayout.Button("Solo test")) OpenAlone(soloScene);
+                if (hasMountain && GUILayout.Button("Mountain")) OpenAlone(mountainScene);
 #if ENABLE_INPUT_SYSTEM
                 if (GUILayout.Button("Controls")) Downhill.Controls.ControlsScreen.Toggle();
 #endif

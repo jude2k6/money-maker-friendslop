@@ -116,5 +116,8 @@ static class CarGarageTests
         Check(Grip(Surface.Scree, stock) < Grip(Surface.Grass, stock) && Grip(Surface.Grass, stock) < 1f, "scree is worse than grass, and both slip");
         Check(Grip(Surface.Scree, big) > Grip(Surface.Scree, stock) && Grip(Surface.Scree, rear) < Grip(Surface.Scree, stock), "big tires help on scree and rear ballast hurts");
         Check(Enum.GetValues(typeof(Surface)).Cast<Surface>().All(s => Grip(s, big) <= 1f), "nothing off the trail beats it");
+        float bigTires = config.Stats(big, new CarBuildStats()).looseSurfaceGrip;
+        Check(Enum.GetValues(typeof(Surface)).Cast<Surface>().All(s => SurfaceGrip.On(s, 1f, icy: true) < SurfaceGrip.On(s, 1f)), "ice makes every surface worse");
+        Check(SurfaceGrip.On(Surface.Trail, bigTires, icy: true) > SurfaceGrip.On(Surface.Trail, 1f, icy: true), "big tires help on an icy trail");
     }
 }

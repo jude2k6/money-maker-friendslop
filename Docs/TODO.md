@@ -59,14 +59,16 @@ Last updated: 2026-12-22
 - [ ] Call `CarDamageCopy` and set `CarFitter.Build` from the host object that owns the garages
 - [x] Build Unity terrain and props from `MountainLayout`, one terrain per stage (compiles, sampling and placement tested, not run yet)
 - [ ] Run **Downhill > Build Mountain Scene** and press Play: check seams, ramps, sign directions, surface colours, load time, and frame rate with all the trees
-- [ ] Check the mountain in a Linux build (terrain shaders and tree instancing not stripped), and add a way to open it from the menu
+- [ ] Check the mountain in a Linux build (terrain shaders, fog and tree instancing not stripped), opened with **Mountain** in the NetTest menu
 - [ ] Drive to the bottom, 7-8 km from the origin, and check for jitter
 - [ ] Drive a car-killer route: do the ledges feel sharp enough?
 - [ ] Build the mountain from the host's seed in the online game, and compare `Checksum()` when a client joins
 - [x] Grass, trees and scree grip less than the trail (`SurfaceGrip`; placeholder numbers, not run yet)
 - [x] Make signs and trail markers fall over when hit (`KnockOver`; compiles, the fall is tested, not run yet)
 - [ ] Drive into signs from different sides: do they fall away from the car, and look right on a slope?
-- [ ] Make the modifiers do something: fog, ice, night, rockslides, logging truck
+- [x] Fog, ice and night (`MountainWeather`, `SurfaceGrip`; compiles, sums tested, not run yet, placeholder numbers)
+- [ ] Try them with **Extra Modifiers** on the Mountain object: can you see far enough, is ice drivable, are headlights enough at night?
+- [ ] Make the other modifiers do something: rockslides, logging truck
 - [x] Set par and storm times from each generated stage's `DriveSeconds` (the host passes them to `TryStartMountain`; the multipliers in `EconomyConfig` are placeholders)
 
 ### Models (made in Blender, not seen in Unity yet)

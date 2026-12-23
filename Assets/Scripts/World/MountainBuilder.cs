@@ -23,11 +23,15 @@ namespace Downhill.World
         public ulong seed = 12345;
         [Tooltip("1 is the first mountain of a run. Later ones are steeper and more hazardous."), Min(1)]
         public int mountainNumber = 1;
+        [Tooltip("Added to whatever the seed rolls, for trying them out. Fog, Ice and Night do something so far.")]
+        public MountainModifiers extraModifiers;
         public bool buildOnStart = true;
         [Tooltip("Milliseconds per frame spent placing things while building.")]
         public float frameBudget = 6f;
 
         public MountainLayout Layout { get; private set; }
+        /// <summary>What this mountain has, or None before it is planned.</summary>
+        public MountainModifiers Modifiers => Layout == null ? MountainModifiers.None : Layout.Modifiers | extraModifiers;
         /// <summary>How many stages can be driven on so far, counting from the top.</summary>
         public int StagesReady { get; private set; }
         /// <summary>A stage has its ground and all its props. Gives its index.</summary>
@@ -37,6 +41,7 @@ namespace Downhill.World
         readonly Stopwatch frame = new Stopwatch();
         Terrain above;
         Mesh rampShape;
+        TerrainLayer[] layers;
 
         void Start()
         {
@@ -48,7 +53,7 @@ namespace Downhill.World
         void OnDisable()
         {
             // Unless another mountain has already taken over.
-            if (CarController.SurfaceUnder == SurfaceUnder) CarController.SurfaceUnder = null;
+            if (CarController.SurfaceUnder == SurfaceUnder) { CarController.SurfaceUnder = null; CarController.Icy = false; }
         }
 
         void OnDestroy() => FreeAssets();
@@ -100,6 +105,9 @@ namespace Downhill.World
 
             rampShape = RampShape();
             made.Add(rampShape);
+            bool icy = (Modifiers & MountainModifiers.Ice) != 0;
+            CarController.Icy = icy;
+            layers = icy ? Array.ConvertAll(catalogue.layers, Frosted) : catalogue.layers;
 
             foreach (var stage in layout.Stages)
             {
@@ -151,7 +159,7 @@ namespace Downhill.World
             data.SyncHeightmap();
             yield return null;
 
-            data.terrainLayers = catalogue.layers;
+            data.terrainLayers = layers;
             for (int i = 0; i < ground.Surfaces.Length; i++)
             {
                 data.SetAlphamaps(0, i * StageGround.BandRows, ground.Surfaces[i]);
@@ -202,6 +210,28 @@ namespace Downhill.World
             Wall(width + thick / 2f, middleZ, thick, length);
             if (stage.Index == 0) Wall(width / 2f, (float)stage.MinZ - thick / 2f, width, thick);
             if (stage.Index == layout.Stages.Length - 1) Wall(width / 2f, (float)stage.MaxZ + thick / 2f, width, thick);
+        }
+
+        /// <summary>A paler, bluer copy of a layer, so an icy mountain looks it. A texture that can't be read stays as it is.</summary>
+        TerrainLayer Frosted(TerrainLayer layer)
+        {
+            var from = layer.diffuseTexture;
+            if (from == null || !from.isReadable) return layer;
+            var pixels = from.GetPixels();
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                float alpha = pixels[i].a; // the terrain shader reads it as shininess
+                pixels[i] = Color.Lerp(pixels[i], new Color(0.86f, 0.93f, 1f), 0.6f);
+                pixels[i].a = alpha;
+            }
+            var texture = new Texture2D(from.width, from.height, TextureFormat.RGBA32, true) { name = from.name + "Icy" };
+            texture.SetPixels(pixels);
+            texture.Apply();
+            made.Add(texture);
+            var icy = Instantiate(layer);
+            icy.diffuseTexture = texture;
+            made.Add(icy);
+            return icy;
         }
 
         // ---------- Props ----------

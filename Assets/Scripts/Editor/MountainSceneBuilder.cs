@@ -53,6 +53,13 @@ namespace Downhill.EditorTools
             sun.shadows = LightShadows.Soft;
             sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
 
+            var weather = mountain.gameObject.AddComponent<MountainWeather>();
+            weather.sun = sun;
+            // MountainWeather sets the real fog. Builds only keep the fog shaders if a scene is saved using them.
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = 0f;
+
             var car = (GameObject)PrefabUtility.InstantiatePrefab(carPrefab);
             car.name = "Player";
             car.SetActive(false); // MountainTestDrive switches it on

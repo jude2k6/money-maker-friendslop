@@ -119,18 +119,6 @@ namespace Downhill.Networking
             fitter = GetComponent<CarFitter>();
         }
 
-        /// <summary>
-        /// Call on the host before Spawn() for a car that starts with state (the wreck), so the
-        /// first message clients get already has it. Set later, a joiner would see the change
-        /// happen (a wheel flying off) instead of a car that's already broken.
-        /// </summary>
-        public void PrimeStateBeforeSpawn()
-        {
-            if (car == null) car = GetComponent<CarController>();
-            damage.Value = DamageSync.From(car.damage);
-            if (TryGetComponent(out CarFitter f)) build.Value = f.Build.packed;
-        }
-
         public override void OnNetworkSpawn()
         {
             // Fill in state before the spawn goes out, so joiners see damage that already exists
@@ -227,7 +215,7 @@ namespace Downhill.Networking
 
         void SpawnWalker(PlayerWalker walker)
         {
-            walker.GetComponent<NetworkWalker>().PrimeStateBeforeSpawn(NetworkObject);
+            walker.GetComponent<NetworkWalker>().CarBeforeSpawn = NetworkObject;
             walker.GetComponent<NetworkObject>().SpawnWithOwnership(OwnerClientId, destroyWithScene: true);
         }
 

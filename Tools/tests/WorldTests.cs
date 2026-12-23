@@ -42,6 +42,8 @@ static class WorldTests
         GroundRules(all);
         Ledges();
         PropRules(all);
+        double Seen(double metres) => Math.Exp(-Math.Pow(WeatherMath.FogDensity(80f) * metres, 2));
+        Check(Math.Abs(Seen(80) - 0.02) < 1e-4 && Seen(20) > 0.7, "80 m fog hides things at 80 m and leaves 20 m clear");
         return failures;
     }
 

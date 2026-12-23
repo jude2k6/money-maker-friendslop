@@ -48,11 +48,14 @@ namespace Downhill.Networking
 
         void Awake() => walker = GetComponent<PlayerWalker>();
 
-        /// <summary>Call on the host before spawning, so everyone knows whose this is from the first message.</summary>
-        public void PrimeStateBeforeSpawn(NetworkObject car) => carObject.Value = car;
+        /// <summary>Set on the host before spawning: the car they got out of.</summary>
+        public NetworkObject CarBeforeSpawn { get; set; }
 
         public override void OnNetworkSpawn()
         {
+            // The spawn message goes out after this, so everyone knows whose this is from the start. Any earlier
+            // and Netcode warns that the variable doesn't belong to anything yet.
+            if (IsServer) carObject.Value = CarBeforeSpawn;
             if (!IsServer)
             {
                 walker.Simulate = false;
