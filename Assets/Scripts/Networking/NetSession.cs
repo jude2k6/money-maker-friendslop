@@ -195,6 +195,8 @@ namespace Downhill.Networking
             if (runPrefab == null) return; // a scene built before there were runs
             run = Instantiate(runPrefab).GetComponent<NetworkRun>();
             run.Roster = roster;
+            run.CargoPrefabs = cargoPrefabs;
+            run.WaitingSpots = spawnPoints;
             run.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
         }
 

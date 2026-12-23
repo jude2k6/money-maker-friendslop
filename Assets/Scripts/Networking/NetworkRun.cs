@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Downhill.Cars;
 using Downhill.Debugging;
+using Downhill.OnFoot;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
 using Downhill.Rules.Run;
@@ -15,10 +16,11 @@ namespace Downhill.Networking
     /// Runs the game's rules online. The host owns the one real TeamRun: it copies damage between the cars and the
     /// garage, and fits each car's build. Clients get a copy of the whole run to read whenever it changes, and
     /// ask for things with <see cref="Request"/>. NetSession spawns one of these when hosting starts.
+    /// NetworkRun.World.cs has the part that ties the run to cars, cargo and camps.
     /// </summary>
-    public class NetworkRun : NetworkBehaviour
+    public partial class NetworkRun : NetworkBehaviour
     {
-        [Tooltip("Drive time of each stage, seconds. Stands in until the online game is played on a generated mountain.")]
+        [Tooltip("Drive time of each stage, seconds. Only used in a scene that can't build a mountain, where nobody can arrive anywhere either.")]
         public float[] testDriveSeconds = { 90f, 90f, 90f };
         [Tooltip("How often the host looks for players coming and going and for new damage, seconds.")]
         public float checkInterval = 0.25f;
@@ -47,6 +49,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<RunSync> sync = new NetworkVariable<RunSync>(new RunSync());
         // By itself, or it would send the whole run every second. Clients count on between updates.
         readonly NetworkVariable<float> stageClock = new NetworkVariable<float>();
+        readonly NetworkVariable<bool> preparing = new NetworkVariable<bool>();
 
         /// <summary>Who is who. Set on the host before spawning.</summary>
         public PlayerRoster Roster { get; set; }
@@ -57,13 +60,30 @@ namespace Downhill.Networking
         /// <summary>The host's answer to this machine's last request.</summary>
         public event Action<GarageResult> Answered;
 
+        // Raised on every machine. Someone who joins isn't told about what happened before.
+        /// <summary>Something in the run is different. Read it all again from Run.</summary>
+        public event Action Changed;
+        public event Action<RunPhase> PhaseChanged;
+        /// <summary>Gives the player's id, as does CarTotalled.</summary>
+        public event Action<int> PlayerArrived;
+        public event Action<int> CarTotalled;
+        public event Action<Delivery> CargoDelivered;
+
+        /// <summary>The next mountain is being built, and the team goes up when it's ready. They are still at the garage.</summary>
+        public bool Preparing => preparing.Value;
+        /// <summary>The mountain being played on, or null in a scene built before there was one.</summary>
+        public NetworkMountain Mountain => mountain;
+
         // Host side: the car each player has in the world, once it matches the garage's record. Damage is only
         // read from these, or a rejoining player's fresh car would wipe the damage they left with.
-        readonly Dictionary<int, CarController> cars = new Dictionary<int, CarController>();
+        readonly Dictionary<int, PlayerCar> cars = new Dictionary<int, PlayerCar>();
+        readonly RunWatcher watcher = new RunWatcher();
+        NetworkMountain mountain;
         float nextCheck;
 
         public override void OnNetworkSpawn()
         {
+            mountain = GetComponent<NetworkMountain>();
             gameObject.AddComponent<RunPanel>().run = this;
             if (IsServer) return;
             sync.OnValueChanged += OnSync;
@@ -75,6 +95,8 @@ namespace Downhill.Networking
         {
             sync.OnValueChanged -= OnSync;
             stageClock.OnValueChanged -= OnClock;
+            foreach (var its in cars.Values) its.Forget();
+            cars.Clear();
         }
 
         /// <summary>This machine's player id, or PlayerRoster.Nobody.</summary>
@@ -85,6 +107,26 @@ namespace Downhill.Networking
                 int i = Array.IndexOf(sync.Value.clients, NetworkManager.LocalClientId);
                 return i < 0 ? PlayerRoster.Nobody : sync.Value.players[i];
             }
+        }
+
+        /// <summary>A player's own car on this machine, or null if they aren't here.</summary>
+        public CarController CarOf(int playerId)
+        {
+            int i = Array.IndexOf(sync.Value.players, playerId);
+            if (i < 0) return null;
+            foreach (var car in CarController.All)
+                if (car.TryGetComponent(out NetworkObject o) && o.IsSpawned && o.IsPlayerObject && o.OwnerClientId == sync.Value.clients[i]) return car;
+            return null;
+        }
+
+        void Tell()
+        {
+            watcher.Look(Run);
+            Changed?.Invoke();
+            if (watcher.PhaseChanged) PhaseChanged?.Invoke(Run.state.phase);
+            foreach (int id in watcher.Totalled) CarTotalled?.Invoke(id);
+            foreach (int id in watcher.Arrived) PlayerArrived?.Invoke(id);
+            foreach (var delivery in watcher.Delivered) CargoDelivered?.Invoke(delivery);
         }
 
         // ---------- Requests: anyone to host ----------
@@ -114,24 +156,77 @@ namespace Downhill.Networking
             var here = CarsHere();
             if (here.Count == 0) return false;
             ulong seed = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
+            preparing.Value = false;
+            if (onMountain) TakeToWaitingSpots();
             Run = new TeamRun(mode, seed, here.Keys.OrderBy(id => id), prices: CarFitter.Config);
+            foreach (var its in cars.Values) its.Forget();
             cars.Clear();
             Check();
             return true;
         }
 
-        public bool StartMountain() => Change(() => Run.TryStartMountain(testDriveSeconds.Select(s => (double)s)));
+        /// <summary>
+        /// Has everyone build the next mountain. The team is taken to the top of it once it's there. Watch Preparing.
+        /// </summary>
+        public bool StartMountain()
+        {
+            if (!IsServer || Run == null || Run.state.phase != RunPhase.Garage || preparing.Value) return false;
+            if (mountain == null || !mountain.CanBuild)
+            {
+                Debug.LogWarning("This scene can't build a mountain, so the run is played without one. Run Downhill > Build Test Scenes.", this);
+                return SetOffUp(testDriveSeconds.Select(s => (double)s));
+            }
+            if (onMountain) TakeToWaitingSpots(); // the one they are standing on is about to go
+            mountain.Begin(Run.state.seed, Run.state.mountain + 1); // the generator counts from 1
+            preparing.Value = true;
+            return true;
+        }
+
+        void CheckMountain()
+        {
+            if (!preparing.Value) return;
+            if (mountain.Failed)
+            {
+                Debug.LogError("The mountain couldn't be built. The team stays at the garage.", this);
+                preparing.Value = false;
+            }
+            else if (mountain.TeamReady)
+            {
+                preparing.Value = false;
+                onMountain = true;
+                onMountain = SetOffUp(mountain.Layout.Stages.Select(s => s.DriveSeconds));
+            }
+        }
+
+        bool SetOffUp(IEnumerable<double> driveSeconds)
+        {
+            lastSeen.Clear();
+            if (!Change(() => Run.TryStartMountain(driveSeconds))) return false;
+            ClearLooseCargo();
+            return true;
+        }
+
+        /// <summary>Sets off for the next stop, once the next stage is there to drive on.</summary>
+        public bool LeaveCamp() => Run != null && (!onMountain || mountain.StagesReady > Run.state.stop) && Change(Run.TryLeaveCamp);
+
+        /// <summary>To the quota check without whoever is still on the last stage. When to offer it is up to the caller.</summary>
+        public bool FinishWithoutStragglers() => Run != null && Change(Run.TryFinishWithoutStragglers);
+
+        /// <summary>Checks the quota and pays everyone. TeamRun.lastSettlement then has the details.</summary>
+        public bool Settle() => Run != null && Change(Run.TrySettle);
 
         /// <summary>
-        /// The only way to change the run on the host. Takes in the latest damage first, and afterwards puts the
-        /// result on the cars and sends it to everyone. This also undoes a build picked in the F10 panel.
+        /// The only way to change the run on the host. Takes in the latest damage and who holds what first, and
+        /// afterwards puts the result in the world and sends it to everyone. This also undoes a build picked in the F10 panel.
         /// </summary>
         public bool Change(Func<bool> change)
         {
             if (!IsServer || Run == null) return false;
             ReadCars();
+            ReadCargo();
             if (!change()) return false;
             foreach (int id in cars.Keys) WriteCar(id);
+            MatchWorld();
             Publish();
             return true;
         }
@@ -139,7 +234,11 @@ namespace Downhill.Networking
         void FixedUpdate()
         {
             if (!IsSpawned || !IsServer) return;
-            if (Run != null) Run.state.Tick(Time.fixedDeltaTime);
+            if (Run != null)
+            {
+                Run.state.Tick(Time.fixedDeltaTime);
+                TotalWrecks();
+            }
             if (Time.time < nextCheck) return;
             nextCheck = Time.time + checkInterval;
             Check();
@@ -151,6 +250,12 @@ namespace Downhill.Networking
             {
                 MatchPlayers();
                 ReadCars();
+                ReadCargo();
+                CheckMountain();
+                CheckArrivals();
+                CheckDeliveries();
+                MatchWorld();
+                RememberPlaces();
             }
             Publish();
         }
@@ -162,17 +267,20 @@ namespace Downhill.Networking
             foreach (var player in Run.state.players.ToList())
             {
                 if (here.ContainsKey(player.id)) continue;
+                if (cars.TryGetValue(player.id, out var left)) left.Forget();
                 cars.Remove(player.id);
                 Run.TryDisconnect(player.id);
             }
             foreach (var pair in here)
             {
-                if (cars.TryGetValue(pair.Key, out var known) && known == pair.Value) continue;
+                if (cars.TryGetValue(pair.Key, out var known) && known.car == pair.Value) continue;
                 Run.TryConnect(pair.Key);
                 var player = Run.state.FindPlayer(pair.Key);
                 if (player == null || !player.connected) continue; // they joined after the run ended, and wait for the next
-                cars[pair.Key] = pair.Value;
+                known?.Forget();
+                cars[pair.Key] = new PlayerCar(pair.Value);
                 WriteCar(pair.Key);
+                PlaceRejoined(pair.Key);
             }
         }
 
@@ -192,13 +300,13 @@ namespace Downhill.Networking
         void ReadCars()
         {
             foreach (var pair in cars)
-                if (pair.Value != null) CarDamageCopy.ToSummary(pair.Value.damage, Run.DamageInWorld(pair.Key));
+                if (pair.Value.car != null) CarDamageCopy.ToSummary(pair.Value.car.damage, Run.DamageInWorld(pair.Key));
         }
 
         // A loaner is still their own car, repaired and stock, until the loaner bodies can be driven.
         void WriteCar(int id)
         {
-            var car = cars[id];
+            var car = cars[id].car;
             if (car == null) return;
             CarDamageCopy.ToCar(Run.DamageInWorld(id), car.damage);
             for (int i = 0; i < CarDamageState.WheelCount; i++)
@@ -212,15 +320,25 @@ namespace Downhill.Networking
             if (Run != null) now.run = RunCodec.Write(Run);
             now.clients = NetworkManager.ConnectedClientsIds.Where(c => Roster.PlayerOf(c) != PlayerRoster.Nobody).ToArray();
             now.players = now.clients.Select(c => Roster.PlayerOf(c)).ToArray();
-            if (!now.Equals(sync.Value)) sync.Value = now;
             stageClock.Value = Run == null ? 0f : Mathf.Floor(Run.state.stageSeconds);
+            if (now.Equals(sync.Value)) return;
+            sync.Value = now;
+            Tell();
         }
 
         // ---------- Clients ----------
 
         void Update()
         {
-            if (IsSpawned && !IsServer && Run != null) Run.state.Tick(Time.deltaTime);
+            if (!IsSpawned || IsServer || Run == null) return;
+            Run.state.Tick(Time.deltaTime);
+            if (Time.time < nextCheck) return;
+            nextCheck = Time.time + checkInterval; // rather than on change, as their car may arrive after the news
+            foreach (var player in Run.state.players)
+            {
+                var car = CarOf(player.id);
+                if (car != null && car.TryGetComponent(out CarBoarding boarding)) boarding.Wrecked = player.ride == Ride.OnFoot;
+            }
         }
 
         void OnSync(RunSync previous, RunSync now)
@@ -229,10 +347,11 @@ namespace Downhill.Networking
             bool sameStage = Run != null;
             int mountain = sameStage ? Run.state.mountain : 0, stop = sameStage ? Run.state.stop : 0;
             Run = now.run.Length == 0 ? null : RunCodec.Read(now.run, prices: CarFitter.Config);
-            if (Run == null) return;
+            if (Run == null) { Tell(); return; }
             // Someone buying a mod shouldn't make the clock jump back to the last whole second.
             sameStage &= Run.state.mountain == mountain && Run.state.stop == stop;
             Run.state.stageSeconds = sameStage ? seconds : stageClock.Value;
+            Tell();
         }
 
         void OnClock(float previous, float now)

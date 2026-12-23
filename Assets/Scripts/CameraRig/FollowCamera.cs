@@ -40,6 +40,7 @@ namespace Downhill.CameraRig
             // clients where the car's body is kinematic.
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             Vector3 targetNow = target.transform.position;
+            if ((targetNow - lastTargetPos).sqrMagnitude > 50f * 50f) { SnapToTarget(); return; } // put somewhere else, not driven there
             velocity = Vector3.Lerp(velocity, (targetNow - lastTargetPos) / dt, 1f - Mathf.Exp(-10f * dt));
             lastTargetPos = targetNow;
 

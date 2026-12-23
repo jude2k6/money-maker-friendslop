@@ -91,6 +91,24 @@ namespace Downhill.EditorTools
             Debug.Log($"Built {ScenePath}. Set the seed and number on Mountain, then press Play.");
         }
 
+        /// <summary>
+        /// Puts a mountain in the open scene that waits to be told what to build, for the online game. It is well clear
+        /// of the test slope, and centred on the origin lengthways, as positions far from there are less exact.
+        /// </summary>
+        internal static void AddForOnline(Light sun)
+        {
+            FillCatalogue();
+            var mountain = new GameObject("Mountain").AddComponent<MountainBuilder>();
+            mountain.transform.position = new Vector3(2000f, 0f, -4000f);
+            mountain.catalogue = AssetDatabase.LoadAssetAtPath<MountainCatalogue>(CataloguePath);
+            mountain.buildOnStart = false;
+            mountain.gameObject.AddComponent<MountainWeather>().sun = sun;
+            // As in Build: the scene has to be saved with fog on, or a build leaves the fog shaders out.
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = 0f;
+        }
+
         /// <summary>Lists the models again each time. Materials and layers are only made if missing, so you can edit them.</summary>
         static void FillCatalogue()
         {

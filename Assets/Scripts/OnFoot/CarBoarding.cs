@@ -36,6 +36,9 @@ namespace Downhill.OnFoot
         /// <summary>How to remove a walker, if destroying it isn't enough. Set by NetworkCar.</summary>
         public Action<PlayerWalker> Remove;
 
+        /// <summary>The car is totalled, so nobody can get in or stow things on it. NetworkRun sets it on every machine.</summary>
+        public bool Wrecked { get; set; }
+
         public CarController Car { get; private set; }
 
         void Awake() => Car = GetComponent<CarController>();
@@ -69,7 +72,7 @@ namespace Downhill.OnFoot
 
         public bool CanReach(PlayerWalker walker)
         {
-            if (walker.Limp) return false;
+            if (walker.Limp || Wrecked) return false;
             Vector3 chest = walker.transform.position + Vector3.up;
             return Vector3.Distance(Car.Body.ClosestPointOnBounds(chest), chest) <= reach;
         }
