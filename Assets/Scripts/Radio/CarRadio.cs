@@ -1,6 +1,7 @@
 using System;
 using Downhill.Animation;
 using Downhill.Cars;
+using Downhill.OnFoot;
 using UnityEngine;
 
 namespace Downhill.Radio
@@ -9,7 +10,8 @@ namespace Downhill.Radio
     /// A car's CB radio, and its driver's voice wherever they are. In the car the talk button keys the CB, which
     /// reaches every other car, and you can't hear anyone while you hold it. On foot there is no CB: people
     /// nearby hear you. <see cref="VoiceRules"/> says who hears what. This part handles the button, microphone,
-    /// lamp and hand mic. NetworkCar carries the packets.
+    /// lamp and hand mic. NetworkCar carries the packets. A player keeps their own car's radio when they borrow another
+    /// car, and the set in that car shows it: see <see cref="AtWheel"/>.
     /// </summary>
     public class CarRadio : MonoBehaviour
     {
@@ -27,15 +29,27 @@ namespace Downhill.Radio
         public bool IsSpeaking => IsTalking || Time.unscaledTime - lastVoice < TalkingTimeout;
         public bool NoMicrophone { get; private set; }
 
+        /// <summary>The radio of whoever is driving this car, which is another car's if they borrowed this one. Null while it is empty.</summary>
+        public CarRadio AtWheel
+        {
+            get
+            {
+                if (boarding == null) return this;
+                return boarding.Driver != null && boarding.Driver.TryGetComponent(out CarRadio theirs) ? theirs : null;
+            }
+        }
+
         readonly MicrophoneInput microphone = new MicrophoneInput();
         ModelJoint handMic;
         Renderer lamp;
+        CarBoarding boarding;
         ushort sequence;
         bool keyed, buttonDown;
         float lastCb = -10f, lastVoice = -10f, nextTry, lift;
 
         void Awake()
         {
+            boarding = GetComponent<CarBoarding>();
             if (TryGetComponent(out CarBody body)) body.Changed += FindParts;
             FindParts();
         }
@@ -121,9 +135,11 @@ namespace Downhill.Radio
         void Update()
         {
             microphone.Update();
-            Glow.Set(lamp, IsTalking ? new Color(1f, 0.1f, 0.05f) : Color.black);
+            var driver = AtWheel;
+            bool talking = driver != null && driver.IsTalking;
+            Glow.Set(lamp, talking ? new Color(1f, 0.1f, 0.05f) : Color.black);
 
-            float target = IsTalking ? 1f : 0f;
+            float target = talking ? 1f : 0f;
             if (handMic == null || lift == target) return;
             lift = Mathf.MoveTowards(lift, target, Time.deltaTime * 6f);
             for (int i = 0; i < handMic.axes.Length; i++) handMic.SetAmount(lift, i);

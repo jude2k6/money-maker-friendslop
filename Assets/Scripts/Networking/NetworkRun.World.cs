@@ -46,9 +46,11 @@ namespace Downhill.Networking
             void OnImpact(float changeInSpeed) => totalled |= GarageRules.HitTotals(CarFitter.Config, changeInSpeed, damage.damageMultiplier);
             void OnWheelDetached(int wheel) => totalled |= GarageRules.WheelLossTotals(CarFitter.Config, car.damage.wheelDetached.Count(gone => gone));
 
-            /// <summary>The player, if they are out of the car.</summary>
-            public PlayerWalker Walker => car.Driverless && boarding != null ? boarding.Walker : null;
-            public Vector3 PlayerPosition => Walker != null ? Walker.transform.position : car.transform.position;
+            /// <summary>The player, if they are on foot.</summary>
+            public PlayerWalker Walker => boarding != null ? boarding.Walker : null;
+            public Vector3 PlayerPosition => boarding != null ? boarding.PlayerPosition : car.transform.position;
+            /// <summary>The player has borrowed someone else's car.</summary>
+            public bool Borrowing => boarding != null && boarding.Driving != null && boarding.Driving != boarding;
         }
 
         struct LastSeen { public Vector3 car, player; public Quaternion facing; }
@@ -96,7 +98,7 @@ namespace Downhill.Networking
                 if (item.carrierId != holder && Run.state.FindCargo(item.id) == item && !Run.TrySetCarrier(item.id, holder)) LetGo(world);
         }
 
-        /// <summary>The player carrying it, in their arms or on their car.</summary>
+        /// <summary>The player carrying it, in their arms or on their car, whoever is driving that.</summary>
         int HolderOf(WorldCargo cargo)
         {
             CarController car = null;
@@ -130,7 +132,7 @@ namespace Downhill.Networking
                 if (!OnTheRoad) return; // that was the last of them
                 if (player == null || player.arrived || its.car == null || !zone.Reached(mountain.ToMap(its.PlayerPosition))) continue;
 
-                bool leftCar = its.Walker != null && player.ride != Ride.OnFoot && zone.DistanceTo(mountain.ToMap(its.car.transform.position)) > StopZone.LeftBehind;
+                bool leftCar = its.car.Driverless && player.ride != Ride.OnFoot && zone.DistanceTo(mountain.ToMap(its.car.transform.position)) > StopZone.LeftBehind;
                 if (leftCar) LetGoOfAll(its.car); // stays where the car was, as it would with a wreck
                 if (Change(() => Run.TryArrive(pair.Key, leftCar)) && leftCar) PutAtStop(pair.Key, zone); // now their loaner
             }
@@ -196,6 +198,8 @@ namespace Downhill.Networking
                 var player = Run.state.FindPlayer(pair.Key);
                 var its = pair.Value;
                 if (its.car == null || !player.arrived) continue;
+                // Whoever strayed in a borrowed car leaves it there, and is brought back by the last line here.
+                if (its.Borrowing && zone.MustComeBack(mountain.ToMap(its.PlayerPosition), !OnTheRoad)) its.boarding.Driving.GetOut();
                 if (zone.MustComeBack(mountain.ToMap(its.car.transform.position), !OnTheRoad)) PutAtStop(pair.Key, zone);
                 if (its.Walker != null && zone.MustComeBack(mountain.ToMap(its.PlayerPosition), !OnTheRoad)) MoveWalker(its, its.boarding.FreeSpot());
             }
@@ -276,7 +280,7 @@ namespace Downhill.Networking
             {
                 var spot = WaitingSpots[i++ % WaitingSpots.Length];
                 MoveCar(car, spot.position, spot.rotation);
-                if (car.Driverless && car.TryGetComponent(out CarBoarding boarding) && boarding.Walker != null) MoveWalker(boarding.Walker, boarding.FreeSpot());
+                if (car.TryGetComponent(out CarBoarding boarding) && boarding.Walker != null) MoveWalker(boarding.Walker, boarding.FreeSpot());
             }
         }
 

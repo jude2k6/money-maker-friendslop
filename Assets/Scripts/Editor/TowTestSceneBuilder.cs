@@ -164,6 +164,10 @@ namespace Downhill.EditorTools
                 PrefabUtility.RecordPrefabInstancePropertyModifications(nobody);
             }
 
+            var seat = wreck.GetComponent<CarBoarding>();
+            seat.Wrecked = true;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(seat);
+
             var points = CargoMarkers(terrain, new GameObject("Cargo").transform);
             for (int i = 0; i < cargo.Length; i++) PrefabUtility.InstantiatePrefab(cargo[i], points[i]);
 

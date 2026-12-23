@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Downhill.OnFoot;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -65,9 +66,23 @@ namespace Downhill.Cars
 
         public static Color FromRgb(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
+        /// <summary>
+        /// Dresses the figure in the driver's seat as whoever is driving, going by the driver's own car and not this
+        /// one. The only place that decides whose look it has. CarBoarding calls it when the driver changes.
+        /// </summary>
+        public void DressDriver()
+        {
+            if (!TryGetComponent(out CarDriver seat) || seat.driver == null) return;
+            CarPaint wearing = this;
+            if (TryGetComponent(out CarBoarding boarding) && boarding.Driver != null && boarding.Driver.TryGetComponent(out CarPaint theirs)) wearing = theirs;
+            seat.driver.SetColor(wearing.color);
+        }
+
         void Apply()
         {
-            if (TryGetComponent(out CarDriver seat) && seat.driver != null) seat.driver.SetColor(color);
+            DressDriver();
+            // Our player may be sitting in someone else's car.
+            if (TryGetComponent(out CarBoarding us) && us.Driving != null && us.Driving != us && us.Driving.TryGetComponent(out CarPaint borrowed)) borrowed.DressDriver();
             var block = new MaterialPropertyBlock();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {

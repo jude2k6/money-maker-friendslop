@@ -40,7 +40,7 @@ namespace Downhill.OnFoot
         /// <summary>False on network clients, as for CarController.</summary>
         public bool Simulate { get; set; } = true;
         public Rigidbody Body { get; private set; }
-        /// <summary>The car they got out of. On clients it is set once both have arrived.</summary>
+        /// <summary>Their own car, whichever they got out of. On clients it is set once both have arrived.</summary>
         public CarBoarding Car { get; set; }
         public WalkerHands Hands { get; private set; }
         public bool Limp { get; private set; }
@@ -205,7 +205,7 @@ namespace Downhill.OnFoot
             transform.position = ragdoll.Hips.position;
             if (!WalkMath.ShouldGetUp(limpTime, ragdoll.Hips.linearVelocity.magnitude)) return;
             if (RoomToStand()) GetUp();
-            else if (limpTime > 8f && Car != null) MoveTo(Car.FreeSpot()); // stuck under something
+            else if (limpTime > 8f && Car != null) MoveTo(Car.RescueSpot()); // stuck under something
         }
 
         /// <summary>Nothing above where they lie, such as a car that stopped on top of them.</summary>

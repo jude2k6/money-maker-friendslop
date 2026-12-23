@@ -54,6 +54,13 @@ static class WalkTests
         Check(Near(Rattle.Turn(0, 1, 0, 0, 7, 0, 1, 0, 0), 0) && Near(Rattle.Turn(0, 1, 0, 5, 0, 0, 1, 0, 0), 0), "a push along the part, or along its hinge, does nothing");
         Check(Near(Rattle.Turn(0, 2, 0, 0, 0, 5, 1, 0, 0), Rattle.Turn(0, .5f, 0, 0, 0, 5, 1, 0, 0)), "the size of the part doesn't matter");
         Check(Rattle.Turn(0, 0, 0, 0, 0, 5, 1, 0, 0) == 0, "a part centred on its hinge stays put");
+
+        Console.WriteLine("Getting into cars");
+        bool Can(bool wrecked, bool empty, bool owner, float speed) => BoardingRules.CanTakeSeat(wrecked, empty, owner, speed, 5f);
+        Check(Can(false, true, true, 0) && Can(false, true, false, 0), "anyone can drive an empty car");
+        Check(!Can(false, false, false, 0), "nobody can take a seat from someone else");
+        Check(Can(false, false, true, 1) && !Can(false, false, true, 6), "except the owner, once the car is slow");
+        Check(!Can(true, true, true, 0) && !Can(true, true, false, 0), "a wreck is no use to anyone");
         return failures;
     }
 }

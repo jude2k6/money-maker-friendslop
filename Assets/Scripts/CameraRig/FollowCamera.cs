@@ -22,8 +22,11 @@ namespace Downhill.CameraRig
         void Awake() => all.Add(this);
         void OnDestroy() => all.Remove(this);
 
-        /// <summary>The camera watching this car on this machine, or null.</summary>
-        public static FollowCamera Following(Rigidbody car) => all.Find(c => c.target == car);
+        /// <summary>The camera watching this car on this machine, or null. Not one that is lent to a player on foot.</summary>
+        public static FollowCamera Following(Rigidbody car) => all.Find(c => c.enabled && c.target == car);
+
+        /// <summary>This machine's camera, whatever it is watching.</summary>
+        public static FollowCamera Current => all.Count > 0 ? all[0] : null;
 
         /// <summary>Point the camera at a new car, e.g. the local player's car once it spawns.</summary>
         public void SetTarget(Rigidbody newTarget)

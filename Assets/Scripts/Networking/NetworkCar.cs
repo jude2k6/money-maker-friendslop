@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
@@ -20,6 +21,11 @@ namespace Downhill.Networking
     /// <item>Clients don't simulate their copy; they only show it.</item>
     /// </list>
     /// The host runs both towed cars together, so the rope can't fall out of sync between them.
+    /// <para>
+    /// A player owns the same car all game, and everything they send goes through it: input, voice, paint. When they
+    /// drive someone else's car the host passes their input on to that one, so nothing has to change owner and
+    /// two people can never both be steering. <see cref="CarBoarding"/> on the host decides who is in which car.
+    /// </para>
     /// </summary>
     [RequireComponent(typeof(CarController))]
     public class NetworkCar : NetworkBehaviour
@@ -96,7 +102,7 @@ namespace Downhill.Networking
 
         readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
         readonly NetworkVariable<ulong> paintJob = new NetworkVariable<ulong>(); // PaintJob.packed
-        readonly NetworkVariable<bool> driverOut = new NetworkVariable<bool>();
+        readonly NetworkVariable<ulong> driver = new NetworkVariable<ulong>(Nobody); // the client driving this car
         readonly NetworkVariable<uint> build = new NetworkVariable<uint>(); // CarBuild.packed
         readonly NetworkVariable<byte> rocketState = new NetworkVariable<byte>(); // RocketState.packed
         readonly NetworkVariable<bool> winchOut = new NetworkVariable<bool>();
@@ -111,6 +117,10 @@ namespace Downhill.Networking
         CarFitter fitter;
         RocketMisfire rocket;
         Winch winch;
+
+        const ulong Nobody = ulong.MaxValue;
+        /// <summary>Every player's own car on this machine, by client.</summary>
+        static readonly Dictionary<ulong, NetworkCar> ofPlayer = new Dictionary<ulong, NetworkCar>();
 
         /// <summary>The car of the player on this machine.</summary>
         static NetworkCar mine;
@@ -141,8 +151,11 @@ namespace Downhill.Networking
             winch = GetComponent<Winch>();
         }
 
+        bool IsPlayers => NetworkObject.IsPlayerObject;
+
         public override void OnNetworkSpawn()
         {
+            if (IsPlayers) ofPlayer[OwnerClientId] = this;
             if (IsServer) PlaceBody();
             // Fill in state before the spawn goes out, so joiners see damage that already exists
             // (for example the wreck's missing wheel) as already there, not happening now.
@@ -186,33 +199,25 @@ namespace Downhill.Networking
             }
 
             // Nobody drives the wreck.
-            if (TryGetComponent(out CarDriver driver)) driver.Occupied = NetworkObject.IsPlayerObject;
+            if (TryGetComponent(out CarDriver seat)) seat.Occupied = IsPlayers;
+            if (boarding != null && !IsPlayers) boarding.Wrecked = true;
+            if (IsServer) driver.Value = DriverNow;
             if (boarding != null && IsServer)
             {
                 boarding.GotOut += SpawnWalker;
                 boarding.Remove = w => w.GetComponent<NetworkObject>().Despawn();
             }
-            if (boarding != null && !IsServer)
-            {
-                driverOut.OnValueChanged += OnDriverOutChanged;
-                if (driverOut.Value) boarding.SetDriverOut(true);
-            }
 
-            if (haptics != null)
-            {
-                bool mine = IsOwner && NetworkObject.IsPlayerObject;
-                haptics.locallyDriven = mine;
-                // Crashes and the rope happen on the host. Send their rumble to the player driving.
-                haptics.ForwardToOwner = IsServer && NetworkObject.IsPlayerObject && !mine ? (Action<float, float, float>)SendHapticPulse : null;
-            }
+            // Crashes and the rope happen on the host. Send their rumble to the player driving.
+            if (haptics != null && IsServer && IsPlayers) haptics.ForwardToDriver = SendHapticPulse;
 
             if (IsOwner && NetworkObject.IsPlayerObject)
             {
-                var cam = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
-                if (cam != null) cam.SetTarget(car.Body);
                 mine = this;
                 if (radio != null) radio.Transmit = SendVoice;
+                FollowDriven();
             }
+            ShowDriver();
         }
 
         /// <summary>
@@ -242,13 +247,13 @@ namespace Downhill.Networking
             lightsOn.OnValueChanged -= OnLightsChanged;
             rocketState.OnValueChanged -= OnRocketChanged;
             if (fitter != null) fitter.BrokeOff -= SendModBrokeOff;
-            driverOut.OnValueChanged -= OnDriverOutChanged;
             paintJob.OnValueChanged -= OnPaintChanged;
             if (paint != null) paint.Repainted -= SendPaint;
             if (boarding != null) boarding.GotOut -= SpawnWalker;
             if (radio != null) radio.Transmit = null;
             if (mine == this) mine = null;
-            if (NetworkObject.IsPlayerObject) ProximitySpeaker.Forget(OwnerClientId);
+            if (ofPlayer.TryGetValue(OwnerClientId, out var its) && its == this) ofPlayer.Remove(OwnerClientId);
+            if (IsPlayers) ProximitySpeaker.Forget(OwnerClientId);
         }
 
         void OnLightsChanged(bool previous, bool current)
@@ -276,7 +281,34 @@ namespace Downhill.Networking
             if (fitter != null) fitter.ThrowOff((ModKind)kind);
         }
 
-        void OnDriverOutChanged(bool previous, bool current) => boarding.SetDriverOut(current);
+        /// <summary>Host side: the client driving this car.</summary>
+        ulong DriverNow => IsPlayers && boarding != null && boarding.Driver != null && boarding.Driver.TryGetComponent(out NetworkCar theirs) && theirs.IsSpawned
+            ? theirs.OwnerClientId : Nobody;
+
+        /// <summary>
+        /// Clients put whoever the host says in the seat. Checked every frame rather than on change, because the
+        /// driver's own car may not have arrived here yet.
+        /// </summary>
+        void ShowDriver()
+        {
+            if (IsPlayers && boarding != null && !IsServer)
+            {
+                CarBoarding who = ofPlayer.TryGetValue(driver.Value, out var theirs) && theirs != null ? theirs.boarding : null;
+                if (who != boarding.Driver && (who != null || driver.Value == Nobody)) boarding.SetDriver(who);
+                else if (who == null && !car.Driverless && driver.Value == Nobody) boarding.SetDriver(null); // they left, and took their car
+            }
+            if (haptics != null) haptics.locallyDriven = IsPlayers && mine != null && (boarding != null ? boarding.Driver == mine.boarding : mine == this);
+        }
+
+        /// <summary>The car this player is driving, or null while they are on foot.</summary>
+        CarController Driven => boarding == null ? car : boarding.Driving != null ? boarding.Driving.Car : null;
+
+        /// <summary>Has the camera watch the car we are driving. On foot it stays, and LocalWalkerInput borrows it.</summary>
+        void FollowDriven()
+        {
+            var cam = FollowCamera.Current;
+            if (cam != null && Driven != null && cam.target != Driven.Body) cam.SetTarget(Driven.Body);
+        }
 
         void SpawnWalker(PlayerWalker walker)
         {
@@ -304,8 +336,13 @@ namespace Downhill.Networking
         void Update()
         {
             if (!IsSpawned) return;
+            ShowDriver();
             // Only a player's own car: the host also owns the unowned wreck, and must not drive it.
-            if (IsOwner && NetworkObject.IsPlayerObject) SendInput();
+            if (IsOwner && IsPlayers)
+            {
+                FollowDriven();
+                SendInput();
+            }
             if (!IsServer) car.CurrentSteer = steer.Value / 127f;
             if (!IsServer && winch != null) winch.ShowRemote(winchOut.Value, winchHook.Value);
             // The towed car may not have spawned here yet when the rope state arrived.
@@ -320,7 +357,7 @@ namespace Downhill.Networking
             // Setting a NetworkVariable to an equal value sends nothing, so this is cheap.
             damage.Value = DamageSync.From(car.damage);
             if (lights != null) lightsOn.Value = lights.On;
-            driverOut.Value = car.Driverless;
+            driver.Value = DriverNow;
             if (fitter != null) build.Value = fitter.Build.packed;
             if (rocket != null) rocketState.Value = rocket.State.packed;
             if (winch != null)
@@ -342,7 +379,7 @@ namespace Downhill.Networking
 
         void SendInput()
         {
-            if (car.Driverless) // the NetworkWalker has the controls
+            if (Driven == null) // the NetworkWalker has the controls
             {
                 if (radio != null) radio.Control(DriverControls.TalkHeld, onFoot: true);
                 return;
@@ -352,7 +389,7 @@ namespace Downhill.Networking
 
             if (IsServer)
             {
-                car.SetInput(s); // host drives its own car directly, no round trip
+                Driven.SetInput(s); // the host drives directly, no round trip
                 return;
             }
 
@@ -375,7 +412,8 @@ namespace Downhill.Networking
             receivedAny = true;
             lastReceivedSequence = sequence;
 
-            car.SetInput(new CarInputState
+            if (Driven == null) return; // sent just before they got out
+            Driven.SetInput(new CarInputState
             {
                 throttle = Sanitize(throttle),
                 steer = Sanitize(steer),
@@ -386,12 +424,13 @@ namespace Downhill.Networking
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         void SubmitButtonsRpc(bool tow, bool reset, bool toggleLights, bool use)
         {
-            CarInputState s = car.Input;
+            if (Driven == null) return;
+            CarInputState s = Driven.Input;
             s.towPressed = tow;
             s.resetPressed = reset;
             s.lightsPressed = toggleLights;
             s.usePressed = use;
-            car.SetInput(s);
+            Driven.SetInput(s);
         }
 
         // ---------- Voice: speaker to host to whoever can hear ----------
@@ -416,10 +455,10 @@ namespace Downhill.Networking
             foreach (var other in CarController.All)
             {
                 if (other == car || !other.TryGetComponent(out NetworkCar listener) || !listener.IsSpawned || !listener.NetworkObject.IsPlayerObject) continue;
-                VoiceRoute route = VoiceRules.Route(keyed, car.Driverless, other.Driverless,
+                VoiceRoute route = VoiceRules.Route(keyed, Driven == null, listener.Driven == null,
                     Vector3.Distance(VoicePoint, listener.VoicePoint), VoiceRules.Config);
                 if (route != VoiceRoute.None)
-                    HearVoiceRpc(sequence, (byte)route, keyed && !car.Driverless, packet, RpcTarget.Single(listener.OwnerClientId, RpcTargetUse.Temp));
+                    HearVoiceRpc(sequence, (byte)route, keyed && Driven != null, packet, RpcTarget.Single(listener.OwnerClientId, RpcTargetUse.Temp));
             }
         }
 
@@ -438,13 +477,14 @@ namespace Downhill.Networking
             radio.Overhear(onCb);
         }
 
-        /// <summary>This player's mouth: theirs on foot, or else the driver's seat.</summary>
+        /// <summary>This player's mouth: theirs on foot, or else the seat of the car they are in.</summary>
         Vector3 VoicePoint
         {
             get
             {
                 PlayerWalker walker = OnFoot != null || boarding == null ? OnFoot : boarding.Walker;
-                return car.Driverless && walker != null ? walker.Focus : transform.position + Vector3.up * 1.3f;
+                if (Driven == null && walker != null) return walker.Focus;
+                return (Driven != null ? Driven : car).transform.position + Vector3.up * 1.3f;
             }
         }
 
@@ -468,12 +508,16 @@ namespace Downhill.Networking
             if (Time.unscaledTime - lastNearby < 1f) PlaceVoice();
         }
 
-        void SendHapticPulse(float low, float high, float seconds) =>
-            HapticPulseRpc((byte)(Mathf.Clamp01(low) * 255f), (byte)(Mathf.Clamp01(high) * 255f), (byte)Mathf.Clamp(seconds * 100f, 1f, 255f));
+        void SendHapticPulse(float low, float high, float seconds)
+        {
+            if (DriverNow == Nobody) return;
+            HapticPulseRpc((byte)(Mathf.Clamp01(low) * 255f), (byte)(Mathf.Clamp01(high) * 255f), (byte)Mathf.Clamp(seconds * 100f, 1f, 255f),
+                RpcTarget.Single(DriverNow, RpcTargetUse.Temp));
+        }
 
         // Unreliable: a lost rumble isn't worth resending late.
-        [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
-        void HapticPulseRpc(byte low, byte high, byte centiseconds)
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server, Delivery = RpcDelivery.Unreliable)]
+        void HapticPulseRpc(byte low, byte high, byte centiseconds, RpcParams rpc)
         {
             if (haptics != null) haptics.PulseLocal(low / 255f, high / 255f, centiseconds / 100f);
         }
