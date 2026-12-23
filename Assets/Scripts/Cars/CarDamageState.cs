@@ -28,9 +28,16 @@ namespace Downhill.Cars
         /// <summary>Doors, lids and bumpers knocked loose. Looks only for now: they flap about.</summary>
         public CarPanels loosePanels;
 
+        /// <summary>Doors torn right off. They count as loose too, because that is how they go back on at a camp.</summary>
+        public CarPanels tornPanels;
+
+        /// <summary>0..1. How much of the windshield is smashed, which blocks part of the driver's view.</summary>
+        public float windshield;
+
         public void Repair()
         {
-            loosePanels = CarPanels.None;
+            loosePanels = tornPanels = CarPanels.None;
+            windshield = 0f;
             axleBend = 0f;
             steeringJam = 0f;
             brakeFade = 0f;
@@ -60,7 +67,10 @@ namespace Downhill.Cars
                 if (wheelDetached[i]) s.AppendFormat("{0} gone  ", names[i]);
                 else if (wheelLoose[i] > 0.01f) s.AppendFormat("{0} loose {1:P0}  ", names[i], wheelLoose[i]);
             }
-            if (loosePanels != CarPanels.None) s.AppendFormat("loose: {0}  ", loosePanels);
+            var hanging = loosePanels & ~tornPanels;
+            if (hanging != CarPanels.None) s.AppendFormat("loose: {0}  ", hanging);
+            if (tornPanels != CarPanels.None) s.AppendFormat("torn off: {0}  ", tornPanels);
+            if (windshield > 0.01f) s.AppendFormat("windshield smashed {0:P0}  ", windshield);
             return s.Length == 0 ? "no damage" : s.ToString();
         }
     }

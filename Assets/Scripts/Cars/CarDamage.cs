@@ -1,4 +1,5 @@
 using System;
+using Downhill.Rules.Garage;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -6,9 +7,10 @@ namespace Downhill.Cars
     /// <summary>
     /// Turns hard impacts into handling damage, depending on where the car was hit.
     /// Front corner hits bend the axle and can jam steering, rear hits fade the brakes,
-    /// and any hit near a wheel loosens it. A hit on a fully loose wheel knocks it off.
+    /// and any hit near a wheel loosens it. A hit on a fully loose wheel knocks it off, one on a loose door tears
+    /// that off, and a hard one can break off a mod. Hits on the nose or roof smash the windshield.
     /// </summary>
-    [RequireComponent(typeof(CarController))]
+    [RequireComponent(typeof(CarController), typeof(Windshield))]
     public class CarDamage : MonoBehaviour
     {
         [Tooltip("Change in the car's speed from one hit, m/s, below which nothing breaks.")]
@@ -28,9 +30,16 @@ namespace Downhill.Cars
         public event Action<float> Impact;
 
         CarController car;
+        CarFitter fitter;
+        CarAnimator animator;
         float lastHitTime = -10f;
 
-        void Awake() => car = GetComponent<CarController>();
+        void Awake()
+        {
+            car = GetComponent<CarController>();
+            fitter = GetComponent<CarFitter>();
+            animator = GetComponent<CarAnimator>();
+        }
 
         void OnCollisionEnter(Collision collision)
         {
@@ -55,6 +64,7 @@ namespace Downhill.Cars
             d.EnsureArrays();
 
             Vector3 local = transform.InverseTransformPoint(worldPoint);
+            if (fitter != null) local.z = fitter.Body.ToStock(local.z); // which part of the car it is, however long the car
             float side = local.x < 0f ? -1f : 1f;
             bool front = local.z > 0f;
             int wheel = (front ? 0 : 2) + (side < 0f ? 0 : 1);
@@ -77,9 +87,25 @@ namespace Downhill.Cars
                 d.brakeFade = Mathf.Clamp01(d.brakeFade + severity * 0.3f);
             }
 
+            var torn = CarPanelHits.TornOff(local.x, local.z, severity, d.loosePanels);
+            if (animator != null) torn &= ~animator.HeldShut;
+            TearOff(torn);
             d.loosePanels |= CarPanelHits.Sprung(local.x, local.z, severity);
+            d.windshield = Mathf.Clamp01(d.windshield + CarPanelHits.Windshield(local.y, local.z, severity));
+            if (fitter != null && CarFitter.Config.BrokenOff(fitter.Build, local.y, local.z, severity) is ModKind mod) fitter.BreakOff(mod);
 
             Damaged?.Invoke(severity);
+        }
+
+        /// <summary>Tears doors right off, and throws a copy of each. Network clients call it too, for doors the host says have just gone.</summary>
+        public void TearOff(CarPanels doors)
+        {
+            var d = car.damage;
+            doors &= CarPanels.Doors & ~d.tornPanels;
+            if (doors == CarPanels.None) return;
+            d.tornPanels |= doors;
+            d.loosePanels |= doors;
+            if (animator != null) animator.Throw(doors);
         }
 
         public void RepairAll() => car.damage.Repair();

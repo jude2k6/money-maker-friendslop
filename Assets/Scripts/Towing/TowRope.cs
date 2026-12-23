@@ -7,7 +7,7 @@ namespace Downhill.Towing
     /// <summary>
     /// Every car carries a tow rope on its rear hitch. Pressing tow near another car's hitch
     /// ties them together with a slack, stretchy rope; pressing again lets go. The rope can
-    /// snap under a big enough yank.
+    /// snap under a big enough yank. With no car in reach, the button works the winch instead, if there is one.
     /// </summary>
     [RequireComponent(typeof(CarController))]
     public class TowRope : MonoBehaviour
@@ -63,8 +63,10 @@ namespace Downhill.Towing
 
         public void Toggle()
         {
+            bool winch = TryGetComponent(out Winch w);
             if (IsAttached) Detach();
-            else TryAttach();
+            else if (winch && w.IsOut) w.Release();
+            else if (!TryAttach() && winch) w.TryHook();
         }
 
         public bool TryAttach()

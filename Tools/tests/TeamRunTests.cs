@@ -319,7 +319,7 @@ static class TeamRunTests
                         run.TrySettle();
                         break;
                     case 9: if (run.state.board.Count > 0) run.state.TryTakeFromBoard(id, run.state.board[0].id); break;
-                    case 10: if (g != null) run.DamageInWorld(id).axleBend = 0.8f; break;
+                    case 10: if (g != null) (run.DamageInWorld(id).axleBend, run.DamageInWorld(id).tornPanels) = (0.8f, 1); break;
                     default:
                         var kind = (RunRequestKind)random.Next(12);
                         if (run.state.phase == RunPhase.Garage && random.Next(2) == 0) kind = RunRequestKind.Repair; // or loaners rarely go back

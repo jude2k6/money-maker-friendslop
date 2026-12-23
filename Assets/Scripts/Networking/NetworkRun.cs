@@ -300,7 +300,15 @@ namespace Downhill.Networking
         void ReadCars()
         {
             foreach (var pair in cars)
-                if (pair.Value.car != null) CarDamageCopy.ToSummary(pair.Value.car.damage, Run.DamageInWorld(pair.Key));
+            {
+                var car = pair.Value.car;
+                if (car == null) continue;
+                CarDamageCopy.ToSummary(car.damage, Run.DamageInWorld(pair.Key));
+                if (!car.TryGetComponent(out CarFitter fitter)) continue;
+                var lost = fitter.TakeLostMods();
+                foreach (var spec in CarFitter.Config.mods)
+                    if (lost.Has(spec.kind)) Run.rules.LoseMod(Run.garages[pair.Key], spec.kind);
+            }
         }
 
         // A loaner is still their own car, repaired and stock, until the loaner bodies can be driven.

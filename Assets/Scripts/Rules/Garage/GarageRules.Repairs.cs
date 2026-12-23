@@ -56,7 +56,7 @@ namespace Downhill.Rules.Garage
                 bool missing = player.damage.IsMissing(part);
                 if (before <= after && !missing) continue;
 
-                double price = (double)PartPrice(part) * (before - after) + (missing ? config.missingWheelPrice : 0);
+                double price = (double)PartPrice(part) * (before - after) + player.damage.MissingCount(part) * (part == RepairPart.Door ? config.missingDoorPrice : config.missingWheelPrice);
                 if (camp) price *= config.campMarkup;
                 quote.lines.Add(new RepairLine { part = part, price = RoundUp(price), severityAfter = after });
             }

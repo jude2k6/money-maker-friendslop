@@ -241,7 +241,7 @@ namespace Downhill.Networking
             var walker = carrier.Walker;
             if (walker != null && !walker.Limp && walker.Hands.Held == null) world.PutInHands(walker.Hands);
             else if (!carrier.boarding.Wrecked && carrier.car.TryGetComponent(out CarCargo stowage)
-                     && stowage.Find(full: false, carrier.car.transform.position - carrier.car.transform.forward * 3f, out int slot)) world.PutOnCar(stowage, slot);
+                     && stowage.FindRoom(world, carrier.car.transform.position - carrier.car.transform.forward * 3f, out int slot)) world.PutOnCar(stowage, slot);
         }
 
         /// <summary>The cargo put out for trying things with isn't part of any run, so it doesn't come along.</summary>

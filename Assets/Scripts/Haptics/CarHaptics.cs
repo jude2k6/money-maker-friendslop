@@ -13,8 +13,8 @@ namespace Downhill.Haptics
     /// Turns what the car is going through into rumble for its driver's gamepad, following the
     /// "damage you can feel" pillar literally.
     /// <list type="bullet">
-    /// <item>Bursts: crashes (scaled by how hard), hard landings, a wheel coming off, the tow rope tying on or snapping.</item>
-    /// <item>Steady: rough ground under the wheels, sliding sideways, a loose wheel wobbling, the tow rope pulling taut.</item>
+    /// <item>Bursts: crashes (scaled by how hard), hard landings, a wheel coming off, the tow rope tying on or snapping, the rocket relighting.</item>
+    /// <item>Steady: rough ground under the wheels, sliding sideways, a loose wheel wobbling, the tow rope pulling taut, the winch, the rocket.</item>
     /// </list>
     /// Only the car you're driving rumbles. Online, crashes and the rope happen on the host,
     /// which forwards them through <see cref="ForwardToOwner"/>. Everything else is worked
@@ -38,6 +38,8 @@ namespace Downhill.Haptics
         public float slide = 0.3f;
         public float looseWheel = 0.35f;
         public float ropeTension = 0.6f;
+        public float winch = 0.3f;
+        public float rocket = 0.18f;
 
         /// <summary>
         /// Host side, for a car someone else drives: send a burst to its owner. Set by NetworkCar.
@@ -48,6 +50,8 @@ namespace Downhill.Haptics
         CarController car;
         CarDamage carDamage;
         TowRope rope;
+        Winch reel;
+        RocketMisfire misfire;
         float[] lastCompression = new float[4];
         float airTime;
         float smoothRough, smoothSlide;
@@ -57,6 +61,8 @@ namespace Downhill.Haptics
             car = GetComponent<CarController>();
             carDamage = GetComponent<CarDamage>();
             rope = GetComponent<TowRope>();
+            reel = GetComponent<Winch>();
+            misfire = GetComponent<RocketMisfire>();
         }
 
         void OnEnable()
@@ -64,6 +70,7 @@ namespace Downhill.Haptics
             if (carDamage != null) carDamage.Impact += OnImpact;
             car.WheelDetached += OnWheelDetached;
             if (rope != null) { rope.Attached += OnRopeAttached; rope.Snapped += OnRopeSnapped; }
+            if (misfire != null) misfire.Banged += OnRocketBang;
         }
 
         void OnDisable()
@@ -71,6 +78,7 @@ namespace Downhill.Haptics
             if (carDamage != null) carDamage.Impact -= OnImpact;
             car.WheelDetached -= OnWheelDetached;
             if (rope != null) { rope.Attached -= OnRopeAttached; rope.Snapped -= OnRopeSnapped; }
+            if (misfire != null) misfire.Banged -= OnRocketBang;
         }
 
         // ---------- Bursts ----------
@@ -99,6 +107,9 @@ namespace Downhill.Haptics
 
         // Clients see the wheel come off themselves (from synced damage), so no forwarding.
         void OnWheelDetached(int wheel) => Emit(1f, 0.8f, 0.45f, simulationOnly: false);
+
+        // Every machine is told of these too.
+        void OnRocketBang() => Emit(1f, 0.7f, 0.3f, simulationOnly: false);
 
         /// <summary>
         /// Rumble this car's driver. simulationOnly marks events that only the simulating machine
@@ -172,7 +183,12 @@ namespace Downhill.Haptics
             // Tow rope: rumbles when taut, for both cars on it.
             float tension = RopeTensionOnThisCar() * ropeTension;
 
-            Rumble.SetContinuous(pad, this, Mathf.Max(wobble, tension, rough * 0.5f), Mathf.Max(rough, sliding));
+            if (reel != null && reel.IsOut) tension = Mathf.Max(tension, winch);
+
+            // Rocket: a hum while it burns, so you can feel it die.
+            float burn = misfire != null && misfire.State.Burning ? rocket : 0f;
+
+            Rumble.SetContinuous(pad, this, Mathf.Max(wobble, tension, rough * 0.5f, burn), Mathf.Max(rough, sliding, burn));
 #endif
         }
 

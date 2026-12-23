@@ -151,6 +151,7 @@ namespace Downhill.Rules.Run
             w.Write(d.windshieldSmashed);
             w.Write(d.doorLoose);
             w.Write(d.loosePanels);
+            w.Write(d.tornPanels);
             w.Write(d.totalled);
         }
 
@@ -161,6 +162,7 @@ namespace Downhill.Rules.Run
             d.windshieldSmashed = r.ReadSingle();
             d.doorLoose = r.ReadSingle();
             d.loosePanels = r.ReadByte();
+            d.tornPanels = r.ReadByte();
             d.totalled = r.ReadBoolean();
             return d;
         }

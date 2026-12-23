@@ -57,12 +57,10 @@ namespace Downhill.Rules.Garage
         /// <summary>Multiplies the tow rope's ropeSpring and breakForce.</summary>
         public float towStrength = 1f;
 
-        // Nothing on the car reads this yet.
-
-        /// <summary>Cargo slots, until the cargo rules settle what a car can carry.</summary>
+        /// <summary>How many items CarCargo has places for (see CargoPlaces), until the cargo rules settle what a car can carry.</summary>
         public int cargoCapacity = 2;
 
-        /// <summary>Only RocketMisfires does anything on the car so far.</summary>
+        /// <summary>Everything but CargoSnags does something on the car.</summary>
         public CarQuirks quirks;
 
         /// <summary>The build's mass and balance with its mods and no cargo.</summary>

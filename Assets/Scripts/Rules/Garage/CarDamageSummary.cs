@@ -16,7 +16,7 @@ namespace Downhill.Rules.Garage
 
     /// <summary>
     /// Plain copy of a car's damage. The first five fields have the names and ranges of CarDamageState.
-    /// CarDamageCopy copies it to and from the car, which has no windshieldSmashed or totalled yet.
+    /// CarDamageCopy copies it to and from the car, which has no totalled yet.
     /// </summary>
     [Serializable]
     public class CarDamageSummary
@@ -36,6 +36,8 @@ namespace Downhill.Rules.Garage
         /// without it a car would come back from the garage with a different door hanging off.
         /// </summary>
         public byte loosePanels;
+        /// <summary>Doors torn right off, in the same bits. They are in loosePanels too.</summary>
+        public byte tornPanels;
         public bool totalled;
 
         /// <summary>0 is fine, 1 is completely broken. Bad input from the physics side counts as in range.</summary>
@@ -53,11 +55,21 @@ namespace Downhill.Rules.Garage
             }
         }
 
-        public bool IsMissing(RepairPart part) => IsWheel(part) && wheelDetached[Wheel(part)];
+        public bool IsMissing(RepairPart part) => MissingCount(part) > 0;
+
+        /// <summary>How many of this part came off the car and have to be replaced. Only wheels and doors can.</summary>
+        public int MissingCount(RepairPart part)
+        {
+            if (IsWheel(part)) return wheelDetached[Wheel(part)] ? 1 : 0;
+            int count = 0;
+            if (part == RepairPart.Door)
+                for (int bits = tornPanels; bits != 0; bits &= bits - 1) count++;
+            return count;
+        }
 
         public static bool IsWheel(RepairPart part) => part >= RepairPart.WheelFL && part <= RepairPart.WheelRR;
 
-        /// <summary>Lowers a part's damage to this severity. A bend keeps its side and a missing wheel goes back on.</summary>
+        /// <summary>Lowers a part's damage to this severity. A bend keeps its side and missing wheels and doors go back on.</summary>
         internal void Repair(RepairPart part, float severity)
         {
             switch (part)
@@ -68,6 +80,7 @@ namespace Downhill.Rules.Garage
                 case RepairPart.Windshield: windshieldSmashed = severity; break;
                 case RepairPart.Door:
                     doorLoose = severity;
+                    tornPanels = 0;
                     if (severity <= 0f) loosePanels = 0;
                     break;
                 case RepairPart.Totalled: totalled = false; break;

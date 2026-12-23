@@ -81,14 +81,14 @@ namespace Downhill.OnFoot
             if (atCar) boarding.TryGetComponent(out stowage);
 
             if (Held != null)
-                return stowage != null && stowage.Find(full: false, transform.position, out slot) ? Action.Stow : Action.PutDown;
+                return stowage != null && stowage.FindRoom(Held, transform.position, out slot) ? Action.Stow : Action.PutDown;
 
             var best = Action.None;
             float rank = float.MaxValue;
             if (atCar)
             {
                 best = Action.GetIn;
-                if (stowage != null && stowage.IsAtBack(transform.position) && stowage.Find(full: true, transform.position, out slot))
+                if (stowage != null && stowage.IsAtBack(transform.position) && stowage.FindCargo(out slot))
                 {
                     best = Action.Unload;
                     cargo = stowage.At(slot);

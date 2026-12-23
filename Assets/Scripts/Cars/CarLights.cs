@@ -41,7 +41,8 @@ namespace Downhill.Cars
                 beam.transform.SetParent(transform, false);
                 beam.transform.localPosition = new Vector3(i == 0 ? -0.65f : 0.65f, 0.7f, 2.05f);
                 foreach (var t in GetComponentsInChildren<Transform>(true))
-                    if (t.name == "LightPoint_" + side) beam.transform.position = t.position;
+                    if (t.name == "LightPoint_" + side) beam.transform.SetParent(t, false); // moves with the nose
+                if (beam.transform.parent != transform) beam.transform.localPosition = Vector3.zero;
                 beam.transform.localRotation = Quaternion.Euler(dip, 0f, 0f);
                 beam.type = LightType.Spot;
                 beam.range = range;
