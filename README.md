@@ -41,7 +41,7 @@ The game is host-authoritative. The host simulates every car, including both end
 | Lights on or off | RB |
 | CB radio (hold to talk) | LB |
 | Get out of the car, or back in when close to it. On foot, also pick up, stow and put down cargo | B |
-| On foot | Left stick walks, right stick looks round, A jumps |
+| On foot | Left stick walks, click it to sprint, right stick looks round, A jumps |
 
 Each player has their own machine: there is no split-screen. Use any gamepad, or either set of keys below.
 
@@ -60,11 +60,11 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 | Lights on or off | Q | / |
 | CB radio (hold to talk) | V | . |
 | Get out or in | F | Enter |
-| On foot | WASD, Space jumps, mouse looks round | Arrow keys, Right Ctrl jumps, mouse looks round |
+| On foot | WASD, hold Left Shift to sprint, Space jumps, mouse looks round | Arrow keys, hold Right Alt to sprint, Right Ctrl jumps, mouse looks round |
 
 **On foot:** the camera swings back behind you if you don't look round for 3 seconds. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can only get into your own car.
 
-**Cargo:** five items wait beside the trail just below the start: a crate, a box of china, a fridge, a wedding cake and a piano. On foot, the same button that gets you in the car (F, Enter or B) picks up the nearest one, and a prompt says what it will do. You carry one item at a time, the heavier the slower, and drop it if you are knocked over. With your arms full, press it at your own car to stow the item: on the boot lid if you stand behind the car, or on the roof from anywhere else. Each holds one item. Away from the car, or if it is full, you put the item down. To unload, stand behind the car with empty arms. Hard knocks lower an item's condition, and a hard crash shakes it off the car, the roof first. You can't get in while carrying something.
+**Cargo:** five items wait beside the trail just below the start: a crate, a box of china, a fridge, a wedding cake and a piano. On foot, the same button that gets you in the car (F, Enter or B) picks up the nearest one, and a prompt says what it will do. You carry one item at a time, the heavier the slower. It is solid, so it bumps into things and can be damaged, and drop it if you are knocked over. With your arms full, press it at your own car to stow the item: on the boot lid if you stand behind the car, or on the roof from anywhere else. Each holds one item. Away from the car, or if it is full, you put the item down. To unload, stand behind the car with empty arms. Hard knocks lower an item's condition, and a hard crash shakes it off the car, the roof first. You can't get in while carrying something.
 
 Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel, F11 opens the Controls screen and F12 opens the paint shop. Shift+F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
 

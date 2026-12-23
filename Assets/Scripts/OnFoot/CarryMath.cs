@@ -16,6 +16,15 @@ namespace Downhill.OnFoot
         /// <param name="facing">1 straight ahead, 0 to the side, -1 behind.</param>
         public static float Rank(float gap, float facing) => gap - 0.3f * facing;
 
+        /// <summary>
+        /// How high the solid part of a held item starts, metres. Something that sticks out far would otherwise catch
+        /// on the ground ahead when walking uphill. This clears a slope of about 30 degrees, and always leaves at least the top 20 cm solid.
+        /// </summary>
+        /// <param name="bottom">Height of its underside, and <paramref name="top"/> of its top.</param>
+        /// <param name="front">How far ahead of the walker it reaches.</param>
+        public static float SolidFrom(float bottom, float top, float front) =>
+            Math.Max(bottom, Math.Min(front * 0.6f, top - 0.2f));
+
         /// <summary>How high to hold the bottom of something this tall, metres: arms round its middle, but off the ground.</summary>
         public static float HoldHeight(float itemHeight) => Math.Min(0.8f, Math.Max(0.25f, 0.98f - itemHeight * 0.5f));
     }

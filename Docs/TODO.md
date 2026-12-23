@@ -105,6 +105,8 @@ Last updated: 2026-12-22
 ### Features
 
 - [x] Cargo in the world: carrying it, stowing it on the boot or roof, damage, shaking loose, syncing (compiles, sums tested, not run yet)
+- [x] Held cargo is solid, and sprinting (compiles, sums tested, not run yet)
+- [ ] Try carrying the fridge and piano uphill, through trees and up to the car: do they catch or shove anything?
 - [ ] Try cargo in both scenes: put it down on slopes, stow and unload, drive loaded, crash it loose, get knocked over while carrying; then online with lag, someone joining while it's held, and a player leaving while holding it
 - [ ] Check in Unity that hands line up with carried items, and that a sprung boot lid doesn't swing through the item on it
 - [ ] Connect world cargo to `RunState` (ids, carrier, destination, delivery)

@@ -66,7 +66,7 @@ namespace Downhill.Cargo
         }
 
         /// <summary>
-        /// Lets go of it after a crash or a fall. Held cargo has no collider, so it may be in the ground (under a car
+        /// Lets go of it after a crash or a fall. Held cargo's own collider is off, so it may be in the ground (under a car
         /// on its roof) or in whatever hit its holder. Then it is let go above the holder instead: a body that starts
         /// under the terrain falls for ever.
         /// </summary>
@@ -127,7 +127,7 @@ namespace Downhill.Cargo
             if (hands != null) hands.Held = this;
             if (car != null) car.Put(slot, this);
 
-            Box.enabled = IsLoose; // or it would shove whoever holds it
+            Box.enabled = IsLoose; // or it would shove whoever holds it. In someone's arms, WalkerHands stands in for it
             if (Simulate)
             {
                 Body.isKinematic = !IsLoose;

@@ -16,15 +16,58 @@ namespace Downhill.OnFoot
         [Tooltip("How far away cargo can be picked up from, metres.")]
         public float reach = 1.2f;
 
+        /// <summary>
+        /// Everything except what people are holding (Unity's Ignore Raycast layer, which still collides as normal),
+        /// for the walker's own checks of what is around them.
+        /// </summary>
+        public const int NotHeld = ~(1 << HeldLayer);
+        const int HeldLayer = 2;
+
+        WorldCargo held;
         /// <summary>The item in their arms. Set by WorldCargo.</summary>
-        public WorldCargo Held { get; internal set; }
+        public WorldCargo Held
+        {
+            get => held;
+            internal set { held = value; ShapeSolid(); }
+        }
         /// <summary>Share of normal speed they can walk at.</summary>
         public float SpeedShare => Held != null ? CarryMath.SpeedShare(Held.Type.weightKg) : 1f;
 
         static readonly List<Collider> found = new List<Collider>();
         PlayerWalker walker;
 
-        void Awake() => walker = GetComponent<PlayerWalker>();
+        BoxCollider solid;
+
+        void Awake()
+        {
+            walker = GetComponent<PlayerWalker>();
+            var go = new GameObject("HeldShape") { layer = HeldLayer };
+            go.transform.SetParent(transform, false);
+            solid = go.AddComponent<BoxCollider>();
+            solid.sharedMaterial = GetComponent<CapsuleCollider>().sharedMaterial;
+            solid.enabled = false;
+        }
+
+        /// <summary>
+        /// Makes the held item part of the walker's own shape, so it bumps into things with them. The item's own
+        /// collider stays off, or it would push whoever holds it.
+        /// </summary>
+        void ShapeSolid()
+        {
+            solid.enabled = held != null;
+            // Picking something up against a wall eases them back from it instead of flinging them.
+            walker.Body.maxDepenetrationVelocity = held != null ? 2f : Physics.defaultMaxDepenetrationVelocity;
+            if (held == null) return;
+            const float gap = 0.05f; // clear of the walker's own capsule, and of the cast that looks for the ground
+            Vector3 size = held.Box.size, foot = HoldPoint(held);
+            float top = foot.y + size.y, front = foot.z + size.z * 0.5f;
+            float bottom = CarryMath.SolidFrom(foot.y, top, front);
+            solid.size = new Vector3(size.x, top - bottom, size.z - gap);
+            solid.center = new Vector3(0f, (top + bottom) * 0.5f, foot.z + gap * 0.5f);
+        }
+
+        /// <summary>Whether this is the held item's shape rather than the walker's body.</summary>
+        public bool IsHeldShape(Collider shape) => shape == solid;
 
         /// <summary>What pressing Use would do now, to which item, and where on the car.</summary>
         public Action Next(out WorldCargo cargo, out int slot)
@@ -106,14 +149,14 @@ namespace Downhill.OnFoot
                 Vector3 way = Quaternion.Euler(0f, turn == 0 ? 0f : turn == 1 ? 90f : turn == 2 ? -90f : 180f, 0f) * transform.forward;
                 float away = 0.4f + (turn == 0 || turn == 3 ? half.z : half.x);
                 Vector3 above = transform.position + way * away + Vector3.up * 1.3f;
-                if (!Physics.Raycast(above, Vector3.down, out var hit, 2.6f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Raycast(above, Vector3.down, out var hit, 2.6f, NotHeld, QueryTriggerInteraction.Ignore)) continue;
 
                 Quaternion flat = Quaternion.FromToRotation(Vector3.up, hit.normal) * transform.rotation;
                 Vector3 foot = hit.point + hit.normal * 0.08f; // clear of bumps
                 Vector3 middle = foot + hit.normal * half.y;
-                if (Physics.CheckBox(middle, half - Vector3.one * 0.03f, flat, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.CheckBox(middle, half - Vector3.one * 0.03f, flat, NotHeld, QueryTriggerInteraction.Ignore)) continue;
                 // Not through a wall.
-                if (Physics.Linecast(transform.position + Vector3.up, middle, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.Linecast(transform.position + Vector3.up, middle, NotHeld, QueryTriggerInteraction.Ignore)) continue;
 
                 Vector3 moving = hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(hit.point) : Vector3.zero;
                 Held.Release(foot - flat * Held.Foot, flat, moving);

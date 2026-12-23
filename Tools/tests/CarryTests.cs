@@ -46,6 +46,9 @@ static class CarryTests
         Check(CarryMath.Rank(.6f, 1) < CarryMath.Rank(.4f, -1), "but a thing behind you loses to one in front");
         Check(CarryMath.Rank(1.2f, 1) > CarryMath.Rank(.2f, -1), "unless it is much nearer");
         Check(Near(CarryMath.HoldHeight(.82f), .57f) && CarryMath.HoldHeight(1.6f) == .25f && CarryMath.HoldHeight(.1f) == .8f, "arms go round the middle, and tall things stay off the ground");
+        Check(CarryMath.SolidFrom(.57f, 1.4f, .8f) == .57f, "a held crate is solid all the way down");
+        Check(Near(CarryMath.SolidFrom(.25f, 1.9f, 1f), .6f), "a big low item doesn't catch on the slope ahead");
+        Check(Near(CarryMath.SolidFrom(.3f, .7f, 2f), .5f) && CarryMath.SolidFrom(.8f, .9f, 2f) == .8f, "and there is always something solid left");
         return failures;
     }
 }

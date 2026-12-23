@@ -67,7 +67,7 @@ namespace Downhill.OnFoot
             if (moving && !walker.Limp && Time.time - lastLook > recentreDelay)
                 yaw = WalkMath.Recentre(yaw, walker.transform.eulerAngles.y, recentreSpeed, Time.deltaTime);
 
-            var state = new WalkInputState { jumpPressed = s.jumpPressed, usePressed = s.usePressed };
+            var state = new WalkInputState { sprint = s.sprint, jumpPressed = s.jumpPressed, usePressed = s.usePressed };
             WalkMath.Heading(yaw, s.right, s.forward, out state.moveX, out state.moveZ);
             send(state);
         }
@@ -94,7 +94,7 @@ namespace Downhill.OnFoot
             Quaternion facing = Quaternion.Euler(pitch, yaw, 0f);
             float room = distance;
             // Don't go inside the scenery. While limp the loose limbs would get in the way.
-            if (!walker.Limp && Physics.SphereCast(walker.Focus, 0.2f, facing * Vector3.back, out var hit, distance, ~0, QueryTriggerInteraction.Ignore))
+            if (!walker.Limp && Physics.SphereCast(walker.Focus, 0.2f, facing * Vector3.back, out var hit, distance, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore))
                 room = Mathf.Max(0.6f, hit.distance);
             view.SetPositionAndRotation(focus + facing * Vector3.back * room, facing);
         }
@@ -103,8 +103,24 @@ namespace Downhill.OnFoot
         {
             string prompt = view != null ? walker.Hands.Prompt() : null;
             if (prompt == null) return;
-            var style = new GUIStyle(GUI.skin.box) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
-            GUI.Box(new Rect(Screen.width * 0.5f - 170f, Screen.height * 0.75f, 340f, 30f), $"{DriverControls.UseHelp()}: {prompt}", style);
+            // Sized for a 1080p screen and scaled up from there, but never too small to read.
+            float scale = Mathf.Max(0.75f, Screen.height / 1080f);
+            int side = Mathf.RoundToInt(22f * scale), top = Mathf.RoundToInt(12f * scale);
+            var style = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = Mathf.RoundToInt(24f * scale), alignment = TextAnchor.MiddleCenter, wordWrap = false,
+                padding = new RectOffset(side, side, top, top),
+            };
+            style.normal.textColor = Color.white;
+            var text = new GUIContent($"{DriverControls.UseHelp()}: {prompt}");
+            Vector2 size = style.CalcSize(text);
+            float most = Screen.width * 0.9f; // a narrow window gets two lines instead of a cut-off one
+            if (size.x > most)
+            {
+                style.wordWrap = true;
+                size = new Vector2(most, style.CalcHeight(text, most));
+            }
+            GUI.Box(new Rect((Screen.width - size.x) * 0.5f, Screen.height * 0.78f - size.y * 0.5f, size.x, size.y), text, style);
         }
     }
 }

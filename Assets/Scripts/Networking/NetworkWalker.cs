@@ -101,21 +101,21 @@ namespace Downhill.Networking
             if (IsServer) { walker.SetInput(s); return; }
 
             if (s.jumpPressed || s.usePressed) SubmitButtonsRpc(s.jumpPressed, s.usePressed);
-            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ;
+            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ || s.sprint != lastSent.sprint;
             if (!changed && Time.unscaledTime - lastSendTime < inputResendInterval) return;
-            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ);
+            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ, s.sprint);
             lastSent = s;
             lastSendTime = Time.unscaledTime;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
-        void SubmitMoveRpc(ushort sequence, float x, float z)
+        void SubmitMoveRpc(ushort sequence, float x, float z, bool sprint)
         {
             // Drop packets older than the newest one seen (with wrap-around).
             if (receivedAny && (short)(sequence - lastReceivedSequence) <= 0) return;
             receivedAny = true;
             lastReceivedSequence = sequence;
-            lastSent = new WalkInputState { moveX = x, moveZ = z };
+            lastSent = new WalkInputState { moveX = x, moveZ = z, sprint = sprint };
             walker.SetInput(lastSent);
         }
 

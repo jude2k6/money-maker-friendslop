@@ -18,6 +18,8 @@ namespace Downhill.OnFoot
 
         [Header("Moving")]
         public float runSpeed = 4.8f;
+        [Tooltip("With the sprint button held. Heavy cargo slows this down as much as running.")]
+        public float sprintSpeed = 7f;
         public float acceleration = 30f;
         [Tooltip("Steering in the air, m/s^2.")]
         public float airAcceleration = 5f;
@@ -100,7 +102,7 @@ namespace Downhill.OnFoot
             float middle = capsule.center.y;
             // Starts inside our own capsule, which a cast ignores.
             bool hit = Physics.SphereCast(transform.position + Vector3.up * middle, CastRadius, Vector3.down, out ground,
-                middle - CastRadius + Stride, ~0, QueryTriggerInteraction.Ignore);
+                middle - CastRadius + Stride, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore);
             Grounded = hit && Time.time >= noGroundUntil && Vector3.Angle(ground.normal, Vector3.up) <= maxSlope;
             // Leave a real landing to the physics. Catching them just above the ground would make every fall a soft one.
             if (Grounded && Simulate && Vector3.Dot(Body.linearVelocity - GroundVelocity(), ground.normal) < -LandingSpeed) Grounded = false;
@@ -110,7 +112,8 @@ namespace Downhill.OnFoot
 
         void Move(bool jump, float dt)
         {
-            Vector3 wanted = new Vector3(input.moveX, 0f, input.moveZ) * (runSpeed * Hands.SpeedShare);
+            float topSpeed = input.sprint ? sprintSpeed : runSpeed;
+            Vector3 wanted = new Vector3(input.moveX, 0f, input.moveZ) * (topSpeed * Hands.SpeedShare);
             Vector3 velocity = Body.linearVelocity;
             if (Grounded)
             {
@@ -138,7 +141,7 @@ namespace Downhill.OnFoot
             {
                 Vector3 flat = Vector3.ProjectOnPlane(velocity, Vector3.up);
                 // Steers, but never brakes someone thrown faster than they can run.
-                Vector3 steered = Vector3.ClampMagnitude(flat + wanted.normalized * airAcceleration * dt, Mathf.Max(flat.magnitude, runSpeed));
+                Vector3 steered = Vector3.ClampMagnitude(flat + wanted.normalized * airAcceleration * dt, Mathf.Max(flat.magnitude, topSpeed));
                 velocity += steered - flat;
             }
             Body.linearVelocity = velocity;
@@ -150,10 +153,13 @@ namespace Downhill.OnFoot
         void OnCollisionEnter(Collision collision)
         {
             if (!Simulate || Limp || collision.contactCount == 0) return;
+            float change = collision.impulse.magnitude / Body.mass;
+            // Before they can be knocked over, because dropped cargo is safe for a moment.
+            if (Hands.Held != null && Hands.IsHeldShape(collision.GetContact(0).thisCollider)) Hands.Held.Knock(change);
             // Landing on a moving roof is a landing, not being run over.
             bool fromTheSide = Mathf.Abs(collision.GetContact(0).normal.y) < 0.6f;
             float hitBy = fromTheSide && collision.rigidbody != null ? collision.rigidbody.linearVelocity.magnitude : 0f;
-            if (WalkMath.KnocksDown(collision.impulse.magnitude / Body.mass, hitBy, knockDownSpeed)) KnockDown(Body.linearVelocity);
+            if (WalkMath.KnocksDown(change, hitBy, knockDownSpeed)) KnockDown(Body.linearVelocity);
         }
 
         /// <summary>Goes limp, thrown at this speed. The host decides when they get up. Clients are told.</summary>

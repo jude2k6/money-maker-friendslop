@@ -11,6 +11,8 @@ namespace Downhill.OnFoot
     {
         /// <summary>World direction to go, at most 1 long. Less than 1 is slower.</summary>
         public float moveX, moveZ;
+        /// <summary>Held.</summary>
+        public bool sprint;
         /// <summary>One-shot.</summary>
         public bool jumpPressed;
         /// <summary>One-shot: get in the car, or pick up, stow or put down cargo. See WalkerHands.</summary>

@@ -11,7 +11,7 @@ namespace Downhill.Controls
         public float right, forward;
         /// <summary>Looking round: the mouse in pixels, and the right stick from -1 to 1.</summary>
         public float lookX, lookY, stickX, stickY;
-        public bool jumpPressed, usePressed;
+        public bool sprint, jumpPressed, usePressed;
     }
 
     /// <summary>
