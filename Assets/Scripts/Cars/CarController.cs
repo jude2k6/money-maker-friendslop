@@ -96,9 +96,9 @@ namespace Downhill.Cars
 
         /// <summary>
         /// Says what ground a wheel is standing on. Whatever builds the terrain sets this, and clears it when
-        /// the terrain goes. With nothing set, everything grips like the trail.
+        /// the terrain goes. Null means it isn't theirs, and with nothing set nothing is: that grips like a dry trail.
         /// </summary>
-        public static Func<RaycastHit, Surface> SurfaceUnder;
+        public static Func<RaycastHit, Surface?> SurfaceUnder;
 
         /// <summary>The whole mountain is iced over. Set and cleared along with SurfaceUnder.</summary>
         public static bool Icy;
@@ -319,7 +319,7 @@ namespace Downhill.Cars
 
             // Sideways grip, capped by load so the car can slide.
             float grip = lateralGrip * (1f - damage.wheelLoose[i] * 0.3f);
-            float surface = SurfaceUnder == null ? 1f : SurfaceGrip.On(SurfaceUnder(w.hit), looseSurfaceGrip, Icy);
+            float surface = SurfaceUnder?.Invoke(w.hit) is Surface ground ? SurfaceGrip.On(ground, looseSurfaceGrip, Icy) : 1f;
             grip *= surface;
             if (rear && input.handbrake) grip *= handbrakeRearGrip;
             float lateral = -sideSpeed * massPerWheel * grip;

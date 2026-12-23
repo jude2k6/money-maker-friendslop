@@ -13,7 +13,7 @@ namespace Downhill.Rules.Run
     public sealed class MountainAgreement
     {
         readonly Dictionary<ulong, ulong> reports = new Dictionary<ulong, ulong>();
-        readonly HashSet<ulong> ready = new HashSet<ulong>();
+        readonly Dictionary<ulong, int> stages = new Dictionary<ulong, int>();
         ulong? host;
 
         public int Build { get; private set; }
@@ -23,7 +23,7 @@ namespace Downhill.Rules.Run
             Build = build;
             host = null;
             reports.Clear();
-            ready.Clear();
+            stages.Clear();
         }
 
         /// <summary>The host's own checksum. Clients may have sent theirs before it is known.</summary>
@@ -34,10 +34,14 @@ namespace Downhill.Rules.Run
             if (build == Build) reports[client] = checksum;
         }
 
-        public void SetReady(ulong client, int build)
+        /// <summary>How many stages this client can drive on so far, counting from the top.</summary>
+        public void SetReady(ulong client, int build, int stagesReady = 1)
         {
-            if (build == Build) ready.Add(client);
+            if (build == Build) stages[client] = stagesReady;
         }
+
+        /// <summary>Whether this client has the right ground for this many stages.</summary>
+        public bool HasStages(ulong client, int count) => stages.TryGetValue(client, out int have) && have >= count && Check(client) == MountainMatch.Same;
 
         public MountainMatch Check(ulong client)
         {
@@ -45,6 +49,6 @@ namespace Downhill.Rules.Run
             return theirs == host.Value ? MountainMatch.Same : MountainMatch.Different;
         }
 
-        public bool AllReady(IEnumerable<ulong> clients) => clients.All(c => ready.Contains(c) && Check(c) == MountainMatch.Same);
+        public bool AllReady(IEnumerable<ulong> clients) => clients.All(c => HasStages(c, 1));
     }
 }

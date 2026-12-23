@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using Downhill.Rules.Mountain;
 using Downhill.Rules.Run;
+using Downhill.World;
 
 static class StopTests
 {
@@ -18,6 +19,7 @@ static class StopTests
     {
         failures = 0;
         Zones();
+        Camps();
         Agreement();
         return failures;
     }
@@ -53,6 +55,37 @@ static class StopTests
         Check(Enumerable.Range(1, 3).All(i => Enumerable.Range(0, 4).All(n => zones[i].CarSpot(n).Z < layout.Stages[i - 1].MaxZ)), "and on the ground of the stage they came down");
     }
 
+    static void Camps()
+    {
+        Console.WriteLine("What stands in the camps");
+        bool boards = true, garages = true, inside = true, clear = true, offTrail = true, apart = true;
+        foreach (var layout in new[] { MountainGenerator.Build(12345, 1), MountainGenerator.Build(7, 8) })
+        {
+            // Coarse ground will do, as only the places matter here.
+            var stages = layout.Stages.Select(s => StageProps.For(layout, new StageGround(layout, s, 65, 64))).ToArray();
+            int[] Count(PropKind kind) => stages.Select(ps => ps.Count(p => p.Kind == kind)).ToArray();
+            boards &= Count(PropKind.CargoBoard).SequenceEqual(new[] { 2, 1, 0 });
+            garages &= Count(PropKind.RepairBench).SequenceEqual(new[] { 1, 1, 1 }) && Count(PropKind.Shack).SequenceEqual(new[] { 0, 0, 1 });
+
+            var zones = Enumerable.Range(0, 4).Select(i => StopZone.Of(layout, i)).ToArray();
+            var things = stages.SelectMany(ps => ps).Where(p => p.Kind >= PropKind.CargoBoard && p.Kind <= PropKind.Shack).ToArray();
+            double Size(Prop p) => p.Kind == PropKind.Shack ? 3.7 : p.Kind == PropKind.ScrapPile ? 1.5 : p.Kind == PropKind.CargoBoard || p.Kind == PropKind.RepairBench ? 1.2 : 0.5;
+            foreach (var p in things)
+            {
+                var at = new MapPoint(p.X, p.Z);
+                var zone = zones.FirstOrDefault(z => z.Contains(at));
+                inside &= zone.Contains(at);
+                clear &= Enumerable.Range(0, 4).All(i => zone.CarSpot(i).DistanceTo(at) > Size(p) + 3) && Enumerable.Range(0, 9).All(i => zone.CargoSpot(i).DistanceTo(at) > Size(p) + 1);
+                offTrail &= layout.Trail.Nearest(at, out double away, out _, out _) && away > layout.Config.trailHalfWidth + Size(p);
+                apart &= things.All(o => o.Equals(p) || new MapPoint(o.X, o.Z).DistanceTo(at) > (p.Kind == PropKind.Shack || o.Kind == PropKind.Shack ? 3 : 1));
+            }
+        }
+        Check(boards, "the top and both camps have a cargo board");
+        Check(garages, "every stop below has a repair bench, and the base a garage");
+        Check(inside && offTrail, "it all stands in the camp and off the trail");
+        Check(clear && apart, "clear of each other and of where cars and cargo are put down");
+    }
+
     static void Agreement()
     {
         Console.WriteLine("Building the same mountain");
@@ -67,6 +100,9 @@ static class StopTests
         a.SetReady(7, 1);
         a.SetReady(8, 1);
         Check(a.AllReady(new ulong[] { 7 }) && !a.AllReady(new ulong[] { 7, 8 }) && !a.AllReady(new ulong[] { 7, 9 }) && a.AllReady(new ulong[0]), "the team is ready when everyone has the right ground");
+        a.SetReady(7, 1, 2);
+        a.SetReady(8, 1, 3);
+        Check(a.HasStages(7, 2) && !a.HasStages(7, 3) && !a.HasStages(8, 1) && !a.HasStages(9, 1), "and how far down each of them can go is known");
         a.Start(2);
         a.SetHost(mine);
         a.Report(8, 1, other);
