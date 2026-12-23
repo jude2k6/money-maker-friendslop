@@ -119,10 +119,10 @@ namespace Downhill.Radio
         }
 
         /// <summary>A CB packet from the player driving this car, on another machine.</summary>
-        public void Receive(ulong sender, ushort packetSequence, byte[] packet)
+        public void Receive(ulong sender, ushort packetSequence, byte[] packet, float gain = 1f)
         {
             lastCb = Time.unscaledTime;
-            RadioSpeaker.Instance.receiver.Push(sender, packetSequence, packet);
+            RadioSpeaker.Instance.receiver.Push(sender, packetSequence, packet, gain);
         }
 
         /// <summary>This car's player was heard nearby, not through our radio. If they're on the CB it still shows.</summary>

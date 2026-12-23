@@ -10,6 +10,8 @@ namespace Downhill.Rules.Run
     public sealed class PlayerRoster
     {
         public const int Nobody = -1;
+        /// <summary>What a player the host has removed is told, then and if they try to come back.</summary>
+        public const string Removed = "The host removed you from the game. You can't rejoin it.";
 
         sealed class Seat
         {
@@ -20,6 +22,7 @@ namespace Downhill.Rules.Run
 
         // A player's id is their place in this list.
         readonly List<Seat> seats = new List<Seat>();
+        readonly HashSet<int> banned = new HashSet<int>();
 
         /// <summary>The id this token would get back, or Nobody if it would be a new player.</summary>
         public int IdFor(string token) => Resolve(ref token);
@@ -45,6 +48,15 @@ namespace Downhill.Rules.Run
             int id = PlayerOf(client);
             if (id != Nobody) seats[id].taken = false;
         }
+
+        /// <summary>Keeps this player out for as long as this roster lasts, which is as long as the host hosts.</summary>
+        public void Ban(int id)
+        {
+            if (id >= 0 && id < seats.Count) banned.Add(id);
+        }
+
+        /// <summary>Whether this token would get a banned player's seat.</summary>
+        public bool Banned(string token) => banned.Contains(IdFor(token));
 
         public int PlayerOf(ulong client) => seats.FindIndex(s => s.taken && s.client == client);
 
