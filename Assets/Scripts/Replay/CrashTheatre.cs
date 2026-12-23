@@ -49,9 +49,14 @@ namespace Downhill.Replay
             return theatre;
         }
 
-        void OnDestroy()
+        /// <summary>Gives the screen and the weather back at once, as Destroy waits for the end of the frame.</summary>
+        void OnDisable()
         {
             if (OnScreen == this) OnScreen = null;
+        }
+
+        void OnDestroy()
+        {
             foreach (var thing in made) Destroy(thing);
         }
 
@@ -99,6 +104,7 @@ namespace Downhill.Replay
             var usual = Camera.main;
             if (usual != null) view.CopyFrom(usual);
             view.targetTexture = null;
+            view.clearFlags = CameraClearFlags.Skybox; // MountainWeather makes it a clear day while this is on
             view.fieldOfView = 50f;
             view.depth = (usual != null ? usual.depth : 0f) + 10f; // drawn over it
             view.transform.SetParent(transform, false);

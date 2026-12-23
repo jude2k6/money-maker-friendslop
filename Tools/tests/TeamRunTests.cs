@@ -440,6 +440,21 @@ static class TeamRunTests
         string vague = RunText.Refusal((RunRequestKind)200, GarageResult.InvalidRequest);
         Check(All<GarageResult>().Where(r => r != GarageResult.Ok && r != GarageResult.InvalidRequest).All(r => RunText.Refusal(RunRequestKind.Buy, r) != vague), "and none falls back on the vague one");
         Check(RunText.Clock(125f) == "2:05" && RunText.Clock(-3f) == "0:00" && RunText.Clock(59.2f) == "1:00" && RunText.Clock(float.PositiveInfinity).Length > 0, "clocks read as minutes and seconds");
+        var clock = new RunState(RunMode.Season, 1, new[] { 0 });
+        string before = RunText.StageClock(clock);
+        clock.TryStartMountain(new[] { 100.0, 100, 100 });
+        string atTop = RunText.StageClock(clock);
+        clock.TryLeaveCamp();
+        clock.Tick(10f);
+        string early = RunText.StageClock(clock);
+        clock.Tick(clock.StormSeconds);
+        string late = RunText.StageClock(clock);
+        clock.Tick(clock.StormSecondsToCamp);
+        string swept = RunText.StageClock(clock);
+        clock.TryArrive(0);
+        Check(before == null && atTop == null && early.StartsWith("0:10 (par ") && early.Contains("Storm in ") && late.Contains("caught up") && late.Contains("reaches the camp in") && swept.EndsWith("has reached the camp"),
+            "the stage's clock tells how far off the storm is");
+        Check(clock.phase == RunPhase.AtCamp && clock.StormReachedCamp && RunText.StageClock(clock) == null, "and says nothing of it once the whole team is in camp, where the sky is clear");
         Check(Said(All<SparePart>().Select(RunText.Spare)) && RunText.Refusal(RunRequestKind.GiveSpare, GarageResult.NoRoomForSpare) != RunText.Refusal(RunRequestKind.Buy, GarageResult.NoRoomForSpare),
             "being out of room for spares says whose");
     }

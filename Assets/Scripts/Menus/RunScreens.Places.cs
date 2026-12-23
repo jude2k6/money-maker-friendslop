@@ -209,8 +209,8 @@ namespace Downhill.Menus
 
         void DrawCamp()
         {
-            string clock = ClockLine();
-            if (!string.IsNullOrEmpty(clock)) gui.Text(clock);
+            string clock = RunText.StageClock(State);
+            if (clock != null) gui.Text(clock);
             if (Player == null) { gui.Text("You're not in this run."); DrawFooter(); return; }
 
             // The start line has no repairs. The garage was the place for that.

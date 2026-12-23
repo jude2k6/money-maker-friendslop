@@ -17,6 +17,19 @@ namespace Downhill.Rules.Run
             return $"{s / 60}:{s % 60:00}";
         }
 
+        /// <summary>
+        /// The stage's clock against par and the storm, or null when nobody is on their way. Once the whole team is in a
+        /// camp the storm in the world clears, so this goes with it. What the storm does is undecided, so it only says when.
+        /// </summary>
+        public static string StageClock(RunState s)
+        {
+            if (s.phase != RunPhase.Driving) return null;
+            float toCamp = s.StormSecondsToCamp, behind = s.StormSeconds - s.stageSeconds;
+            string storm = behind > 0f ? $"Storm in {Clock(behind)}" : "The storm has caught up"
+                + (float.IsInfinity(toCamp) ? "" : toCamp <= 0f ? ".  The storm has reached the camp" : $".  Storm reaches the camp in {Clock(toCamp)}");
+            return $"{Clock(s.stageSeconds)} (par {Clock(s.ParSeconds)}).  {storm}";
+        }
+
         public static string Stop(int stop) => stop == 0 ? "the start line" : stop == EconomyConfig.StagesPerMountain ? "the base" : $"camp {stop}";
 
         /// <summary>Why the host said no.</summary>

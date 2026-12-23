@@ -1,3 +1,4 @@
+using Downhill.Replay;
 using Downhill.Rules.Mountain;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -46,12 +47,13 @@ namespace Downhill.World
 
         /// <summary>
         /// The weather goes with whoever is looking, not with the mountain: online the team waits on another slope
-        /// between mountains, where it is always a clear day. Each machine works it out for itself.
+        /// between mountains, where it is always a clear day. So is the crash replay: what it shows may be from another
+        /// mountain, and nobody could see it at night, as its cars have no lamps. Each machine works it out for itself.
         /// </summary>
         void LateUpdate()
         {
             var cam = Camera.main;
-            bool there = cam != null && mountain.StagesReady > 0 && mountain.Covers(cam.transform.position);
+            bool there = cam != null && CrashTheatre.OnScreen == null && mountain.StagesReady > 0 && mountain.Covers(cam.transform.position);
             var now = there ? mountain.Modifiers : MountainModifiers.None;
             var effect = storm.Step(cam, there);
             if (now != shown || effect.Sky != stormShown.Sky || effect.Fog != stormShown.Fog) Show(cam, now, effect);

@@ -39,6 +39,7 @@ namespace Downhill.Menus
         void StopReplay()
         {
             if (theatre == null) return;
+            theatre.gameObject.SetActive(false); // or the game's own view would show without its weather for a frame
             Destroy(theatre.gameObject);
             theatre = null;
             gate.Shut(); // or the button that skipped it would press one here

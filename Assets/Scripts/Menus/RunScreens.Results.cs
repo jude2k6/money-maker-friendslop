@@ -35,7 +35,7 @@ namespace Downhill.Menus
         void DrawOnTheWay()
         {
             gui.Text($"Quota: ${State.ledger.TeamTotal(State.config)} of ${State.ledger.quota}");
-            string clock = ClockLine();
+            string clock = RunText.StageClock(State);
             if (clock != null) gui.Text(clock);
             gui.BeginBody();
             gui.Heading("Crew");

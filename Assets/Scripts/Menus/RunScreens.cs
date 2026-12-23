@@ -257,7 +257,7 @@ namespace Downhill.Menus
             if (Team != null && !State.IsOver && State.phase != RunPhase.Garage)
             {
                 lines.Add($"Quota: ${State.ledger.TeamTotal(State.config)} of ${State.ledger.quota}");
-                string clock = ClockLine();
+                string clock = RunText.StageClock(State);
                 if (clock != null) lines.Add(clock);
             }
             if (Team != null && run.Preparing) lines.Add("Building the next mountain...");
@@ -280,18 +280,6 @@ namespace Downhill.Menus
             GUI.contentColor = MenuStyle.Focus;
             GUILayout.Label(warning, MenuStyle.Hud);
             GUI.contentColor = before;
-        }
-
-        /// <summary>The stage's clock against par and the storm. What the storm does is undecided, so this only says when.</summary>
-        string ClockLine()
-        {
-            if (State.stop == 0 || State.phase == RunPhase.QuotaCheck) return null;
-            float toCamp = State.StormSecondsToCamp;
-            string camp = float.IsInfinity(toCamp) ? "" : toCamp <= 0f ? "The storm has reached the camp" : $"Storm reaches the camp in {RunText.Clock(toCamp)}";
-            if (State.phase == RunPhase.AtCamp) return camp;
-            float behind = State.StormSeconds - State.stageSeconds;
-            string storm = behind <= 0f ? "The storm has caught up" : $"Storm in {RunText.Clock(behind)}";
-            return $"{RunText.Clock(State.stageSeconds)} (par {RunText.Clock(State.ParSeconds)}).  {storm}" + (behind <= 0f && camp.Length > 0 ? ".  " + camp : "");
         }
 
         string Hint()
