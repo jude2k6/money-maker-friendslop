@@ -4,7 +4,8 @@ using System.Linq;
 
 namespace Downhill.Rules.Economy
 {
-    public enum RunMode { Season, Endless }
+    /// <summary>Daily is one mountain, the same for everyone that day. Sent by number, so only add to the end.</summary>
+    public enum RunMode { Season, Endless, Daily }
 
     public enum RunPhase
     {
@@ -51,6 +52,8 @@ namespace Downhill.Rules.Economy
     {
         public RunMode mode;
         public ulong seed;
+        /// <summary>The day of a Daily run as yyyymmdd, by the host's clock in UTC. 0 in the other modes.</summary>
+        public int date;
         public EconomyConfig config = new EconomyConfig();
         public RunPhase phase;
         public FiredReason firedReason;
@@ -266,7 +269,7 @@ namespace Downhill.Rules.Economy
             }
 
             foreach (var pay in settlement.pay) FindPlayer(pay.playerId).wallet.Add(pay.paid);
-            if (mode == RunMode.Season && mountain + 1 >= config.seasonMountains)
+            if (mode == RunMode.Daily || mode == RunMode.Season && mountain + 1 >= config.seasonMountains)
             {
                 phase = RunPhase.Won;
                 return true;

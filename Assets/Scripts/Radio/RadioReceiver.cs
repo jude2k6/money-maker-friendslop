@@ -21,10 +21,12 @@ namespace Downhill.Radio
 
         public bool Receiving { get { lock (gate) return voices.Count > 0; } }
 
-        public void Push(ulong sender, ushort sequence, byte[] packet)
+        /// <param name="gain">How much louder or quieter than sent.</param>
+        public void Push(ulong sender, ushort sequence, byte[] packet, float gain = 1f)
         {
             var frame = RadioCodec.Decode(packet);
             if (frame == null) return;
+            if (gain != 1f) for (int i = 0; i < frame.Length; i++) frame[i] *= gain;
             lock (gate)
             {
                 if (!voices.TryGetValue(sender, out var v)) voices[sender] = v = new VoiceBuffer(sequence);

@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using Downhill.Cars;
 using Downhill.Debugging;
+using Downhill.Menus;
 using Downhill.Rules.Run;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -260,6 +261,7 @@ namespace Downhill.Networking
 #if ENABLE_INPUT_SYSTEM
                 if (GUILayout.Button("Controls")) Downhill.Controls.ControlsScreen.Toggle();
 #endif
+                if (GUILayout.Button("Settings")) SettingsScreen.Toggle();
                 GUILayout.EndHorizontal();
             }
             else
@@ -269,6 +271,7 @@ namespace Downhill.Networking
                 GUILayout.Label($"{role}  players {net.ConnectedClientsIds.Count}/{MaxPlayers}{rtt}");
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Leave")) Leave();
+                if (GUILayout.Button("Settings")) SettingsScreen.Toggle();
                 var panel = FindAnyObjectByType<RunPanel>();
                 if (panel != null && GUILayout.Button("Run")) panel.visible = !panel.visible;
                 GUILayout.EndHorizontal();

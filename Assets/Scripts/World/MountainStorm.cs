@@ -1,4 +1,5 @@
 using Downhill.Rules.Mountain;
+using Downhill.Settings;
 using Downhill.Sound;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -170,7 +171,11 @@ namespace Downhill.World
             // Ahead of where the camera is going and upwind of it, so that flakes are there by the time it is.
             flakes.position = eye + speed * 0.8f + cam.transform.forward * 12f - Wind * 0.8f;
             var emission = snow.emission;
-            emission.rateOverTime = flakeMaterial != null ? snowfall * amount : 0f;
+            // Fewer flakes on a lower preset, each bigger, so that they hide as much of the view.
+            float share = GraphicsQuality.Look.snowShare, bigger = 1f / Mathf.Sqrt(share);
+            emission.rateOverTime = flakeMaterial != null ? snowfall * share * amount : 0f;
+            var main = snow.main;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f * bigger, 0.13f * bigger);
             if (flakeMaterial != null) flakeMaterial.SetColor(BaseColor, night ? nightSnow : daySnow);
         }
 

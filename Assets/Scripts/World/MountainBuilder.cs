@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Downhill.Animation;
 using Downhill.Cars;
 using Downhill.Rules.Mountain;
+using Downhill.Settings;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -214,7 +215,7 @@ namespace Downhill.World
             // could strip the instanced version of that one.
             terrain.drawInstanced = false;
             terrain.terrainData = data;
-            terrain.detailObjectDistance = coverDistance;
+            terrain.detailObjectDistance = coverDistance * GraphicsQuality.Look.coverShare;
             var collider = go.AddComponent<TerrainCollider>();
             collider.sharedMaterial = catalogue.groundPhysics;
             collider.terrainData = data;
@@ -330,6 +331,9 @@ namespace Downhill.World
             go.name = prop.Kind.ToString();
 
             Stand(go.transform, prop, Layout.Config);
+            // Only what draws them: the preset stops the camera drawing this layer far off.
+            if (prop.Kind == PropKind.Tree)
+                foreach (var part in go.GetComponentsInChildren<Renderer>(true)) part.gameObject.layer = GraphicsQuality.SceneryLayer;
             AddCollider(go, prop.Kind);
         }
 

@@ -36,10 +36,12 @@ namespace Downhill.Radio
             }
         }
 
-        public void Push(ulong sender, ushort sequence, byte[] packet)
+        /// <param name="gain">How much louder or quieter than sent.</param>
+        public void Push(ulong sender, ushort sequence, byte[] packet, float gain = 1f)
         {
             var frame = RadioCodec.Decode(packet);
             if (frame == null) return;
+            if (gain != 1f) for (int i = 0; i < frame.Length; i++) frame[i] *= gain;
             lock (gate)
             {
                 var s = Get(sender);

@@ -21,6 +21,8 @@ namespace Downhill.Menus
             gui.Heading("Endless");
             gui.Text("Mountains until you miss a quota. The storm leaves less time at every camp.");
             if (run.IsServer) gui.Button("Start Endless", () => StartRun(RunMode.Endless), Narrow);
+            DrawDaily();
+            DrawCrewControls();
             gui.EndBody();
             gui.Text(run.IsServer ? "Everyone who is here now is in the crew. Others can join whenever you're at the garage." : "The host picks one and starts the run.");
             DrawFooter();
@@ -40,6 +42,7 @@ namespace Downhill.Menus
             gui.BeginBody();
             gui.Heading("Crew");
             DrawCrewList();
+            DrawCrewControls();
             gui.EndBody();
             bool canFinish = State.AtFinalStop && State.players.Any(p => p.connected && p.arrived);
             if (canFinish && run.IsServer) gui.Text("You can finish without the others, but the team loses the full crew bonus.");
@@ -121,8 +124,11 @@ namespace Downhill.Menus
         {
             bool wrecked = State.firedReason == FiredReason.AllCarsTotalled;
             string mountains = State.mountain == 1 ? "1 mountain" : $"{State.mountain} mountains";
-            gui.Text(State.phase == RunPhase.Won ? $"All {State.config.seasonMountains} quotas met. The boss is almost pleased."
-                : (wrecked ? "Every car on the crew is a wreck." : "The crew missed its quota.") + $" You finished {mountains}.");
+            gui.Text(State.phase == RunPhase.Won ? (State.mode == RunMode.Daily
+                    ? $"The quota for {DailyMountain.Name(State.date)} is met. The crew took ${Team.lastSettlement?.teamTotal}."
+                    : $"All {State.config.seasonMountains} quotas met. The boss is almost pleased.")
+                : (wrecked ? "Every car on the crew is a wreck." : "The crew missed its quota.")
+                    + (State.mode == RunMode.Daily ? "" : $" You finished {mountains}."));
             gui.BeginBody();
             var awards = RunAwards.For(Team);
             if (awards.Count > 0) gui.Heading("Awards");

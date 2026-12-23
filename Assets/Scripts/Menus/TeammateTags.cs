@@ -1,0 +1,118 @@
+using System.Collections.Generic;
+using Downhill.Controls;
+using Downhill.Networking;
+using Downhill.Replay;
+using Downhill.Rules.Economy;
+using Downhill.Rules.Run;
+using Downhill.Settings;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace Downhill.Menus
+{
+    /// <summary>
+    /// A small name and distance over each teammate. It is drawn on top of the world, so fog, night and the storm
+    /// don't hide it. Teammates out of view have no tag unless they are in trouble, when it waits at the edge.
+    /// NetworkRun adds this to itself.
+    /// </summary>
+    public class TeammateTags : MonoBehaviour
+    {
+        const float Width = 150f, LineHeight = 20f, Above = 1.6f, Edge = 8f, TopClear = 110f, BottomClear = 170f;
+        static readonly Color Trouble = new Color(1f, 0.45f, 0.35f), Walking = new Color(0.6f, 0.85f, 1f);
+
+        public NetworkRun run;
+
+        struct Tag { public Rect at; public string text; public Color color; }
+
+        readonly List<Tag> tags = new List<Tag>();
+        readonly List<(NetworkCar car, int player)> others = new List<(NetworkCar, int)>();
+        GUIStyle style;
+
+        void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || run == null || !run.IsSpawned) return;
+            var cam = Camera.main;
+            if (cam == null || !GameSettings.TeammateTags || DriverControls.MenuOpen || CrashTheatre.OnScreen != null) return;
+
+            MenuStyle.Prepare();
+            if (style == null || style.normal.background == null)
+                style = new GUIStyle(MenuStyle.Hud) { fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = false, padding = new RectOffset(4, 4, 1, 1) };
+            float scale = MenuStyle.Scale;
+            Gather(cam, Screen.width / scale, Screen.height / scale);
+
+            GUI.depth = 1; // behind every menu and prompt
+            var before = GUI.matrix;
+            var tint = GUI.color;
+            var text = GUI.contentColor;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            foreach (var tag in tags)
+            {
+                GUI.color = new Color(1f, 1f, 1f, tag.color.a);
+                GUI.contentColor = new Color(tag.color.r, tag.color.g, tag.color.b);
+                GUI.Label(tag.at, tag.text, style);
+            }
+            GUI.matrix = before;
+            GUI.color = tint;
+            GUI.contentColor = text;
+        }
+
+        void Gather(Camera cam, float width, float height)
+        {
+            tags.Clear();
+            others.Clear();
+            NetworkCar mine = null;
+            foreach (var car in Cars.CarController.All)
+            {
+                if (!car.TryGetComponent(out NetworkCar net) || !net.IsSpawned || !net.NetworkObject.IsPlayerObject) continue;
+                if (net.IsOwner) mine = net;
+                else others.Add((net, run.PlayerOfClient(net.OwnerClientId)));
+            }
+            if (mine == null) return;
+
+            var state = run.Run?.state;
+            var mountain = run.Mountain;
+            bool racing = state != null && state.phase == RunPhase.Driving && mountain != null && mountain.Layout != null;
+            float lead = float.MinValue;
+            if (racing)
+            {
+                lead = (float)mountain.ToMap(mine.VoicePoint).Z;
+                foreach (var (net, _) in others) lead = Mathf.Max(lead, (float)mountain.ToMap(net.VoicePoint).Z);
+            }
+
+            var config = TagRules.Config;
+            foreach (var (net, id) in others)
+            {
+                if (id == PlayerRoster.Nobody) continue;
+                Vector3 at = net.VoicePoint;
+                var driven = net.Driven;
+                float behind = racing ? lead - (float)mountain.ToMap(at).Z : 0f;
+                bool wrecked = state?.FindPlayer(id)?.ride == Ride.OnFoot;
+                var doing = TagRules.State(wrecked, driven == null, driven != null ? driven.transform.up.y : 1f, behind, config);
+                float distance = Vector3.Distance(at, mine.VoicePoint);
+                float alpha = TagRules.Alpha(distance, doing, config);
+                if (alpha <= 0.02f) continue;
+
+                bool twoLines = TagRules.Note(doing) != null;
+                Vector3 seen = cam.WorldToViewportPoint(at + Vector3.up * Above);
+                float x = seen.x * width, y = (1f - seen.y) * height;
+                bool inView = seen.z > 0f && seen.x >= 0f && seen.x <= 1f && seen.y >= 0f && seen.y <= 1f;
+                if (!inView)
+                {
+                    if (!TagRules.Trouble(doing)) continue;
+                    // At the side they are on, which behind the camera isn't what the sums above give.
+                    bool right = cam.transform.InverseTransformPoint(at).x >= 0f;
+                    x = right ? width : 0f;
+                    y = seen.z > 0f ? y : height / 2f;
+                }
+                float tall = twoLines ? 2f * LineHeight : LineHeight;
+                var rect = new Rect(Mathf.Clamp(x - Width / 2f, Edge, width - Width - Edge), Mathf.Clamp(y - tall, TopClear, height - BottomClear), Width, tall);
+                // Teammates close together: stack the tags rather than print one over another.
+                for (int i = 0; i < tags.Count; i++)
+                    if (rect.Overlaps(tags[i].at)) { rect.y = tags[i].at.y - tall - 2f; i = -1; }
+                Color color = TagRules.Trouble(doing) ? Trouble : doing == TagState.OnFoot ? Walking : Color.white;
+                color.a = alpha;
+                tags.Add(new Tag { at = rect, color = color, text = TagRules.Label(RunText.Player(id), distance, doing) });
+            }
+        }
+    }
+}

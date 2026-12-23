@@ -509,14 +509,16 @@ namespace Downhill.Networking
         void HearVoiceRpc(ushort sequence, byte route, bool onCb, byte[] packet, RpcParams rpc)
         {
             if (radio == null) return;
+            float gain = NetworkRun.VoiceGain(OwnerClientId); // muted or turned down on this machine
+            if (gain <= 0f) return;
             if (route == (byte)VoiceRoute.Radio)
             {
-                radio.Receive(OwnerClientId, sequence, packet);
+                radio.Receive(OwnerClientId, sequence, packet, gain);
                 return;
             }
             lastNearby = Time.unscaledTime;
             PlaceVoice();
-            ProximitySpeaker.Instance.mixer.Push(OwnerClientId, sequence, packet);
+            ProximitySpeaker.Instance.mixer.Push(OwnerClientId, sequence, packet, gain);
             radio.Overhear(onCb);
         }
 

@@ -91,6 +91,7 @@ namespace Downhill.Networking
             gameObject.AddComponent<RunScreens>().run = this;
             gameObject.AddComponent<NetworkStorm>().run = this;
             StartSalvage();
+            StartCrew();
             if (IsServer) return;
             sync.OnValueChanged += OnSync;
             stageClock.OnValueChanged += OnClock;
@@ -100,6 +101,7 @@ namespace Downhill.Networking
         public override void OnNetworkDespawn()
         {
             StopSalvage();
+            StopCrew();
             sync.OnValueChanged -= OnSync;
             stageClock.OnValueChanged -= OnClock;
             foreach (var its in cars.Values) its.Forget();
@@ -167,9 +169,11 @@ namespace Downhill.Networking
             var here = CarsHere();
             if (here.Count == 0) return false;
             ulong seed = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
+            if (mode == RunMode.Daily) seed = DailyMountain.Seed(Today);
             preparing.Value = false;
             if (onMountain) TakeToWaitingSpots();
             Run = new TeamRun(mode, seed, here.Keys.OrderBy(id => id), prices: CarFitter.Config);
+            if (mode == RunMode.Daily) Run.state.date = Today;
             foreach (var its in cars.Values) its.Forget();
             cars.Clear();
             Check();

@@ -21,6 +21,7 @@ namespace Downhill.Rules.Run
             var s = run.state;
             w.Write((byte)s.mode);
             w.Write(s.seed);
+            w.Write(s.date);
             w.Write((byte)s.phase);
             w.Write((byte)s.firedReason);
             w.Write(s.mountain);
@@ -72,6 +73,7 @@ namespace Downhill.Rules.Run
             var run = new TeamRun(s, new RunGarage(), prices);
             s.mode = (RunMode)r.ReadByte();
             s.seed = r.ReadUInt64();
+            s.date = r.ReadInt32();
             s.phase = (RunPhase)r.ReadByte();
             s.firedReason = (FiredReason)r.ReadByte();
             s.mountain = r.ReadInt32();

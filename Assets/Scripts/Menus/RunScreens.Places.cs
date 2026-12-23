@@ -30,7 +30,9 @@ namespace Downhill.Menus
 
         void DrawGarage()
         {
-            gui.Text($"{State.mode}, before mountain {State.mountain + 1}" + (State.mode == RunMode.Season ? $" of {State.config.seasonMountains}" : "")
+            string before = State.mode == RunMode.Daily ? $"Mountain of the day, {DailyMountain.Name(State.date)}"
+                : $"{State.mode}, before mountain {State.mountain + 1}";
+            gui.Text(before + (State.mode == RunMode.Season ? $" of {State.config.seasonMountains}" : "")
                      + $". Its quota is ${State.config.Quota(State.mountain)}.");
             if (Player == null) { gui.Text("You're not in this run yet."); DrawFooter(); return; }
             gui.Tabs(GarageTabs, tab, PickTab);
@@ -197,6 +199,7 @@ namespace Downhill.Menus
         void DrawCrew(GaragePlace place)
         {
             DrawCrewList();
+            DrawCrewControls();
             if (place == GaragePlace.Mountain) return;
             foreach (var mate in Here(place))
             {

@@ -41,7 +41,8 @@ SOURCES=(
   "$ROOT"/Assets/Scripts/OnFoot/{BoardingRules,PassengerRules}.cs
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
-  "$ROOT"/Assets/Scripts/Menus/{MenuFocus,KaChing}.cs
+  "$ROOT"/Assets/Scripts/Menus/{MenuFocus,KaChing,TagRules}.cs
+  "$ROOT/Assets/Scripts/Settings/QualityRules.cs"
   "$ROOT"/Assets/Scripts/Editor/Checks/{CheckReport,FbxFile,ModelRules,CarRules,SceneText,MotionWatch,MountainRules}.cs
 )
 # Unity-free, and built on Rules/Mountain, so they are tested with it.
@@ -54,7 +55,7 @@ if [[ $# -gt 0 ]]; then
   if [[ "$1" == Mountain ]]; then SOURCES+=("${WORLD[@]}"); TESTS+=("$ROOT"/Tools/tests/{World,Life,Storm}Tests.cs); fi
 else
   mapfile -t -O "${#SOURCES[@]}" SOURCES < <(find "$ROOT/Assets/Scripts/Rules" -name '*.cs')
-  SOURCES+=("$ROOT"/Assets/Scripts/Radio/{RadioCodec,RadioTransmitter,RadioReceiver,VoiceBuffer,ProximityVoice,ProximityMixer}.cs "${WORLD[@]}" "${REPLAY[@]}")
+  SOURCES+=("$ROOT"/Assets/Scripts/Radio/{RadioCodec,RadioTransmitter,RadioReceiver,VoiceBuffer,ProximityVoice,ProximityMixer,VoiceMix}.cs "${WORLD[@]}" "${REPLAY[@]}")
 fi
 
 refs=()
