@@ -49,6 +49,8 @@ namespace Downhill.Networking
             /// <summary>The player, if they are on foot.</summary>
             public PlayerWalker Walker => boarding != null ? boarding.Walker : null;
             public Vector3 PlayerPosition => boarding != null ? boarding.PlayerPosition : car.transform.position;
+            /// <summary>The player is a passenger, in someone's car or on its roof.</summary>
+            public bool Riding => boarding != null && boarding.RidingWith != null;
             /// <summary>The player has borrowed someone else's car.</summary>
             public bool Borrowing => boarding != null && boarding.Driving != null && boarding.Driving != boarding;
         }
@@ -155,7 +157,7 @@ namespace Downhill.Networking
 
                 bool leftCar = its.car.Driverless && player.ride != Ride.OnFoot && zone.DistanceTo(mountain.ToMap(its.car.transform.position)) > StopZone.LeftBehind;
                 if (leftCar) LetGoOfAll(its.car); // stays where the car was, as it would with a wreck
-                if (Change(() => Run.TryArrive(pair.Key, leftCar)) && leftCar) PutAtStop(pair.Key, zone); // now their loaner
+                if (Change(() => Run.TryArrive(pair.Key, leftCar, its.Riding)) && leftCar) PutAtStop(pair.Key, zone); // now their loaner
             }
         }
 
@@ -180,9 +182,21 @@ namespace Downhill.Networking
 
         void MatchWorld()
         {
+            DropLeftCargo();
             MatchWrecks();
             KeepInCamp();
             MatchCargo();
+        }
+
+        /// <summary>A newcomer who gets a lift to the stop leaves what they were carrying. The rules have already taken it off them.</summary>
+        void DropLeftCargo()
+        {
+            foreach (var pair in cars)
+            {
+                var player = Run.state.FindPlayer(pair.Key);
+                var held = pair.Value.Walker != null ? pair.Value.Walker.Hands.Held : null;
+                if (held != null && player.arrived && Run.state.cargo.Contains(held.item) && held.item.carrierId == CargoItem.Nobody) pair.Value.Walker.Hands.Drop(Vector3.zero);
+            }
         }
 
         void MatchWrecks()
@@ -219,7 +233,7 @@ namespace Downhill.Networking
                 var player = Run.state.FindPlayer(pair.Key);
                 var its = pair.Value;
                 if (its.car == null || !player.arrived) continue;
-                // Whoever strayed in a borrowed car leaves it there, and is brought back by the last line here.
+                // Whoever strayed in a borrowed car leaves it there, and is brought back by the last lines here.
                 if (its.Borrowing && zone.MustComeBack(mountain.ToMap(its.PlayerPosition), !OnTheRoad)) its.boarding.Driving.GetOut();
                 if (!IsTeammateOnTheWay(its) && zone.MustComeBack(mountain.ToMap(its.car.transform.position), !OnTheRoad))
                 {
@@ -227,16 +241,26 @@ namespace Downhill.Networking
                     PutAtStop(pair.Key, zone);
                     foreach (var straps in towed) BringAlong(straps.GetComponent<WorldCargo>(), zone);
                 }
-                if (its.Walker != null && zone.MustComeBack(mountain.ToMap(its.PlayerPosition), !OnTheRoad)) MoveWalker(its, its.boarding.FreeSpot());
             }
+            // After every car, as passengers come along with the one they are in.
+            foreach (var its in cars.Where(p => p.Value.car != null && Run.state.FindPlayer(p.Key).arrived).Select(p => p.Value))
+                if (its.Walker != null && zone.MustComeBack(mountain.ToMap(its.PlayerPosition), !OnTheRoad)) MoveWalker(its, its.boarding.FreeSpot());
         }
 
-        /// <summary>This car's owner is in, but someone still on their way down has borrowed it. Fetching it would carry them past the rest of the stage.</summary>
+        /// <summary>This car's owner is in, but someone still on their way down is driving it or riding in it. Fetching it would carry them past the rest of the stage.</summary>
         bool IsTeammateOnTheWay(PlayerCar its)
         {
-            if (!OnTheRoad || its.boarding == null || its.boarding.Driver == null || its.boarding.Driver == its.boarding) return false;
+            if (!OnTheRoad || its.boarding == null) return false;
+            if (its.boarding.Riders.Any(IsOnTheWay)) return true;
+            if (its.boarding.Driver == null || its.boarding.Driver == its.boarding) return false;
             var driver = Run.state.FindPlayer(PlayerWith(its.boarding.Driver.Car));
             return driver != null && !driver.arrived;
+        }
+
+        bool IsOnTheWay(PlayerWalker walker)
+        {
+            var player = walker.Car != null ? Run.state.FindPlayer(PlayerWith(walker.Car.Car)) : null;
+            return OnTheRoad && player != null && !player.arrived;
         }
 
         /// <summary>
@@ -325,6 +349,8 @@ namespace Downhill.Networking
                 at = mountain.ToWorld(zone.CarSpot(id + i), 1.2f);
                 if (CarController.All.All(c => c == its.car || (c.transform.position - at).sqrMagnitude > 12f)) break;
             }
+            // Nobody gets a lift past the rest of the stage in it.
+            if (its.boarding != null) foreach (var rider in its.boarding.Riders.Where(IsOnTheWay).ToList()) rider.GetOff();
             MoveCar(its.car, at, mountain.Downhill);
             if (its.Walker != null && zone.DistanceTo(mountain.ToMap(its.PlayerPosition)) > 0) MoveWalker(its, its.boarding.FreeSpot());
         }
@@ -388,6 +414,7 @@ namespace Downhill.Networking
             var player = Run.state.FindPlayer(id);
             if (!FindZone(Run.state.stop, out var zone)) return;
             if (player.arrived) { PutAtStop(id, zone); return; }
+            if (player.newcomer) { PlaceNewcomer(id); return; }
 
             FindZone(Run.state.stop - 1, out var last);
             // The team may have moved on to a later stage since.
@@ -397,6 +424,53 @@ namespace Downhill.Networking
             if (player.ride != Ride.OnFoot) return;
             MatchWrecks(); // gets them out of it
             if (cars[id].Walker != null) MoveWalker(cars[id], seen.player + Vector3.up * 0.2f);
+        }
+
+        /// <summary>
+        /// Someone new has joined partway down a stage. They have no car up here: theirs stays at the waiting spots, out
+        /// of play, until a stop turns it into their loaner. They get the seat beside a teammate, or stand near one.
+        /// </summary>
+        void PlaceNewcomer(int id)
+        {
+            var its = cars[id];
+            MatchWrecks(); // gets them out of it
+            if (its.Walker == null) return;
+            var team = cars.Where(p => p.Key != id && p.Value.boarding != null && p.Value.car != null && IsOnMountain(p.Key)).Select(p => p.Value.boarding).ToList();
+            foreach (var mate in team)
+            {
+                var lift = mate.Driving;
+                if (lift == null || !lift.Passenger.IsFree) continue;
+                MoveWalker(its, lift.transform.position); // at once on clients, or they would slide there
+                if (lift.Passenger.TryTake(its.Walker)) return;
+            }
+            var near = team.FirstOrDefault();
+            if (near != null)
+            {
+                its.boarding.LastCar = near.LastCar; // rescued to there if they get stuck
+                MoveWalker(its, near.Driving != null ? near.Driving.FreeSpot() : near.SpotBeside(near.PlayerPosition));
+            }
+            else if (FindZone(Run.state.stop - 1, out var last)) MoveWalker(its, mountain.ToWorld(last.CarSpot(id), 0.2f)); // alone on the stage
+        }
+
+        /// <summary>Still on the way down, and not waiting to be placed themselves.</summary>
+        bool IsOnMountain(int id)
+        {
+            var player = Run.state.FindPlayer(id);
+            return player != null && !player.arrived && !(player.newcomer && IsAtWaitingSpots(cars[id]));
+        }
+
+        /// <summary>For a newcomer, whose car is still where cars wait: whether they are there too.</summary>
+        static bool IsAtWaitingSpots(PlayerCar its) => (its.PlayerPosition - its.car.transform.position).sqrMagnitude < 50f * 50f;
+
+        /// <summary>Being rescued takes a newcomer to the last car they were near. If that has left the game it takes them to their own, off the mountain.</summary>
+        void FetchNewcomers()
+        {
+            if (!OnTheRoad || !onMountain || mountain.Layout == null) return;
+            foreach (var pair in cars.ToList())
+            {
+                var player = Run.state.FindPlayer(pair.Key);
+                if (player.newcomer && !player.arrived && pair.Value.car != null && IsAtWaitingSpots(pair.Value)) PlaceNewcomer(pair.Key);
+            }
         }
     }
 }

@@ -279,6 +279,7 @@ namespace Downhill.Networking
                 ReadCars();
                 ReadCargo();
                 CheckMountain();
+                FetchNewcomers();
                 CheckArrivals();
                 CheckDeliveries();
                 MatchWorld();
@@ -292,13 +293,15 @@ namespace Downhill.Networking
         void MatchPlayers()
         {
             var here = CarsHere();
+            bool someoneLeft = false;
             foreach (var player in Run.state.players.ToList())
             {
                 if (here.ContainsKey(player.id)) continue;
                 if (cars.TryGetValue(player.id, out var left)) left.Forget();
                 cars.Remove(player.id);
-                Run.TryDisconnect(player.id);
+                someoneLeft |= Run.TryDisconnect(player.id);
             }
+            if (someoneLeft) DropLeftCargo(); // that may have ended the stage
             foreach (var pair in here)
             {
                 if (cars.TryGetValue(pair.Key, out var known) && known.car == pair.Value) continue;
