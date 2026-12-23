@@ -82,7 +82,7 @@ static class SoundTests
 
         var stuffs = Enum.GetNames(typeof(CargoStuff));
         Check(new[] { "Rattle", "Thump", "Break" }.All(kind => stuffs.Select((s, i) => ((SoundId)Enum.Parse(typeof(SoundId), kind + "Wood") + i).ToString() == kind + s).All(ok => ok)), "cargo sounds are in the order that CargoStuff gives");
-        Check(CargoCatalogue.All.Select(t => CarNoise.StuffOf(t.id)).Distinct().Count() == stuffs.Length && CarNoise.StuffOf("something new") == CargoStuff.Wood, "every sort of stuff is some cargo, and new cargo has a sound");
+        Check(CargoCatalogue.All.Select(t => CarNoise.StuffOf(t.id)).Distinct().Count() == stuffs.Length && CarNoise.StuffOf("something new") == CargoStuff.Wood && CarNoise.StuffOf("pig") == CargoStuff.Wood && CarNoise.StuffOf("pig", uncrated: true) == CargoStuff.Soft, "every sort of stuff is some cargo, and new cargo has a sound");
     }
 
     // ---------- The mix ----------
@@ -147,6 +147,7 @@ static class SoundTests
 
         var radio = new RadioReceiver();
         var nearby = new ProximityMixer();
+        nearby.Place(1, 1f, 1f);
         bool silent = !radio.Receiving && !nearby.AnyPlaying;
         int index = 0;
         var packet = RadioCodec.Encode(new float[RadioCodec.FrameSamples], ref index);

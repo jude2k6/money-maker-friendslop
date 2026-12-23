@@ -128,6 +128,9 @@ static class VoiceTests
         mixer.Place(1, 0f, 0f);
         Read(mixer, 0.1f);
         Check(Read(mixer, 0.05f).left < 0.01f, "and fade out when they move away");
+        Check(mixer.Playing(1) && !mixer.AnyPlaying, "and nothing makes way for a voice nobody can hear");
+        mixer.Place(1, 0f, 0.5f);
+        Check(mixer.AnyPlaying, "only for one that can be heard");
 
         mixer = new ProximityMixer();
         Push(mixer, 2, 0, 8);

@@ -22,6 +22,7 @@ namespace Downhill.Sound
             public float condition, weight;
             public int id;
             public string type;
+            public bool uncrated;
         }
 
         readonly Dictionary<WorldCargo, Piece> pieces = new Dictionary<WorldCargo, Piece>();
@@ -34,10 +35,10 @@ namespace Downhill.Sound
             {
                 var cargo = all[i];
                 if (!pieces.TryGetValue(cargo, out var piece)) pieces[cargo] = piece = new Piece { condition = cargo.item.condition, id = cargo.item.id };
-                if (!ReferenceEquals(piece.type, cargo.item.typeId))
+                if (!ReferenceEquals(piece.type, cargo.item.typeId) || piece.uncrated != cargo.item.uncrated)
                 {
                     piece.type = cargo.item.typeId;
-                    piece.stuff = CarNoise.StuffOf(piece.type);
+                    piece.stuff = CarNoise.StuffOf(piece.type, piece.uncrated = cargo.item.uncrated);
                     piece.weight = cargo.Type.weightKg;
                 }
                 Hear(cargo, piece);

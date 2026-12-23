@@ -125,7 +125,7 @@ namespace Downhill.Rules.Economy
         /// Counts how long each item on the road has had an escort: a teammate, on the road too and not carrying it
         /// themselves, close to its carrier. An item nobody carries is still on its way, without one.
         /// </summary>
-        /// <param name="metresBetween">How far apart two players are.</param>
+        /// <param name="metresBetween">How far apart two players are, or endlessly far if they share a car.</param>
         public void TickEscorts(float seconds, Func<int, int, float> metresBetween)
         {
             if (phase != RunPhase.Driving || !(seconds > 0f)) return;

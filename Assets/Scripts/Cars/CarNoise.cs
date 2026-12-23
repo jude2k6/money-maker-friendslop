@@ -194,8 +194,10 @@ namespace Downhill.Cars
             severity > 0f ? 4f + 12f * EngineSound.Clean(severity / Math.Max(0.1f, damageMultiplier)) : 0f;
 
         /// <summary>Cargo by its catalogue id. Anything new sounds like a wooden box until it is given a line here.</summary>
-        public static CargoStuff StuffOf(string cargo)
+        /// <param name="uncrated">Only the animal is left.</param>
+        public static CargoStuff StuffOf(string cargo, bool uncrated = false)
         {
+            if (uncrated) return CargoStuff.Soft;
             switch (cargo)
             {
                 case "fridge": return CargoStuff.Metal;

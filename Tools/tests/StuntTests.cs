@@ -132,7 +132,7 @@ static class StuntTests
         d = new Drive(); d.Roll(1f); d.s.touching = true; d.Tick(); d.s.touching = false; d.Roll(0.2f);
         Check(!d.judge.Passed(0, 0.3f), "as does scraping along something before");
         d = new Drive(); d.Roll(1f, speed: 8f);
-        Check(!d.judge.Passed(0, 0.3f), "slowly doesn't count");
+        Check(!d.judge.FastEnough(0) && !d.judge.Passed(0, 0.3f), "slowly doesn't count");
         d = new Drive(); d.Roll(1f);
         Check(!d.judge.Passed(0, 1.5f) && !d.judge.Passed(0, float.NaN) && !d.judge.Passed(5, 0.3f), "nor does a wide miss, or someone who isn't driving");
 

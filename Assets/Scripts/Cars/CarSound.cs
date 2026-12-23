@@ -157,7 +157,7 @@ namespace Downhill.Cars
                 var item = cargo.At(i);
                 if (item == null || item.Type.weightKg <= most) continue;
                 most = item.Type.weightKg;
-                stuff = CarNoise.StuffOf(item.item.typeId);
+                stuff = CarNoise.StuffOf(item.item.typeId, item.item.uncrated);
                 loaded = true;
             }
         }

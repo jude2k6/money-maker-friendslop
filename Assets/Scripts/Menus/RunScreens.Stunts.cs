@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Run;
+using Downhill.Sound;
 using UnityEngine;
 
 namespace Downhill.Menus
@@ -38,7 +39,7 @@ namespace Downhill.Menus
             stunts.RemoveAll(n => Time.unscaledTime > n.until);
             if (stunts.Count == MostStunts) stunts.RemoveAt(0);
             stunts.Add(new Notice { text = RunText.Stunt(player, move, dollars, Me), until = Time.unscaledTime + StuntSeconds });
-            till.PlayOneShot(kaChing, TillVolume);
+            till.PlayOneShot(kaChing, TillVolume * SoundStage.Others);
         }
 
         void DrawStunts(float width, float height)

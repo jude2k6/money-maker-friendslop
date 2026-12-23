@@ -24,7 +24,7 @@ namespace Downhill.Menus
             DrawDaily();
             DrawCrewControls();
             gui.EndBody();
-            gui.Text(run.IsServer ? "Everyone who is here now is in the crew. Others can join whenever you're at the garage." : "The host picks one and starts the run.");
+            gui.Text(run.IsServer ? "Everyone who is here now is in the crew. Others can join at any time." : "The host picks one and starts the run.");
             DrawFooter();
         }
 

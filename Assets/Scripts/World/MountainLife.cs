@@ -57,6 +57,7 @@ namespace Downhill.World
         readonly List<AnimalMind.Threat> threats = new List<AnimalMind.Threat>();
         readonly List<Player> players = new List<Player>();
         readonly HashSet<int> made = new HashSet<int>(); // stages
+        readonly List<AudioSource> squeals = new List<AudioSource>(); // the runaways'
         TruckRoute route;
         TruckTimetable timetable;
         LoggingTruck truck;
@@ -147,7 +148,9 @@ namespace Downhill.World
                 animals.Length + rockOwner.Length + cargoId, AnimalKind.Pig, at, cargoId);
             var voice = AddSound(animal.gameObject, LiveCargo.Squeal, SquealCarries);
             voice.playOnAwake = true; // each time it comes near enough to be there
+            voice.volume = SoundStage.Others;
             runaways.Add(cargoId, animal);
+            squeals.Add(voice);
             return animal;
         }
 
@@ -461,6 +464,9 @@ namespace Downhill.World
                 }
                 truck.Honk(honking);
             }
+            for (int i = squeals.Count - 1; i >= 0; i--)
+                if (squeals[i] == null) squeals.RemoveAt(i);
+                else squeals[i].volume = SoundStage.Others;
 
             lookIn -= Time.deltaTime;
             if (lookIn > 0f) return;

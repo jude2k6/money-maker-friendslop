@@ -162,13 +162,20 @@ namespace Downhill.Rules.Run
             r.before = s;
         }
 
+        /// <summary>Whether a player is going fast enough for a near miss, so it is worth looking for one.</summary>
+        public bool FastEnough(int player)
+        {
+            var r = Of(player);
+            return r.seen && r.before.speed >= config.nearSpeed;
+        }
+
         /// <summary>A driver has just gone past something solid without touching it.</summary>
         /// <param name="gap">Metres between it and the side of the car.</param>
         /// <returns>Whether it counts, so long as they touch nothing for a moment more.</returns>
         public bool Passed(int player, float gap)
         {
             var r = Of(player);
-            if (!r.seen || r.before.speed < config.nearSpeed || !(gap <= config.nearMetres) || now - r.touchedAt < config.cleanSeconds) return false;
+            if (!FastEnough(player) || !(gap <= config.nearMetres) || now - r.touchedAt < config.cleanSeconds) return false;
             if (!float.IsPositiveInfinity(r.missedAt) || !CanPay(r, StyleMove.NearMiss, r.before.x, r.before.z)) return false;
             r.missedAt = now;
             r.missX = r.before.x;

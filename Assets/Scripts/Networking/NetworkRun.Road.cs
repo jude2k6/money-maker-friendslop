@@ -84,6 +84,10 @@ namespace Downhill.Networking
         readonly HashSet<(int player, int thing)> missed = new HashSet<(int, int)>();
         readonly Dictionary<GameObject, HitSensor.Hits> hits = new Dictionary<GameObject, HitSensor.Hits>(); // this tick's
         static readonly Collider[] around = new Collider[48];
+        // Filled afresh every tick.
+        readonly List<CargoItem> gone = new List<CargoItem>();
+        readonly Component[] suspects = new Component[3];
+        readonly Dictionary<int, CarController> driving = new Dictionary<int, CarController>(); // by who is at the wheel
 
         void StartRoad()
         {
@@ -213,7 +217,9 @@ namespace Downhill.Networking
         void WatchCargo()
         {
             List<(CargoItem item, Vector3 at)> broken = null;
-            foreach (var item in carried.Keys.ToList()) if (!cargoInWorld.ContainsKey(item)) carried.Remove(item);
+            gone.Clear();
+            foreach (var item in carried.Keys) if (!cargoInWorld.ContainsKey(item)) gone.Add(item);
+            foreach (var item in gone) carried.Remove(item);
             foreach (var (item, world) in cargoInWorld)
             {
                 if (world == null) continue;
@@ -242,7 +248,8 @@ namespace Downhill.Networking
                 // Whatever hit it, or what it was on when it was hit.
                 var blame = new Blame(Cause.Unknown);
                 float hardest = 0f;
-                foreach (var body in new[] { was.on, was.alsoOn, world })
+                (suspects[0], suspects[1], suspects[2]) = (was.on, was.alsoOn, world);
+                foreach (var body in suspects)
                 {
                     var its = BlameFor(body, out float change);
                     if (its.cause == Cause.Branches) change = Mathf.Max(change, KnocksLoose);
@@ -297,9 +304,13 @@ namespace Downhill.Networking
 
         // ---------- Escorts ----------
 
-        float MetresBetween(int a, int b) =>
-            cars.TryGetValue(a, out var one) && cars.TryGetValue(b, out var other) && one.car != null && other.car != null
-                ? Vector3.Distance(one.PlayerPosition, other.PlayerPosition) : float.PositiveInfinity;
+        /// <summary>Endless for two in or on the same car: escorts are for keeping separate cars together.</summary>
+        float MetresBetween(int a, int b)
+        {
+            if (!cars.TryGetValue(a, out var one) || !cars.TryGetValue(b, out var other) || one.car == null || other.car == null) return float.PositiveInfinity;
+            var aboard = one.Aboard;
+            return aboard != null && aboard == other.Aboard ? float.PositiveInfinity : Vector3.Distance(one.PlayerPosition, other.PlayerPosition);
+        }
 
         void TellEscorts()
         {
@@ -327,7 +338,7 @@ namespace Downhill.Networking
             }
             judge.Step(Time.fixedDeltaTime);
 
-            var driving = new Dictionary<int, CarController>();
+            driving.Clear();
             foreach (var its in cars.Values)
             {
                 int driver = DriverOf(its.car);
@@ -349,7 +360,7 @@ namespace Downhill.Networking
             }
             foreach (var pair in cars)
                 if (pair.Value.car != null && !s.FindPlayer(pair.Key).arrived)
-                    judge.At(pair.Key, (float)mountain.ToMap(pair.Value.PlayerPosition).Z, RescuerOf(pair.Key, pair.Value, driving));
+                    judge.At(pair.Key, (float)mountain.ToMap(pair.Value.PlayerPosition).Z, RescuerOf(pair.Key, pair.Value));
 
             while (judge.Take(out var stunt))
                 if (Change(() => s.TryAwardStyle(stunt.player, stunt.move))) StuntRpc(stunt.player, (byte)stunt.move, s.config.StyleBonus(stunt.move));
@@ -361,11 +372,13 @@ namespace Downhill.Networking
         /// <summary>Trees, rocks, animals and the truck. Not teammates, who could do it on purpose.</summary>
         void LookForNearMisses(int player, CarController car)
         {
+            if (!judge.FastEnough(player)) return;
             Vector3 middle = car.Body.worldCenterOfMass, velocity = car.Velocity;
             int count = Physics.OverlapSphereNonAlloc(middle, LooksAround, around, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var thing = around[i];
+                if (thing is TerrainCollider) continue;
                 var body = thing.attachedRigidbody;
                 Component what = null;
                 if (body == null) what = thing.TryGetComponent(out Branches _) || thing.name == nameof(PropKind.Boulder) ? thing : null;
@@ -385,9 +398,11 @@ namespace Downhill.Networking
         /// Who is getting a player down the mountain, or Nobody. Only a player whose car is a wreck, or has lost a wheel,
         /// can be rescued. Either costs far more than the bonus, so it isn't worth doing on purpose.
         /// </summary>
-        int RescuerOf(int id, PlayerCar its, Dictionary<int, CarController> driving)
+        int RescuerOf(int id, PlayerCar its)
         {
-            if (Run.state.FindPlayer(id).ride != Ride.OnFoot)
+            var player = Run.state.FindPlayer(id);
+            if (player.newcomer) return CargoItem.Nobody; // on foot because they have only just joined
+            if (player.ride != Ride.OnFoot)
             {
                 bool stuck = driving.TryGetValue(id, out var own) && own == its.car && Enumerable.Range(0, CarDamageState.WheelCount).Any(own.IsDetached);
                 if (!stuck) return CargoItem.Nobody;

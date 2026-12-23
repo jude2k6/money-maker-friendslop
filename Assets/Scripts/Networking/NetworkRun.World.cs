@@ -46,6 +46,8 @@ namespace Downhill.Networking
             void OnImpact(float changeInSpeed) => totalled |= GarageRules.HitTotals(CarFitter.Config, changeInSpeed, damage.damageMultiplier);
             void OnWheelDetached(int wheel) => totalled |= GarageRules.WheelLossTotals(CarFitter.Config, car.damage.wheelDetached.Count(gone => gone));
 
+            /// <summary>The car this player is in or on, whoever drives it. Null on foot.</summary>
+            public CarBoarding Aboard => boarding == null ? null : boarding.Driving != null ? boarding.Driving : boarding.RidingWith;
             /// <summary>The player, if they are on foot.</summary>
             public PlayerWalker Walker => boarding != null ? boarding.Walker : null;
             public Vector3 PlayerPosition => boarding != null ? boarding.PlayerPosition : car.transform.position;
@@ -323,7 +325,8 @@ namespace Downhill.Networking
 
             // Straight into their arms, or on to their car. With no room it stays on the ground, and is nobody's.
             var walker = carrier.Walker;
-            if (walker != null && !walker.Limp && walker.Hands.Held == null) world.PutInHands(walker.Hands);
+            bool lift = carrier.boarding.RidingWith != null; // hands full would weigh the car down without it knowing
+            if (walker != null && !lift && !walker.Limp && walker.Hands.Held == null) world.PutInHands(walker.Hands);
             else if (carHere && !carrier.boarding.Wrecked && carrier.car.TryGetComponent(out CarCargo stowage)
                      && stowage.FindRoom(world, carrier.car.transform.position - carrier.car.transform.forward * 3f, out int slot)) world.PutOnCar(stowage, slot);
         }

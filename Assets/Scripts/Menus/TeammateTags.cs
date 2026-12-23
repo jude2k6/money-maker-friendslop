@@ -84,7 +84,7 @@ namespace Downhill.Menus
             {
                 if (id == PlayerRoster.Nobody) continue;
                 Vector3 at = net.VoicePoint;
-                var driven = net.Driven;
+                var driven = net.Aboard; // or a passenger would seem to be on foot
                 float behind = racing ? lead - (float)mountain.ToMap(at).Z : 0f;
                 bool wrecked = state?.FindPlayer(id)?.ride == Ride.OnFoot;
                 var doing = TagRules.State(wrecked, driven == null, driven != null ? driven.transform.up.y : 1f, behind, config);

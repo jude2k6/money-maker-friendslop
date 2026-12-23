@@ -10,6 +10,7 @@ namespace Downhill.Radio
     public sealed class ProximityMixer
     {
         const float Glide = 0.005f; // of the way to a new volume each sample, so moving doesn't click
+        const float Heard = 0.02f;  // quieter than this in both ears is out of earshot. The host sends voices from a little beyond it
 
         sealed class Speaker
         {
@@ -63,7 +64,7 @@ namespace Downhill.Radio
             get
             {
                 lock (gate)
-                    foreach (var s in speakers.Values) if (s.voice != null) return true;
+                    foreach (var s in speakers.Values) if (s.voice != null && Math.Max(s.wantedLeft, s.wantedRight) > Heard) return true;
                 return false;
             }
         }

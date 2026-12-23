@@ -1,5 +1,6 @@
 using Downhill.Animation;
 using Downhill.Rules.Economy;
+using Downhill.Sound;
 using Downhill.World;
 using UnityEngine;
 
@@ -24,6 +25,7 @@ namespace Downhill.Cargo
         WorldCargo cargo;
         AnimalAnimator animator;
         AudioSource voice;
+        float loudness; // before making way for voices
 
         /// <summary>One for the whole game, for runaways too.</summary>
         public static AudioClip Squeal
@@ -64,7 +66,8 @@ namespace Downhill.Cargo
         void Update()
         {
             float volume = cargo.item.uncrated ? 0.35f : LifeSounds.SquealVolume(cargo.item.condition, Rules.crateBreaksAt); // resigned to it, once caught
-            voice.volume = Mathf.MoveTowards(voice.volume, volume, Time.deltaTime * 2f);
+            loudness = Mathf.MoveTowards(loudness, volume, Time.deltaTime * 2f);
+            voice.volume = loudness * SoundStage.Others;
             voice.pitch = 0.85f + 0.3f * volume;
             if (animator != null) animator.Panicking = volume > Upset;
             if (crate != null && crate.activeSelf == cargo.item.uncrated) crate.SetActive(!cargo.item.uncrated);
