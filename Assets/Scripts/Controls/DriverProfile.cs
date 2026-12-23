@@ -80,7 +80,7 @@ namespace Downhill.Controls
             new DriveActionDef("Tow", "Tie / untie tow rope", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Flip", "Flip upright", required: true, InputActionType.Button, "Button"),
             new DriveActionDef("Lights", "Lights on / off", required: false, InputActionType.Button, "Button"),
-            new DriveActionDef("Talk", "CB radio (hold to talk)", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Talk", "Talk: CB, or voice on foot", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Use", "Get out / in", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Sprint", "Sprint on foot", required: false, InputActionType.Button, "Button"),
         };
@@ -226,6 +226,14 @@ namespace Downhill.Controls
             };
         }
 
+        public bool TalkHeld(Gamepad pad)
+        {
+            UseDevices(pad);
+            if (rebinding) return false;
+            if (!asset.enabled) asset.Enable();
+            return talk.IsPressed();
+        }
+
         /// <summary>
         /// The same controls on foot: the driving keys walk and the handbrake jumps, so rebinding one changes both.
         /// The sticks and the mouse are read directly, because they aren't bindings anyone needs to change.
@@ -326,7 +334,7 @@ namespace Downhill.Controls
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
             $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright, " +
-            $"{Display(lights, family)} lights, hold {Display(talk, family)} CB radio, {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot";
+            $"{Display(lights, family)} lights, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot";
     }
 }
 #endif
