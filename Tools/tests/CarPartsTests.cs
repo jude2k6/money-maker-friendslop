@@ -125,6 +125,8 @@ static class CarPartsTests
             // Two crates, one behind the other.
             if (open.Count == 2) fits &= open[0].frontEdge && open[1].z - 0.42f > open[0].z;
         }
+        Check(BodyShape.Own.passengerSeat && BodyShape.Of(CarBuild.Of(LoanerBody.Hearse)).passengerSeat && BodyShape.Of(CarBuild.Of(LoanerBody.GolfCart)).passengerSeat
+            && !BodyShape.Of(CarBuild.Of(LoanerBody.MilkFloat)).passengerSeat, "every body has a passenger's seat except the milk float");
         Check(packs, "each one survives being packed, and can't have mods");
         Check(axles, "the wheels go where the models have them");
         Check(whole, "ropes tie on clear of the colliders, and no panel can come loose");

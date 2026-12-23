@@ -46,6 +46,8 @@ namespace Downhill.OnFoot
         /// <summary>How fast they were thrown when last knocked down.</summary>
         public Vector3 ThrownAt { get; private set; }
         public bool Grounded { get; private set; }
+        /// <summary>What they are standing on, if it can move.</summary>
+        public Rigidbody StandingOn => Grounded ? ground.rigidbody : null;
         /// <summary>Their voice can be heard, so their mouth moves.</summary>
         public bool Talking { get; set; }
         /// <summary>What a camera should look at.</summary>
@@ -53,7 +55,7 @@ namespace Downhill.OnFoot
             ? ragdoll.Hips.position + Vector3.up * 0.4f
             : transform.position + Vector3.up * 1.3f;
 
-        /// <summary>The animal or sled they are on, if any.</summary>
+        /// <summary>The animal, sled or car seat they are on, if any.</summary>
         public Ridable Mount { get; private set; }
         public bool Riding { get; private set; }
         /// <summary>The way they faced before they got on.</summary>
@@ -323,12 +325,20 @@ namespace Downhill.OnFoot
         {
             var animal = Mount;
             LeaveMount();
-            if (!Simulate || animal == null) return;
+            if (!Simulate) return;
+            if (animal == null)
+            {
+                transform.position = Body.position = transform.position + Vector3.up * 0.3f; // their feet may have been in the ground
+                return;
+            }
             Vector3 velocity = animal.Body.linearVelocity;
             float side = animal.HalfWidth + 0.45f, behind = animal.Reach + animal.HalfWidth + 0.5f;
             Vector3 to = animal.transform.position + Vector3.up * (animal.Height + 0.1f); // on its back, if nowhere else
+            bool found = animal.FindExit(out Vector3 exit);
+            if (found) to = exit;
             foreach (var spot in new[] { new Vector3(-side, 0f, 0f), new Vector3(side, 0f, 0f), new Vector3(0f, 0f, -behind) })
             {
+                if (found) break;
                 Vector3 above = animal.transform.TransformPoint(spot) + Vector3.up * 1.2f;
                 if (!Physics.Raycast(above, Vector3.down, out var hit, 2.4f, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore)) continue;
                 Vector3 feet = hit.point + Vector3.up * 0.05f;
@@ -338,6 +348,7 @@ namespace Downhill.OnFoot
             }
             transform.position = Body.position = to;
             Body.linearVelocity = velocity;
+            if (velocity.magnitude >= animal.TumbleSpeed) KnockDown(velocity + Vector3.up * 2f);
         }
 
         /// <summary>Stops riding, wherever they are.</summary>
@@ -386,6 +397,7 @@ namespace Downhill.OnFoot
             model.lookRight = 0f;
             model.leanForward = 8f;
             model.Falling = Simulate && !Mount.Grounded;
+            Mount.Pose(model);
         }
 
         /// <summary>Puts them somewhere else, on their feet and still.</summary>

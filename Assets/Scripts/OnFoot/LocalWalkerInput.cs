@@ -17,6 +17,8 @@ namespace Downhill.OnFoot
     public class LocalWalkerInput : MonoBehaviour
     {
         public float distance = 4.2f;
+        [Tooltip("The same for a passenger, who is looking at a whole car.")]
+        public float distanceInCar = 6.5f;
         public float mouseDegreesPerPixel = 0.12f, stickDegreesPerSecond = 170f;
         [Tooltip("Seconds without looking round before the camera swings back behind the player.")]
         public float recentreDelay = 3f;
@@ -31,6 +33,9 @@ namespace Downhill.OnFoot
         float yaw, pitch = 14f, lastLook = -10f;
         Vector3 focus;
         bool mouseFreed;
+        float carYaw;
+        CarSeat wasIn;
+        static readonly RaycastHit[] behind = new RaycastHit[16];
 
         /// <param name="send">Where the input goes: straight to the walker, or to the host.</param>
         /// <param name="perform">The same for an emote. Null for straight to the walker.</param>
@@ -67,15 +72,32 @@ namespace Downhill.OnFoot
             float turn = s.lookX * mouseDegreesPerPixel + s.stickX * stickDegreesPerSecond * Time.deltaTime;
             float tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
             if (turn != 0f || tip != 0f) lastLook = Time.time;
-            yaw += turn;
+            var seat = InCar;
+            yaw += turn + TurnOfCar(seat);
             pitch = Mathf.Clamp(pitch - tip, -35f, 70f);
             bool moving = s.right * s.right + s.forward * s.forward > 0.04f;
-            if (moving && !walker.Limp && Time.time - lastLook > recentreDelay)
+            if (moving && !walker.Limp && seat == null && Time.time - lastLook > recentreDelay)
                 yaw = WalkMath.Recentre(yaw, walker.transform.eulerAngles.y, recentreSpeed, Time.deltaTime);
 
             var state = new WalkInputState { sprint = s.sprint, jumpPressed = s.jumpPressed, usePressed = s.usePressed };
-            WalkMath.Heading(yaw, s.right, s.forward, out state.moveX, out state.moveZ);
+            // A passenger leans to the car's left and right, whichever way they look.
+            WalkMath.Heading(seat != null ? carYaw : yaw, s.right, s.forward, out state.moveX, out state.moveZ);
             send(state);
+        }
+
+        /// <summary>Their place on a car, if they are a passenger.</summary>
+        CarSeat InCar => walker.Mount is CarSeat seat && seat != null ? seat : null;
+
+        /// <summary>How far the car they are in has turned since the last frame, so that the view turns with it.</summary>
+        float TurnOfCar(CarSeat seat)
+        {
+            float last = carYaw;
+            bool same = seat != null && seat == wasIn;
+            wasIn = seat;
+            if (seat == null) return 0f;
+            Vector3 ahead = Vector3.ProjectOnPlane(seat.transform.forward, Vector3.up);
+            if (ahead.sqrMagnitude > 0.1f) carYaw = Quaternion.LookRotation(ahead).eulerAngles.y; // not while it stands on its nose
+            return same ? Mathf.DeltaAngle(last, carYaw) : 0f;
         }
 
         /// <summary>The emote wheel. While it is open the mouse and right stick point at it instead of looking round.</summary>
@@ -120,13 +142,26 @@ namespace Downhill.OnFoot
         void LateUpdate()
         {
             if (view == null) return;
-            focus = Vector3.Lerp(focus, walker.Focus, 1f - Mathf.Exp(-18f * Time.deltaTime));
+            var seat = InCar;
+            // At a car's speed, easing would leave the view far behind.
+            focus = seat != null ? walker.Focus : Vector3.Lerp(focus, walker.Focus, 1f - Mathf.Exp(-18f * Time.deltaTime));
             Quaternion facing = Quaternion.Euler(pitch, yaw, 0f);
             float room = distance;
             // Don't go inside the scenery. While limp the loose limbs would get in the way.
-            if (!walker.Limp && Physics.SphereCast(walker.Focus, 0.2f, facing * Vector3.back, out var hit, distance, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore))
+            if (seat != null) room = RoomBehind(seat, facing);
+            else if (!walker.Limp && Physics.SphereCast(walker.Focus, 0.2f, facing * Vector3.back, out var hit, distance, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore))
                 room = Mathf.Max(0.6f, hit.distance);
             view.SetPositionAndRotation(focus + facing * Vector3.back * room, facing);
+        }
+
+        /// <summary>How far back the camera can go before it meets something other than the car.</summary>
+        float RoomBehind(CarSeat seat, Quaternion facing)
+        {
+            float room = distanceInCar;
+            int count = Physics.SphereCastNonAlloc(walker.Focus, 0.2f, facing * Vector3.back, behind, distanceInCar, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (behind[i].rigidbody != seat.Body) room = Mathf.Min(room, Mathf.Max(0.6f, behind[i].distance));
+            return room;
         }
 
         void OnGUI()

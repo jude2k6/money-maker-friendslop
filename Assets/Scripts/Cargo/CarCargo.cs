@@ -1,5 +1,6 @@
 using System;
 using Downhill.Cars;
+using Downhill.OnFoot;
 using Downhill.Rules.Garage;
 using Downhill.World;
 using UnityEngine;
@@ -80,15 +81,29 @@ namespace Downhill.Cargo
         {
             slot = 0;
             if (IsFull) return false;
-            bool back = IsAtBack(from);
+            bool back = IsAtBack(from), riderUp = TryGetComponent(out CarBoarding boarding) && boarding.Roof != null && boarding.Roof.Rider != null;
             for (int i = 0; i < slots.Length; i++)
             {
                 slot = back ? i : (i + 1) % slots.Length; // the boot last
+                if (riderUp && !slots[slot].frontEdge) continue;
                 if (stowed[slot] == null && CargoPlaces.IsOpen(slot, Build) && Fits(slot, cargo)) return true;
             }
             slot = 0;
             return false;
         }
+
+        /// <summary>Nothing is stowed where someone riding on the roof would be.</summary>
+        public bool RoofIsClear
+        {
+            get
+            {
+                for (int i = 0; i < stowed.Length; i++) if (stowed[i] != null && !slots[i].frontEdge) return false;
+                return true;
+            }
+        }
+
+        /// <summary>Where they would be: on the first roof place, in the car's space.</summary>
+        public Vector3 RoofPoint => StowPoint(CargoPlaces.Roof, null); // only the boot's place depends on the item
 
         /// <summary>Finds something to unload, the boot first.</summary>
         public bool FindCargo(out int slot)

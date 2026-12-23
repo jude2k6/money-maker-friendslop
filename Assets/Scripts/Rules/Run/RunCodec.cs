@@ -32,6 +32,7 @@ namespace Downhill.Rules.Run
                 w.Write(p.connected);
                 w.Write(p.arrived);
                 w.Write((byte)p.ride);
+                w.Write(p.newcomer);
                 w.Write(p.wallet.balance);
                 WriteGarage(w, run.garages[p.id]);
                 WriteTally(w, run.tallies[p.id]);
@@ -81,7 +82,7 @@ namespace Downhill.Rules.Run
                 var p = new RunPlayer
                 {
                     id = r.ReadInt32(), connected = r.ReadBoolean(), arrived = r.ReadBoolean(),
-                    ride = (Ride)r.ReadByte(), wallet = new Wallet(r.ReadInt32()),
+                    ride = (Ride)r.ReadByte(), newcomer = r.ReadBoolean(), wallet = new Wallet(r.ReadInt32()),
                 };
                 run.garages.Add(p.id, ReadGarage(r));
                 run.tallies.Add(p.id, ReadTally(r));

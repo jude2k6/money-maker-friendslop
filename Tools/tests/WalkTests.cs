@@ -61,6 +61,47 @@ static class WalkTests
         Check(!Can(false, false, false, 0), "nobody can take a seat from someone else");
         Check(Can(false, false, true, 1) && !Can(false, false, true, 6), "except the owner, once the car is slow");
         Check(!Can(true, true, true, 0) && !Can(true, true, false, 0), "a wreck is no use to anyone");
+
+        CarPlace Pick(string has, bool owner = false, float speed = 0, bool onRoof = false, bool far = false, bool wrecked = false) => BoardingRules.Choose(new BoardingOffer
+        {
+            wrecked = wrecked, isOwner = owner, speed = speed, tumbleSpeed = 5f, onRoof = onRoof, passengerSide = far,
+            wheelFree = has.Contains('w'), passengerFree = has.Contains('p'), roofFree = has.Contains('r'),
+        });
+        Check(Pick("wpr") == CarPlace.Wheel && Pick("wpr", far: true) == CarPlace.Wheel, "an empty car needs a driver first");
+        Check(Pick("pr") == CarPlace.Passenger && Pick("r") == CarPlace.Roof && Pick("") == CarPlace.None, "then the passenger's seat fills, then the roof, then it's full");
+        Check(Pick("pr", owner: true) == CarPlace.Wheel && Pick("pr", owner: true, far: true) == CarPlace.Passenger && Pick("", owner: true) == CarPlace.Wheel,
+            "an owner gets the wheel back, or rides along from the other door");
+        Check(Pick("pr", speed: 6) == CarPlace.None && Pick("pr", owner: true, speed: 6, far: true) == CarPlace.None, "nobody gets into a passing car");
+        Check(Pick("wpr", onRoof: true) == CarPlace.Roof && Pick("pr", speed: 20, onRoof: true) == CarPlace.Roof, "whoever stands on the roof can hold on, at any speed");
+        Check(Pick("wpr", owner: true, onRoof: true) == CarPlace.Wheel && Pick("p", onRoof: true) == CarPlace.Passenger, "but not in the way of getting into their own empty car, or where someone already is");
+        Check(Pick("wpr", wrecked: true, onRoof: true) == CarPlace.None, "and a wreck has no place at all");
+
+        Console.WriteLine("Passengers");
+        var grab = new WheelGrab();
+        Check(!grab.TryGrab(0.1f) && !grab.TryGrab(float.NaN) && grab.Steer == 0f, "grabbing the wheel needs a direction");
+        Check(grab.TryGrab(-1f) && Near(grab.Steer, -WheelGrab.Pull) && !grab.TryGrab(1f), "a tug steers that way, one at a time");
+        grab.Tick(WheelGrab.Seconds + 0.01f);
+        Check(grab.Steer == 0f && !grab.TryGrab(1f), "it is short, and the next has to wait");
+        grab.LetGo();
+        Check(!grab.TryGrab(1f), "getting out and in again doesn't help");
+        grab.Tick(WheelGrab.Wait);
+        Check(grab.TryGrab(0.5f) && Near(grab.Steer, WheelGrab.Pull), "how hard they lean doesn't change it");
+        grab.LetGo();
+        Check(!grab.Active, "letting go ends it");
+        float most = 0f, pulled = 0f;
+        grab = new WheelGrab();
+        for (int i = 0; i < 3000; i++) { grab.TryGrab(1f); most = Math.Max(most, grab.Steer); pulled += grab.Active ? 0.02f : 0f; grab.Tick(0.02f); }
+        Check(most <= WheelGrab.Pull && pulled < 60f * WheelGrab.Seconds / WheelGrab.Wait + 1f, "hammering the button gets no more than that");
+
+        var grip = new RoofGrip();
+        Check(!grip.Hit(RoofGrip.Shrugs) && !grip.Hit(float.NaN) && grip.Left == 1f, "small bumps don't loosen a grip on the roof");
+        Check(grip.Hit(RoofGrip.Throws), "one hard hit does it");
+        grip.Reset();
+        Check(!grip.Hit(4.5f) && grip.Hit(4.5f), "and so do two lesser ones in a row");
+        grip.Reset();
+        grip.Hit(4.5f);
+        grip.Tick(1f / RoofGrip.Recovers);
+        Check(grip.Left == 1f && !grip.Hit(4.5f), "but not with time to recover in between");
         return failures;
     }
 }

@@ -54,7 +54,7 @@ static class TeamRunTests
         run.Handle(player, new RunRequest { kind = kind, a = a, b = b, target = target });
 
     static bool InStep(TeamRun run) => run.state.players.All(p =>
-        p.ride == Ride.OnFoot ? run.DamageInWorld(p.id).totalled : run.garages[p.id].hasLoaner == (p.ride == Ride.Loaner));
+        p.ride == Ride.OnFoot ? (run.DamageInWorld(p.id).totalled || p.newcomer) : run.garages[p.id].hasLoaner == (p.ride == Ride.Loaner));
 
     public static int Run()
     {
@@ -104,6 +104,24 @@ static class TeamRunTests
         run.TryArrive(1);
         run.TryConnect(0);
         Check(run.garages[0].hasLoaner && InStep(run), "someone who dropped out on foot rejoins the camp with a loaner");
+
+        Console.WriteLine("Run and garage: newcomers");
+        run = OnFirstStage();
+        run.TryConnect(5);
+        Check(InStep(run) && !run.garages[5].hasLoaner && !run.TryStrip(0, 5), "someone who joins mid-stage has no car here, and no wreck to strip");
+        run.TryArrive(0); run.TryArrive(1);
+        Check(run.garages[5].hasLoaner && InStep(run) && run.loanersIssued == 1 && run.tallies[5].walkedIn == 0, "they get a loaner when the crew is in");
+        run.TryConnect(6);
+        Check(run.garages[6].hasLoaner && InStep(run) && run.loanersIssued == 2, "and someone who joins at the camp gets one there");
+        FinishMountain(run);
+        Check(Ask(run, 5, RunRequestKind.Repair, target: 5) == GarageResult.Ok && !run.garages[5].hasLoaner && InStep(run), "at the garage their own car is waiting, with nothing to pay");
+        Check(run.HasRoomFor(9, false) && !run.HasRoomFor(9, true) && run.HasRoomFor(5, true), "anyone can join, except someone who may be a player who just dropped out");
+        Check(NewRun().HasRoomFor(9, true), "which doesn't matter before the first mountain");
+
+        run = OnFirstStage();
+        run.TryTotalCar(0);
+        run.TryArrive(0, rodeIn: true);
+        Check(run.tallies[0].walkedIn == 0 && run.garages[0].hasLoaner, "a passenger didn't walk in, but still gets a loaner");
     }
 
     static void Requests()
@@ -534,9 +552,15 @@ static class TeamRunTests
         roster.Leave(1);
         Check(roster.PlayerOf(1) == PlayerRoster.Nobody && roster.PlayerOf(0) == 0, "someone who left has no client");
         Check(roster.IdFor("cat") == PlayerRoster.Nobody && roster.Sit(2, "cat") == 2, "a newcomer doesn't get their seat");
+        Check(roster.IsHere("ann") && !roster.IsHere("bob") && !roster.IsHere("dan"), "it can tell who still seems to be here");
         Check(roster.IdFor("bob") == 1 && roster.Sit(3, "bob") == 1 && roster.PlayerOf(3) == 1, "they get their id back under a new client id");
         Check(roster.Sit(4, "bob") == 3, "a second copy on the same machine is another player");
         roster.Leave(4);
         Check(roster.Sit(5, "bob") == 3, "and gets its own id back too");
+
+        roster.Ban(1);
+        Check(roster.Banned("bob") && roster.IdFor("bob") == PlayerRoster.Nobody, "a banned player is turned away even while their old seat looks taken");
+        roster.Leave(3); roster.Leave(5);
+        Check(roster.Banned("bob") && roster.Banned("bob/2") && !roster.Banned("ann") && !roster.Banned("dan"), "and afterwards, from any copy on that machine, and nobody else is");
     }
 }

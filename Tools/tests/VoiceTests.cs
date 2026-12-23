@@ -52,6 +52,8 @@ static class VoiceTests
               VoiceRules.Route(false, true, true, c.maxDistance + c.sendMargin + 0.1f, c) == VoiceRoute.None,
             "the host only sends to those close enough, with a little to spare");
         Check(VoiceRules.Route(false, true, true, float.NaN, c) == VoiceRoute.None, "a nonsense distance sends nothing");
+        Check(VoiceRules.Route(true, false, false, 1f, c, sameCar: true) == VoiceRoute.Nearby && VoiceRules.Route(false, false, false, 1f, c, sameCar: true) == VoiceRoute.Nearby,
+            "people in one car hear each other without the CB, whether or not it's keyed");
     }
 
     static void Distance()
@@ -139,6 +141,12 @@ static class VoiceTests
         mixer.muted = false;
         Read(mixer, 1f);
         Check(!mixer.Playing(1), "and what was said meanwhile isn't played late");
+
+        mixer = new ProximityMixer { muted = true };
+        mixer.Place(1, 1f, 1f, sameCar: true);
+        Push(mixer, 1, 0, 8);
+        Read(mixer, 0.16f);
+        Check(Read(mixer, 0.05f).left > 0.3f, "someone in the same car is heard all the same");
 
         mixer = new ProximityMixer();
         mixer.Place(1, 1f, 1f);

@@ -15,22 +15,24 @@ namespace Downhill.Radio
         {
             public VoiceBuffer voice;
             public float left, right, wantedLeft, wantedRight;
+            public bool sameCar;
         }
 
         readonly object gate = new object();
         readonly Dictionary<ulong, Speaker> speakers = new Dictionary<ulong, Speaker>();
 
-        /// <summary>Set while your own CB button is down, when you hear nobody.</summary>
+        /// <summary>Set while your own CB button is down, when you hear nobody but the people in your own car.</summary>
         public bool muted;
 
         /// <summary>How loud this speaker is in each ear. Until placed they are silent.</summary>
-        public void Place(ulong sender, float left, float right)
+        public void Place(ulong sender, float left, float right, bool sameCar = false)
         {
             lock (gate)
             {
                 var s = Get(sender);
                 s.wantedLeft = left;
                 s.wantedRight = right;
+                s.sameCar = sameCar;
             }
         }
 
@@ -69,7 +71,7 @@ namespace Downhill.Radio
                         float sample = s.voice.Next();
                         s.left += (s.wantedLeft - s.left) * Glide;
                         s.right += (s.wantedRight - s.right) * Glide;
-                        if (!muted)
+                        if (!muted || s.sameCar)
                         {
                             left[i] += sample * s.left;
                             right[i] += sample * s.right;

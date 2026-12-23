@@ -367,6 +367,53 @@ static class EconomyTests
         Check(!run.TryBolt(500), "nothing else runs off");
     }
 
+    static void Newcomers()
+    {
+        var run = DrivingTo(1, 3);
+        Check(!run.TryConnect(-1) && run.TryConnect(7) && !run.TryConnect(8), "a new player can join on the mountain, up to the cap");
+        var late = run.FindPlayer(7);
+        Check(late.ride == Ride.OnFoot && !late.arrived && late.newcomer && late.wallet.balance == run.config.lateJoinerMoney, "on foot, with no money for turning up");
+        Check(!run.TryTotalCar(7), "they have no car to total");
+        var crate = AddLoose(run);
+        Check(run.TryPickUp(7, crate.id), "they can carry something");
+        run.TryArrive(0); run.TryArrive(1);
+        Check(run.phase == RunPhase.Driving, "the crew who set off are still waited for");
+        run.TryArrive(2);
+        Check(run.phase == RunPhase.AtCamp && run.ledger.timeBonus == run.config.stageTimeBonus, "but nobody waits for a newcomer, or loses the time bonus");
+        Check(late.arrived && !late.newcomer && late.ride == Ride.Loaner && crate.carrierId == CargoItem.Nobody, "who is brought to the camp for a loaner, without the cargo");
+        run.TryLeaveCamp();
+        run.TryArrive(0); run.TryArrive(1); run.TryArrive(2);
+        Check(run.phase == RunPhase.Driving && run.TryArrive(7) && run.phase == RunPhase.AtCamp, "from the next stage they are crew like the rest");
+
+        run = DrivingTo(3, 2);
+        run.TryConnect(7);
+        run.TryArrive(0); run.TryArrive(1);
+        Check(run.phase == RunPhase.QuotaCheck && run.ledger.fullCrew, "joining the last stage doesn't cost the full crew bonus");
+        int before = run.players.Sum(p => p.wallet.balance);
+        for (int id = 20; id < 40; id++) { run.TryConnect(id); run.TryDisconnect(id); }
+        Check(run.players.Sum(p => p.wallet.balance) == before + 20 * run.config.lateJoinerMoney && before == 2 * run.config.startingMoney, "coming back as someone new makes no money");
+
+        run = DrivingTo(1);
+        run.TryConnect(7);
+        run.TryTotalCar(0);
+        Check(run.TryTotalCar(1) && run.phase == RunPhase.Fired, "with every car wrecked the run is over, newcomer or not");
+        run = DrivingTo(1);
+        run.TryConnect(7);
+        run.TryArrive(7);
+        Check(!run.FindPlayer(7).newcomer && run.phase == RunPhase.Driving && run.FindPlayer(7).ride == Ride.Loaner, "a newcomer can get there first");
+        run = DrivingTo(1);
+        run.TryConnect(7);
+        run.TryDisconnect(0); run.TryDisconnect(1);
+        Check(run.phase == RunPhase.Driving && run.TryArrive(7) && run.phase == RunPhase.AtCamp, "left alone, they have to get down by themselves");
+
+        run = DrivingTo(1);
+        run.TryArrive(0); run.TryArrive(1);
+        Check(run.TryConnect(7) && run.FindPlayer(7).arrived && run.FindPlayer(7).ride == Ride.Loaner && run.TryLeaveCamp(), "joining at a camp gets a loaner at once");
+        run = NewRun(4);
+        for (int id = 0; id < 4; id++) { run.TryDisconnect(id); run.TryConnect(10 + id); }
+        Check(run.FindPlayer(13).wallet.balance == run.config.lateJoinerMoney && run.FindPlayer(13).ride == Ride.OwnCar, "at the garage, starting money is for one full crew and no more");
+    }
+
     static void Disconnects()
     {
         Console.WriteLine("Disconnects");
@@ -383,7 +430,8 @@ static class EconomyTests
         Check(run.TryConnect(1) && !run.FindPlayer(1).arrived, "rejoining mid-stage means driving the rest");
         run.TryArrive(1); run.TryArrive(2);
         Check(run.phase == RunPhase.AtCamp, "and the stage finishes once they are in");
-        Check(!run.TryConnect(7), "a new player can't join on the mountain");
+
+        Newcomers();
 
         run = DrivingTo(1);
         run.TryTotalCar(0);

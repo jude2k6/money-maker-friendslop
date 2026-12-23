@@ -15,6 +15,11 @@ namespace Downhill.Rules.Economy
         // Run
         public int maxPlayers = 4;
         public int startingMoney = 300;
+        /// <summary>
+        /// For a new player who joins on the mountain, and for anyone new once a full crew has had startingMoney.
+        /// Otherwise leaving and coming back as someone else would be a way to make money.
+        /// </summary>
+        public int lateJoinerMoney = 0;
         public int seasonMountains = 5;
 
         // Quota: a fixed rise per mountain. The spec leaves open whether player count matters too.

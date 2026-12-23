@@ -42,9 +42,11 @@ namespace Downhill.Networking
         readonly NetworkVariable<TumbleSync> tumble = new NetworkVariable<TumbleSync>();
         readonly NetworkVariable<ushort> emote = new NetworkVariable<ushort>(); // EmoteState.Packed
 
-        readonly NetworkVariable<ushort> mount = new NetworkVariable<ushort>(); // the animal they are on: its id plus 1. Or OnSled
+        readonly NetworkVariable<ushort> mount = new NetworkVariable<ushort>(); // the animal they are on: its id plus 1. Or one of the three below
         readonly NetworkVariable<NetworkObjectReference> sled = new NetworkVariable<NetworkObjectReference>();
-        const ushort OnSled = ushort.MaxValue;
+        const ushort OnSled = ushort.MaxValue, InCar = OnSled - 1, OnRoof = OnSled - 2; // which one is in sled
+        readonly NetworkVariable<sbyte> lean = new NetworkVariable<sbyte>(); // a passenger's, in 1/127ths
+        readonly NetworkVariable<bool> grabbing = new NetworkVariable<bool>(); // the wheel
         readonly NetworkVariable<bool> roped = new NetworkVariable<bool>(); // holding on to a car's rope
         readonly NetworkVariable<NetworkObjectReference> ropeCar = new NetworkVariable<NetworkObjectReference>();
 
@@ -112,6 +114,15 @@ namespace Downhill.Networking
         {
             Ridable on = null;
             if (mount.Value == OnSled) { if (sled.Value.TryGet(out NetworkObject o) && o.TryGetComponent(out LoosePart part) && part.Shown && part.Rideable) on = part.Sled; }
+            else if (mount.Value == InCar || mount.Value == OnRoof)
+            {
+                if (sled.Value.TryGet(out NetworkObject lift) && lift.TryGetComponent(out CarBoarding boarding))
+                {
+                    var seat = mount.Value == InCar ? boarding.Passenger : boarding.Roof;
+                    seat.ShowRemote(lean.Value / 127f, grabbing.Value);
+                    on = seat;
+                }
+            }
             else if (mount.Value > 0 && MountainLife.Current != null) on = MountainLife.Current.FindAnimal(mount.Value - 1);
             if (on != null) walker.Ride(on);
             else if (walker.Riding) walker.GetOff();
@@ -128,7 +139,11 @@ namespace Downhill.Networking
             Vector3 v = walker.ThrownAt;
             tumble.Value = walker.Limp ? new TumbleSync { limp = true, x = v.x, y = v.y, z = v.z } : default;
             bool riding = walker.Mount is Sled && walker.Mount != null;
-            mount.Value = riding ? OnSled : walker.Mount is Animal animal && animal != null ? (ushort)(animal.Id + 1) : (ushort)0;
+            var seat = walker.Mount as CarSeat;
+            lean.Value = (sbyte)(seat != null ? Mathf.RoundToInt(seat.Lean * 127f) : 0);
+            grabbing.Value = seat != null && seat.Grabbing;
+            riding |= seat != null;
+            mount.Value = seat != null ? seat.OnRoof ? OnRoof : InCar : riding ? OnSled : walker.Mount is Animal animal && animal != null ? (ushort)(animal.Id + 1) : (ushort)0;
             if (riding && walker.Mount.TryGetComponent(out NetworkObject its) && its.IsSpawned) sled.Value = its;
             else if (riding) mount.Value = 0;
             // A car whose player is leaving is despawned a moment before it is gone, and can't be referred to.

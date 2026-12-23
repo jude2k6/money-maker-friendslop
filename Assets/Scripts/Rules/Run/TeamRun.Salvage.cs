@@ -19,6 +19,7 @@ namespace Downhill.Rules.Run
             part = default;
             var owner = state.FindPlayer(ownerId);
             return IsHere(playerId) && owner != null && owner.ride == Ride.OnFoot && PlaceOf(ownerId) == GaragePlace.Mountain
+                   && DamageInWorld(ownerId).totalled // a newcomer on foot has no wreck
                    && rules.NextOnWreck(garages[playerId], garages[ownerId], out part);
         }
 

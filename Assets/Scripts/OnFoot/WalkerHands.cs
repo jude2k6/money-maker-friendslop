@@ -9,12 +9,12 @@ namespace Downhill.OnFoot
     /// <summary>
     /// What a player on foot does with the Use button: get in, ride something, take parts, hold on to a car's rope, or
     /// pick up, stow and put down cargo, one item at a time. The same choice makes the prompt on the player's screen and
-    /// the action on the host, so they agree. Any car can be driven, but only its owner loads, unloads and mends it.
+    /// the action on the host, so they agree. Any car can be driven or ridden in, but only its owner loads, unloads and mends it.
     /// PlayerWalker adds it.
     /// </summary>
     public class WalkerHands : MonoBehaviour
     {
-        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff, Strap, Unstrap, BringCar, Take, Strip, FitSpare, GrabRope, LetGoOfRope, Catch }
+        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff, Strap, Unstrap, BringCar, Take, Strip, FitSpare, GrabRope, LetGoOfRope, Catch, Sit, ClimbOn }
 
         [Tooltip("How far away cargo can be picked up from, metres.")]
         public float reach = 1.2f;
@@ -40,7 +40,7 @@ namespace Downhill.OnFoot
         PlayerWalker walker;
 
         BoxCollider solid;
-        // What Next meant, by GetIn, Ride, Take, Strip, GrabRope and Catch.
+        // What Next meant, by GetIn, Sit, ClimbOn, Ride, Take, Strip, GrabRope and Catch.
         CarBoarding seat;
         Ridable ride;
         LoosePart part;
@@ -140,7 +140,8 @@ namespace Downhill.OnFoot
             foreach (var car in CarController.All)
             {
                 if (!car.TryGetComponent(out CarBoarding door) || !door.CanReach(walker)) continue;
-                var carAction = door.CanBoard(walker) ? Action.GetIn : Action.None;
+                var place = door.PlaceFor(walker);
+                var carAction = place == CarPlace.Wheel ? Action.GetIn : place == CarPlace.Passenger ? Action.Sit : place == CarPlace.Roof ? Action.ClimbOn : Action.None;
                 WorldCargo load = null;
                 int from = 0;
                 if (door == boarding && stowage != null && stowage.IsAtBack(transform.position) && stowage.FindCargo(out from))
@@ -225,6 +226,8 @@ namespace Downhill.OnFoot
             switch (Next(out var cargo, out int slot))
             {
                 case Action.GetIn: return seat.GetIn(walker);
+                case Action.Sit: return seat.Passenger.TryTake(walker);
+                case Action.ClimbOn: return seat.Roof.TryTake(walker);
                 case Action.PickUp:
                 case Action.Unload: cargo.PutInHands(this); break;
                 case Action.Stow: cargo.PutOnCar(walker.Car.GetComponent<CarCargo>(), slot); break;
@@ -277,6 +280,12 @@ namespace Downhill.OnFoot
         public Vector3 HoldPoint(WorldCargo cargo) =>
             new Vector3(0f, CarryMath.HoldHeight(cargo.Box.size.y), 0.25f + cargo.Box.size.z * 0.5f);
 
+        static string RidingPrompt(CarSeat on)
+        {
+            if (on.OnRoof) return "let go of the roof";
+            return $"get out, {Controls.DriverControls.JumpHelp()}: " + (on.Boarding.Car.Driverless ? "take the wheel" : "grab the wheel, while leaning left or right");
+        }
+
         /// <summary>What Use would do, in words for the player. Null for nothing.</summary>
         /// <param name="isHint">It is advice, and Use does nothing yet.</param>
         public string Prompt(out bool isHint)
@@ -286,6 +295,8 @@ namespace Downhill.OnFoot
             switch (next)
             {
                 case Action.GetIn: return seat != walker.Car ? "drive this car" : seat.Car.Driverless ? "get in" : "take the wheel back";
+                case Action.Sit: return "get in as a passenger";
+                case Action.ClimbOn: return "hold on to the roof";
                 case Action.PickUp: return "pick up " + cargo.Describe();
                 case Action.Unload: return "unload " + cargo.Describe();
                 case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().NameOf(slot);
@@ -297,7 +308,7 @@ namespace Downhill.OnFoot
                 case Action.FitSpare: return $"put your spare {what} on";
                 case Action.GrabRope: return "hold on to the tow rope";
                 case Action.LetGoOfRope: return "let go of the rope";
-                case Action.GetOff: return "get off";
+                case Action.GetOff: return walker.Mount is CarSeat on ? RidingPrompt(on) : "get off";
                 case Action.Strap: return $"strap the {cargo.Describe()} to your car" + (cargo.Straps.Count == 0 ? ", then a teammate's goes on the other end" : "");
                 case Action.Unstrap: return $"unstrap the {cargo.Type.name} from your car";
                 case Action.BringCar: return $"Bring the front or back of your car up to one end of the {cargo.Type.name}";

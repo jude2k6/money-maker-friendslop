@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Downhill.Cars;
 using Downhill.Towing;
 using UnityEngine;
@@ -13,6 +14,10 @@ namespace Downhill.OnFoot
     /// Every player's own car stands for them wherever they are, so this has two halves. <see cref="Walker"/> and
     /// <see cref="Driving"/> are about the player whose car this is. <see cref="Driver"/> is about this car's seat,
     /// and names whoever is in it by their own car. Nothing changes owner when someone borrows a car.
+    /// </para>
+    /// <para>
+    /// Someone in the passenger's seat or on the roof is still a <see cref="Walker"/>, who rides this car's
+    /// <see cref="CarSeat"/> as they would an animal. They stay when the driver leaves or changes.
     /// </para>
     /// </summary>
     [RequireComponent(typeof(CarController))]
@@ -45,9 +50,25 @@ namespace Downhill.OnFoot
         public bool Wrecked { get => wrecked; set => wrecked = value; }
 
         public CarController Car { get; private set; }
+        /// <summary>The seat beside the driver, and the roof. Every car has both, but see CarSeat.IsFree.</summary>
+        public CarSeat Passenger { get; private set; }
+        public CarSeat Roof { get; private set; }
+
+        /// <summary>Everyone on this car who isn't driving it.</summary>
+        public IEnumerable<PlayerWalker> Riders
+        {
+            get
+            {
+                if (Passenger != null && Passenger.Rider != null) yield return Passenger.Rider;
+                if (Roof != null && Roof.Rider != null) yield return Roof.Rider;
+            }
+        }
+
+        /// <summary>The car whose passenger this car's player is, inside or on the roof. Null if they aren't one.</summary>
+        public CarBoarding RidingWith => Walker != null && Walker.Mount is CarSeat seat && seat != null ? seat.Boarding : null;
 
         /// <summary>Where this car's player is, in a car or out.</summary>
-        public Vector3 PlayerPosition => Walker != null ? Walker.transform.position : Driving != null ? Driving.transform.position : transform.position;
+        public Vector3 PlayerPosition => RidingWith is CarBoarding lift ? lift.transform.position : Walker != null ? Walker.transform.position : Driving != null ? Driving.transform.position : transform.position;
 
         CarBoarding lastDriven;
         Vector3 lastPlace;
@@ -56,7 +77,16 @@ namespace Downhill.OnFoot
         {
             Car = GetComponent<CarController>();
             Driving = Driver = lastDriven = this;
+            Passenger = AddSeat(false);
+            Roof = AddSeat(true);
             lastPlace = transform.position;
+        }
+
+        CarSeat AddSeat(bool onRoof)
+        {
+            var seat = gameObject.AddComponent<CarSeat>();
+            seat.SetUp(this, onRoof);
+            return seat;
         }
 
         void OnEnable() => Car.ExitRequested += GetOut;
@@ -100,7 +130,21 @@ namespace Downhill.OnFoot
             return Vector3.Distance(Car.Body.ClosestPointOnBounds(chest), chest) <= reach;
         }
 
-        /// <summary>Whether the seat is free for this player. It is always free for the car's owner, once whoever has it slows down.</summary>
+        /// <summary>Which place on this car the player gets, if they can reach it.</summary>
+        public CarPlace PlaceFor(PlayerWalker walker)
+        {
+            if (walker.Car == null || walker.Hands.Held != null) return CarPlace.None;
+            Vector3 at = transform.InverseTransformPoint(walker.transform.position);
+            return BoardingRules.Choose(new BoardingOffer
+            {
+                wrecked = Wrecked, isOwner = walker.Car == this, speed = Car.Velocity.magnitude, tumbleSpeed = tumbleSpeed,
+                wheelFree = Car.Driverless, passengerFree = Passenger.IsFree, roofFree = Roof.IsFree,
+                onRoof = walker.StandingOn == Car.Body && at.y > CarBody.ShapeOf(this).boxes[1].Top - 0.25f,
+                passengerSide = at.x > 0f, // the wheel is on the left in every body
+            });
+        }
+
+        /// <summary>Whether the driver's seat is free for this player. It is always free for the car's owner, once whoever has it slows down.</summary>
         public bool CanBoard(PlayerWalker walker) =>
             walker.Car != null && BoardingRules.CanTakeSeat(Wrecked, Car.Driverless, walker.Car == this, Car.Velocity.magnitude, tumbleSpeed);
 
@@ -112,6 +156,7 @@ namespace Downhill.OnFoot
         {
             if (!Car.Simulate || !CanBoard(walker)) return false;
             var who = walker.Car;
+            if (walker.Mount is CarSeat from) from.Rider = null; // slid over from the seat beside it
             GetOut(); // whoever borrowed it, if anyone
             if (!Car.Driverless) return false;
             who.Walker = null;
@@ -163,8 +208,11 @@ namespace Downhill.OnFoot
             else if (walkerPrefab != null) StandUp(carGone ? lastPlace + Vector3.up * 0.5f : FreeSpot(), Quaternion.identity, Vector3.zero);
         }
 
-        /// <summary>Somewhere to put this car's player when they are stuck: by the last car they drove.</summary>
-        public Vector3 RescueSpot() => (lastDriven != null ? lastDriven : this).FreeSpot();
+        /// <summary>Somewhere to put this car's player when they are stuck: by the last car they were in.</summary>
+        public Vector3 RescueSpot() => LastCar.FreeSpot();
+
+        /// <summary>The last car this car's player was in, or was put down near.</summary>
+        public CarBoarding LastCar { get => lastDriven != null ? lastDriven : this; set => lastDriven = value; }
 
         bool BeingTowed()
         {
@@ -174,25 +222,41 @@ namespace Downhill.OnFoot
         }
 
         /// <summary>Somewhere beside the car with ground and room to stand, or else its roof.</summary>
-        public Vector3 FreeSpot()
+        /// <param name="passengerSide">Try that side first.</param>
+        public Vector3 FreeSpot(bool passengerSide = false)
         {
             Vector3 heading = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
             Quaternion level = heading.sqrMagnitude > 0.01f ? Quaternion.LookRotation(heading) : Quaternion.identity;
+            float door = passengerSide ? 1.5f : -1.5f;
             // In order of choice: by the door, the other side, behind, in front. Metres from the car.
             var shape = CarBody.ShapeOf(this);
             StretchMap body = TryGetComponent(out CarFitter fitter) ? fitter.Body : default;
             float behind = body.Map(shape.boxes[0].Back) - 0.75f, ahead = body.Map(shape.boxes[0].Front) + 0.85f;
-            foreach (var spot in new[] { new Vector3(-1.5f, 0f, shape.seat), new Vector3(1.5f, 0f, shape.seat), new Vector3(0f, 0f, behind), new Vector3(0f, 0f, ahead) })
+            foreach (var spot in new[] { new Vector3(door, 0f, shape.seat), new Vector3(-door, 0f, shape.seat), new Vector3(0f, 0f, behind), new Vector3(0f, 0f, ahead) })
             {
-                Vector3 above = transform.position + level * spot + Vector3.up * 1.8f;
-                if (!Physics.Raycast(above, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                Vector3 feet = hit.point + Vector3.up * 0.05f;
-                if (Physics.CheckCapsule(feet + Vector3.up * 0.4f, feet + Vector3.up * 1.3f, 0.27f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (!CanStand(transform.position + level * spot, out Vector3 feet)) continue;
                 // Not through a wall or a tree.
                 if (Blocked(transform.position + Vector3.up * 2.2f, feet + Vector3.up * 1.3f)) continue;
                 return feet;
             }
             return transform.position + Vector3.up * 2.2f;
+        }
+
+        /// <summary>Somewhere beside a teammate on foot, or else just above them.</summary>
+        public Vector3 SpotBeside(Vector3 person)
+        {
+            foreach (var side in new[] { Vector3.right, Vector3.left, Vector3.back, Vector3.forward })
+                if (CanStand(person + side * 1.2f, out Vector3 feet) && !Blocked(person + Vector3.up * 1.9f, feet + Vector3.up * 1.3f)) return feet;
+            return person + Vector3.up * 2f;
+        }
+
+        /// <summary>Whether there is ground about level with this place, with room for a person on it.</summary>
+        static bool CanStand(Vector3 place, out Vector3 feet)
+        {
+            feet = default;
+            if (!Physics.Raycast(place + Vector3.up * 1.8f, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            feet = hit.point + Vector3.up * 0.05f;
+            return !Physics.CheckCapsule(feet + Vector3.up * 0.4f, feet + Vector3.up * 1.3f, 0.27f, ~0, QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>Whether anything but this car is in the way. On a slope its own roof often is.</summary>

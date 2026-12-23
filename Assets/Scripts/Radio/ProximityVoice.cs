@@ -25,15 +25,18 @@ namespace Downhill.Radio
 
     /// <summary>
     /// Who hears whom, and how loud. Drivers hear each other over the CB only. Anyone on foot, speaking or
-    /// listening, goes by distance instead: there is no CB out of the car.
+    /// listening, goes by distance instead: there is no CB out of the car. A passenger inside has the car's CB, and one
+    /// on the roof doesn't. People on the same car just hear each other.
     /// </summary>
     public static class VoiceRules
     {
         public static readonly ProximityConfig Config = new ProximityConfig();
 
         /// <param name="keyed">The speaker is holding the talk button, which in a car keys the CB.</param>
-        public static VoiceRoute Route(bool keyed, bool speakerOnFoot, bool listenerOnFoot, float distance, ProximityConfig config)
+        /// <param name="sameCar">They are both in or on one car, so they are heard whether or not the CB is keyed.</param>
+        public static VoiceRoute Route(bool keyed, bool speakerOnFoot, bool listenerOnFoot, float distance, ProximityConfig config, bool sameCar = false)
         {
+            if (sameCar) return VoiceRoute.Nearby;
             if (!speakerOnFoot && !listenerOnFoot) return keyed ? VoiceRoute.Radio : VoiceRoute.None;
             return distance <= config.maxDistance + config.sendMargin ? VoiceRoute.Nearby : VoiceRoute.None;
         }
