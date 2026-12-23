@@ -29,6 +29,9 @@ namespace Downhill.Cars
         /// <summary>One-shot: get out of the car.</summary>
         public bool usePressed;
 
+        /// <summary>Held: sounding the horn. The car's physics ignores it, and CarHorn doesn't.</summary>
+        public bool horn;
+
         /// <summary>Held: talking on the CB. The car's physics ignores it.</summary>
         public bool talk;
     }

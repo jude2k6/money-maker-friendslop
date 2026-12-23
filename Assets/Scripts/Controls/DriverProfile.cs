@@ -34,14 +34,14 @@ namespace Downhill.Controls
     {
         /// <summary>Short tag used in the stable binding IDs. Never change it, or saved rebinds stop matching.</summary>
         public string tag;
-        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip, lights, talk, use, sprint, emote;
+        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip, lights, talk, use, sprint, emote, horn;
 
         public static readonly KeyboardDefaults Wasd = new KeyboardDefaults
         {
             tag = "wasd", throttle = "<Keyboard>/w", brake = "<Keyboard>/s", steerLeft = "<Keyboard>/a", steerRight = "<Keyboard>/d",
             handbrake = "<Keyboard>/space", tow = "<Keyboard>/e", flip = "<Keyboard>/r",
             lights = "<Keyboard>/q", talk = "<Keyboard>/v", use = "<Keyboard>/f", sprint = "<Keyboard>/leftShift",
-            emote = "<Keyboard>/g",
+            emote = "<Keyboard>/g", horn = "<Keyboard>/h",
         };
 
         public static readonly KeyboardDefaults Arrows = new KeyboardDefaults
@@ -49,7 +49,7 @@ namespace Downhill.Controls
             tag = "arrows", throttle = "<Keyboard>/upArrow", brake = "<Keyboard>/downArrow", steerLeft = "<Keyboard>/leftArrow",
             steerRight = "<Keyboard>/rightArrow", handbrake = "<Keyboard>/rightCtrl", tow = "<Keyboard>/rightShift", flip = "<Keyboard>/backspace",
             lights = "<Keyboard>/slash", talk = "<Keyboard>/period", use = "<Keyboard>/enter", sprint = "<Keyboard>/rightAlt",
-            emote = "<Keyboard>/comma",
+            emote = "<Keyboard>/comma", horn = "<Keyboard>/semicolon",
         };
     }
 
@@ -87,10 +87,11 @@ namespace Downhill.Controls
             new DriveActionDef("Sprint", "Sprint on foot", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Menu", "Garage, cargo board and crew", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Emote", "Emote on foot (hold and point)", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Horn", "Horn", required: false, InputActionType.Button, "Button"),
         };
 
         /// <summary>Actions added after people had saved controls, whose default may be a key they gave to something else.</summary>
-        public static readonly string[] AddedLater = { "Emote" };
+        public static readonly string[] AddedLater = { "Emote", "Horn" };
 
         public static IEnumerable<ActionRule> Rules
         {
@@ -103,7 +104,7 @@ namespace Downhill.Controls
         public readonly string id;
         public readonly InputActionAsset asset;
         public readonly InputActionMap map;
-        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use, sprint, menu, emote;
+        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use, sprint, menu, emote, horn;
 
         /// <summary>True while an interactive rebind on this profile is listening, so reads don't re-enable it.</summary>
         public bool rebinding;
@@ -141,6 +142,7 @@ namespace Downhill.Controls
             sprint = Add("Sprint");
             menu = Add("Menu");
             emote = Add("Emote");
+            horn = Add("Horn");
 
             foreach (var k in keyboards)
             {
@@ -158,6 +160,7 @@ namespace Downhill.Controls
                 Bind(use, kb, k.use, KeyboardGroup);
                 Bind(sprint, kb, k.sprint, KeyboardGroup);
                 Bind(emote, kb, k.emote, KeyboardGroup);
+                Bind(horn, kb, k.horn, KeyboardGroup);
             }
 
             Bind(menu, "kb", "<Keyboard>/tab", KeyboardGroup); // not driving, so one key does for both sets
@@ -177,6 +180,7 @@ namespace Downhill.Controls
             Bind(sprint, "pad", "<Gamepad>/leftStickPress", GamepadGroup);
             Bind(menu, "pad", "<Gamepad>/select", GamepadGroup);
             Bind(emote, "pad", "<Gamepad>/dpad/up", GamepadGroup);
+            Bind(horn, "pad", "<Gamepad>/rightStickPress", GamepadGroup);
         }
 
         static void Bind(InputAction action, string slot, string path, string group, string processors = null)
@@ -236,6 +240,7 @@ namespace Downhill.Controls
                 resetPressed = flip.WasPressedThisFrame(),
                 lightsPressed = lights.WasPressedThisFrame(),
                 talk = talk.IsPressed(),
+                horn = horn.IsPressed(),
                 usePressed = use.WasPressedThisFrame(),
             };
         }
@@ -377,7 +382,7 @@ namespace Downhill.Controls
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
             $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright, " +
-            $"{Display(lights, family)} lights, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot";
+            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot";
     }
 }
 #endif

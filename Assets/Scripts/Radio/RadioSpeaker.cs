@@ -20,6 +20,9 @@ namespace Downhill.Radio
         float before, after, position;
         float samplesPerOutput; // read on the audio thread, where Unity's audio settings can't be
 
+        /// <summary>Someone is on the CB. Other sounds make way for them.</summary>
+        public static bool IsHeard => instance != null && instance.receiver.Receiving;
+
         public static RadioSpeaker Instance
         {
             get
@@ -40,6 +43,7 @@ namespace Downhill.Radio
             AudioSettings.OnAudioConfigurationChanged += OnAudioChanged;
             var source = GetComponent<AudioSource>();
             source.spatialBlend = 0f;
+            source.priority = 0; // never the one Unity drops when too much is playing
             source.Play();
         }
 

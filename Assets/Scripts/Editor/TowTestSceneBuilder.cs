@@ -481,6 +481,8 @@ namespace Downhill.EditorTools
             line.shadowCastingMode = ShadowCastingMode.Off;
             line.enabled = false;
             root.AddComponent<TowRope>().line = line;
+            root.AddComponent<CarHorn>();
+            root.AddComponent<CarSound>();
 
             AddMods(car);
 

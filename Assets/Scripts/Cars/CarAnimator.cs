@@ -26,6 +26,9 @@ namespace Downhill.Cars
         /// <summary>Panels that a fitted mod keeps shut, however loose they are.</summary>
         public CarPanels HeldShut { get; set; }
 
+        /// <summary>A loose panel has just banged against a stop, this fast in radians per second.</summary>
+        public event System.Action<float> Slammed;
+
         class Panel
         {
             public ModelJoint joint;
@@ -156,8 +159,11 @@ namespace Downhill.Cars
                 if (loose && !p.loose) p.flap.speed = burstSpeed;
                 p.loose = loose;
                 if (loose)
+                {
                     p.flap.Step(dt, Mathf.Abs(p.open) * Mathf.Deg2Rad, Vector3.Dot(felt, p.outward), Vector3.Dot(felt, p.along),
                         Vector3.Dot(air, p.outward), Vector3.Dot(air, p.along), p.wind);
+                    if (p.flap.struck > 0f && !torn) Slammed?.Invoke(p.flap.struck);
+                }
                 else if (p.flap.angle > 0f) p.flap.Shut(dt);
                 else continue;
                 p.joint.Set(p.flap.angle * Mathf.Rad2Deg * Mathf.Sign(p.open));
