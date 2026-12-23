@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Downhill.Animation;
+using Downhill.Cars;
+using Downhill.Controls;
+using UnityEditor;
+using UnityEngine;
+
+namespace Downhill.EditorTools.Checks
+{
+    /// <summary>Whether the paint, look, controls and tuning saved on this machine still load. Only reads them.</summary>
+    static class CheckSaves
+    {
+        // As in CarPaint, which keeps them to itself.
+        const string PaintKey = "PaintJob", LookKey = "PlayerLook";
+
+        internal static void Run(CheckReport report)
+        {
+            if (TryPacked(report, "Saved paint", PaintKey, "paint the car (F12)", out ulong packed))
+            {
+                var job = new PaintJob(packed);
+                var panels = Enumerable.Range(0, PaintJob.PanelCount).Select(i => (PaintPanel)i).ToList();
+                string colors = string.Join(", ", panels.Where(p => job[p] > 0 && job[p] <= PaintJob.Palette.Length).Select(p => $"{p} {PaintJob.Palette[job[p] - 1].name}"));
+                if (!job.Checked().Equals(job)) report.Warn("Saved paint", "it has a colour or finish that no longer exists, which goes back to the default", "Repaint the car (F12). Colours should only ever be added to the end of PaintJob.Palette");
+                else if (panels.Any(p => job.Finish(p) != PaintFinish.Factory))
+                {
+                    report.Pass("Saved paint loads", $"{(colors.Length > 0 ? colors : "default colours")}, with finishes");
+                    report.Skip("Paint saved before there were finishes", "yours has finishes, so it is newer. The tests cover old ones");
+                }
+                else report.Pass("Saved paint loads, and has no finishes, as if saved before there were any", colors.Length > 0 ? colors : "default colours");
+            }
+            if (TryPacked(report, "Saved clothes", LookKey, "dress the driver (F12)", out packed))
+            {
+                var look = new PlayerLook(packed);
+                if (look.Checked().Equals(look)) report.Pass("Saved clothes load", PlayerLook.HatNames[look[LookSlot.Hat]]);
+                else report.Warn("Saved clothes", "something they had on no longer exists, and goes back to the default", "Pick again (F12)");
+            }
+            Controls(report);
+            Tuning(report);
+        }
+
+        static bool TryPacked(CheckReport report, string what, string key, string how, out ulong packed)
+        {
+            packed = 0;
+            string saved = PlayerPrefs.GetString(key, "");
+            if (saved.Length == 0) { report.Skip(what, "none is saved on this machine", $"To check it, {how} in play first"); return false; }
+            if (ulong.TryParse(saved, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out packed)) return true;
+            report.Fail(what, $"'{saved}' can't be read, so the defaults are used", $"Save it again: {how}");
+            return false;
+        }
+
+        static void Controls(CheckReport report)
+        {
+#if ENABLE_INPUT_SYSTEM
+            const string again = "Set the controls again (F11) and save. If the file is fine, a binding's fixed id in DriverProfile was changed";
+            string path = ControlBindings.FilePath;
+            if (!File.Exists(path)) { report.Skip("Saved controls", "none are saved on this machine", "To check them, change a key (F11) and save it in play first"); return; }
+            var result = ControlsFile.Read(File.ReadAllText(path), out var profiles, out string problem);
+            if (result != ControlsFile.Result.Ok) { report.Fail("Saved controls", $"{path} is ignored: {problem}", again); return; }
+
+            // A set of controls of our own, so the game's and the file stay as they are.
+            SteerCurveProcessor.Register();
+            var mine = new DriverProfile("Driver", KeyboardDefaults.Wasd, KeyboardDefaults.Arrows);
+            try
+            {
+                if (!profiles.TryGetValue(mine.id, out string json)) { report.Fail("Saved controls", "the file has none for the driver", again); return; }
+                if (string.IsNullOrEmpty(json)) { report.Pass("Saved controls load", "all defaults"); return; }
+                int saved = JsonUtility.FromJson<Overrides>(json)?.bindings?.Length ?? 0;
+                UnityEngine.InputSystem.InputActionRebindingExtensions.LoadBindingOverridesFromJson(mine.asset, json);
+                int loaded = JsonUtility.FromJson<Overrides>(UnityEngine.InputSystem.InputActionRebindingExtensions.SaveBindingOverridesAsJson(mine.asset))?.bindings?.Length ?? 0;
+                var wrong = mine.FindMissing().Select(m => m.Describe()).ToList();
+                if (loaded != saved) wrong.Insert(0, $"{saved - loaded} of the {saved} changed keys and buttons no longer match anything");
+                if (wrong.Count > 0) report.Fail("Saved controls", CheckReport.Examples(wrong), again);
+                else report.Pass("Saved controls load", saved == 0 ? "all defaults" : $"{saved} changed keys or buttons all found their action");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(mine.asset); }
+#else
+            report.Skip("Saved controls", "the Input System is off", "Project Settings > Player > Active Input Handling: Both");
+#endif
+        }
+
+        /// <summary>Enough of the Input System's own format to count what is in it.</summary>
+        [Serializable]
+        class Overrides
+        {
+            [Serializable] public class Binding { public string id = ""; }
+            public Binding[] bindings = new Binding[0];
+        }
+
+        static void Tuning(CheckReport report)
+        {
+            var found = new[] { CarTuning.PersistentPath, CarTuning.ProjectPath }.Where(File.Exists).ToList();
+            if (found.Count == 0) { report.Skip("Saved tuning", "none is saved", "To check it, press Save in the F10 panel first"); return; }
+            var wrong = new List<string>();
+            foreach (string path in found)
+            {
+                try
+                {
+                    var tuning = CarTuning.FromJson(File.ReadAllText(path));
+                    foreach (var field in typeof(CarTuning).GetFields().Where(f => !f.IsStatic && f.FieldType == typeof(float)))
+                    {
+                        float value = (float)field.GetValue(tuning);
+                        if (float.IsNaN(value) || value < 0f) wrong.Add($"{path}: {field.Name} is {value}");
+                    }
+                }
+                catch (ArgumentException e) { wrong.Add($"{path} can't be read: {e.Message}"); }
+            }
+            report.Judge("Saved tuning loads", found.Count, wrong, "Press Reset and Save in the F10 panel, or delete the file");
+        }
+    }
+}

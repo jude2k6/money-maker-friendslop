@@ -1,0 +1,561 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Downhill.Cargo;
+using Downhill.Cars;
+using Downhill.Controls;
+using Downhill.Rules.Economy;
+using Downhill.Rules.Garage;
+using Downhill.Rules.Mountain;
+using Downhill.Rules.Run;
+using Downhill.Towing;
+using Downhill.World;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Downhill.EditorTools.Checks
+{
+    /// <summary>
+    /// Downhill > Check In Play Mode: plays by itself for a few minutes and watches the physics. First the tow test,
+    /// then every kind of car, two-car cargo and a tow rope on a flat floor, then a whole mountain. Reports to the
+    /// console and Logs/check-play.txt, and always leaves Play mode, which brings the open scenes back.
+    /// <para>
+    /// It is driven by the editor, not by a component, as scripts in an Editor folder can't be put on objects. What it
+    /// needs to know after Play mode is kept in SessionState, in case the scripts are loaded again on the way.
+    /// </para>
+    /// </summary>
+    public static class CheckPlay
+    {
+        const string ReportPath = "Logs/check-play.txt";
+        const string Key = "Downhill.CheckPlay.";
+        const double Longest = 480, LongestStart = 120; // real seconds
+
+        // What is saved on this machine. It has to be the same afterwards.
+        static readonly string[] Texts = { "PaintJob", "PlayerLook", "PlayerToken" };
+
+        /// <summary>The parts of the check, in order.</summary>
+        static readonly (string area, Func<IEnumerator> run)[] Parts =
+        {
+            ("Tow test", TowTest), ("Cars on a floor", EveryCar), ("Two-car cargo and rope", Straps), ("Mountain", Mountain),
+        };
+
+        static bool Running { get => SessionState.GetBool(Key + "Running", false); set => SessionState.SetBool(Key + "Running", value); }
+
+        // These only matter in play.
+        static CheckReport report;
+        static readonly Stack<IEnumerator> steps = new Stack<IEnumerator>();
+        static readonly List<string> errors = new List<string>();
+        static int part, lastFrame;
+        static float volume;
+        static bool started;
+
+        // ---------- Into Play mode and out again ----------
+
+        [MenuItem("Downhill/Check In Play Mode", priority = 2001)]
+        public static void Run()
+        {
+            string problem = Running ? "It is already running."
+                : EditorApplication.isPlayingOrWillChangePlaymode ? "Leave Play mode first."
+                : EditorUtility.scriptCompilationFailed ? "The scripts don't compile. Fix the errors in the console first."
+                : AssetDatabase.LoadAssetAtPath<SceneAsset>(CheckFiles.TowTest) == null || AssetDatabase.LoadAssetAtPath<GameObject>(CheckFiles.Car) == null ? "There is no TowTest scene or car. " + CheckFiles.BuildScenes + "."
+                : null;
+            if (problem != null)
+            {
+                EditorUtility.DisplayDialog("Check In Play Mode", problem, "OK");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            SessionState.SetString(Key + "Report", "");
+            SessionState.SetString(Key + "Scenes", OpenNow());
+            SessionState.SetString(Key + "Saved", Saved());
+            SessionState.SetString(Key + "StartScene", AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
+            SessionState.SetFloat(Key + "Began", (float)EditorApplication.timeSinceStartup);
+            started = false;
+            Running = true;
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(CheckFiles.TowTest);
+            Watch();
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        static void AfterReload()
+        {
+            if (Running) Watch();
+        }
+
+        static void Watch()
+        {
+            Unwatch();
+            EditorApplication.playModeStateChanged += OnPlayMode;
+            EditorApplication.update += Update;
+        }
+
+        static void Unwatch()
+        {
+            EditorApplication.playModeStateChanged -= OnPlayMode;
+            EditorApplication.update -= Update;
+        }
+
+        static double SinceStart => EditorApplication.timeSinceStartup - SessionState.GetFloat(Key + "Began", 0f);
+
+        static void OnPlayMode(PlayModeStateChange change)
+        {
+            if (change == PlayModeStateChange.EnteredPlayMode) Begin();
+            else if (change == PlayModeStateChange.ExitingPlayMode) End("Play mode was left early");
+            else if (change == PlayModeStateChange.EnteredEditMode) Finish();
+        }
+
+        static void RestoreStartScene()
+        {
+            string path = SessionState.GetString(Key + "StartScene", "");
+            EditorSceneManager.playModeStartScene = path.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
+        }
+
+        static void Begin()
+        {
+            RestoreStartScene();
+            report = new CheckReport();
+            steps.Clear();
+            errors.Clear();
+            part = -1;
+            lastFrame = Time.frameCount;
+            volume = AudioListener.volume;
+            AudioListener.volume = 0f; // dozens of engines
+            Application.logMessageReceived += OnLog;
+            started = true;
+        }
+
+        static void OnLog(string message, string stack, LogType type)
+        {
+            if (type == LogType.Log || type == LogType.Warning) return;
+            string where = (stack ?? "").Split('\n').FirstOrDefault(l => l.Contains("Downhill.") && !l.Contains("Checks."));
+            errors.Add(where == null ? message : $"{message} ({where.Trim()})");
+        }
+
+        static void Update()
+        {
+            if (!EditorApplication.isPlaying)
+            {
+                // Never got there, for example because something else stopped it.
+                if (!started && !EditorApplication.isPlayingOrWillChangePlaymode && SinceStart > 10) Finish();
+                return;
+            }
+            if (!started)
+            {
+                if (SinceStart > LongestStart) EditorApplication.ExitPlaymode();
+                return;
+            }
+            if (report == null) return; // on the way out
+            if (EditorApplication.isPaused) EditorApplication.isPaused = false; // the console's Error Pause
+            if (SinceStart > Longest)
+            {
+                End($"it took more than {Longest / 60:0} minutes");
+                EditorApplication.ExitPlaymode();
+                return;
+            }
+            if (Time.frameCount == lastFrame) return;
+            lastFrame = Time.frameCount;
+
+            if (steps.Count > 0)
+            {
+                Step();
+                if (steps.Count > 0) return;
+                NoErrors();
+            }
+            if (++part >= Parts.Length)
+            {
+                End(null);
+                EditorApplication.ExitPlaymode();
+                return;
+            }
+            report.Area = Parts[part].area;
+            try { steps.Push(Parts[part].run()); }
+            catch (Exception e) { report.Broke(e); }
+        }
+
+        /// <summary>Runs until the next frame is wanted. A part that breaks is reported, and the next one starts.</summary>
+        static void Step()
+        {
+            try
+            {
+                while (steps.Count > 0)
+                {
+                    var top = steps.Peek();
+                    if (!top.MoveNext()) { steps.Pop(); continue; }
+                    if (!(top.Current is IEnumerator inner)) return;
+                    steps.Push(inner);
+                }
+            }
+            catch (Exception e)
+            {
+                report.Broke(e);
+                DropSteps();
+            }
+        }
+
+        /// <summary>Stops a part half-way. It still clears up after itself.</summary>
+        static void DropSteps()
+        {
+            while (steps.Count > 0) (steps.Pop() as IDisposable)?.Dispose();
+        }
+
+        static void NoErrors()
+        {
+            report.Judge("Nothing logged an error", 1, errors.ToList(), "The full messages are in the console");
+            errors.Clear();
+        }
+
+        /// <summary>Takes down what this set up in play, and keeps the report. Without a reason, everything was done.</summary>
+        static void End(string whyEarly)
+        {
+            if (report == null) return;
+            Application.logMessageReceived -= OnLog;
+            AudioListener.volume = volume;
+            if (whyEarly != null && part < Parts.Length)
+            {
+                if (part >= 0)
+                {
+                    report.Skip("The rest of this", whyEarly, "Run it again and leave it alone until it is done");
+                    if (errors.Count > 0) NoErrors();
+                }
+                for (int i = part + 1; i < Parts.Length; i++) { report.Area = Parts[i].area; report.Skip("Everything about this", whyEarly); }
+            }
+            SessionState.SetString(Key + "Report", report.Pack());
+            DropSteps();
+            report = null;
+        }
+
+        static void Finish()
+        {
+            Unwatch();
+            Running = false;
+            started = false;
+            RestoreStartScene();
+
+            var final = CheckReport.Unpack(SessionState.GetString(Key + "Report", ""));
+            final.Area = "This check";
+            if (final.lines.Count == 0) final.Fail("It didn't get to play, so nothing was checked", "", "Look in the console for why Unity wouldn't enter Play mode");
+
+            string before = SessionState.GetString(Key + "Scenes", ""), now = OpenNow();
+            if (before == now) final.Pass("The scenes that were open are open again", now.Replace("\n", ", "));
+            else final.Fail("The scenes that were open are open again", $"it was {before.Replace("\n", ", ")} and is {now.Replace("\n", ", ")}", "Open them again. Nothing was saved over them");
+            if (SessionState.GetString(Key + "Saved", "") == Saved()) final.Pass("Saved paint, clothes, controls and tuning are the same as before");
+            else final.Fail("Saved paint, clothes, controls and tuning are the same as before", "something saved changed", "If you didn't change it while this ran, that is a bug in this check");
+
+            CheckEverything.Finish(final, $"Downhill > Check In Play Mode, {DateTime.Now:yyyy-MM-dd HH:mm}, Unity {Application.unityVersion}, {SinceStart:0} s", ReportPath,
+                "One player, on this machine, in the editor. This says nothing about online play, lag, how driving feels, or anything seen or heard. NetTest wasn't hosted, as that opens a network port.");
+        }
+
+        static string OpenNow() => string.Join("\n", CheckEverything.OpenScenes().Select(s => s.path.Length > 0 ? s.path : "an unsaved scene"));
+
+        static string Saved()
+        {
+            var all = Texts.Select(k => PlayerPrefs.GetString(k, "-")).ToList();
+#if ENABLE_INPUT_SYSTEM
+            all.Add(ControlBindings.FilePath);
+#endif
+            all.Add(CarTuning.PersistentPath);
+            all.Add(CarTuning.ProjectPath);
+            return string.Join("\n", all.Select(a => File.Exists(a) ? File.ReadAllText(a) : a));
+        }
+
+        // ---------- Help for the parts ----------
+
+        const string PlayIt = "Play it and look. If it shouldn't happen, note what is written here";
+
+        static IEnumerator Wait(double seconds, Action each = null)
+        {
+            double until = Time.timeAsDouble + seconds;
+            while (Time.timeAsDouble < until)
+            {
+                yield return null;
+                each?.Invoke();
+            }
+        }
+
+        /// <summary>Watches bodies until the end of a wait. Those that go away are left out from then on.</summary>
+        sealed class Watched
+        {
+            public readonly List<(Rigidbody body, MotionWatch motion)> list;
+
+            public Watched(IEnumerable<Rigidbody> bodies) =>
+                list = bodies.Where(b => b != null && !b.isKinematic).Select(b => (b, new MotionWatch(CheckEverything.PathOf(b.transform)))).ToList();
+
+            public void Look()
+            {
+                foreach (var (body, motion) in list)
+                {
+                    if (body == null) continue;
+                    Vector3 p = body.worldCenterOfMass;
+                    motion.See(p.x, p.y, p.z, body.linearVelocity.magnitude, body.angularVelocity.magnitude, GroundUnder(p));
+                }
+            }
+
+            public MotionWatch Of(Rigidbody body) => list.First(w => w.body == body).motion;
+            public List<string> Problems() => MotionWatch.Problems(list.Select(w => w.motion));
+        }
+
+        static float floorTop = float.NaN;
+        static readonly Vector3 FloorMiddle = new Vector3(3000f, -0.5f, 0f);
+        const float FloorSize = 1000f;
+
+        static float GroundUnder(Vector3 p)
+        {
+            foreach (var terrain in Terrain.activeTerrains)
+            {
+                Vector3 at = p - terrain.GetPosition(), size = terrain.terrainData.size;
+                if (at.x >= 0 && at.z >= 0 && at.x <= size.x && at.z <= size.z) return terrain.SampleHeight(p) + terrain.GetPosition().y;
+            }
+            bool onFloor = Mathf.Abs(p.x - FloorMiddle.x) < FloorSize / 2 && Mathf.Abs(p.z - FloorMiddle.z) < FloorSize / 2;
+            return onFloor ? floorTop : float.NaN;
+        }
+
+        static IEnumerable<Rigidbody> Bodies() => UnityEngine.Object.FindObjectsByType<Rigidbody>();
+
+        static CarController SpawnCar(Vector3 at, CarBuild build, string name)
+        {
+            var go = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(CheckFiles.Car), at, Quaternion.identity);
+            go.name = name;
+            go.GetComponent<CarFitter>().Build = build;
+            go.GetComponent<RocketMisfire>().enabled = false; // or one may set off by itself
+            return go.GetComponent<CarController>();
+        }
+
+        static GameObject Floor()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.name = "Check floor";
+            floor.transform.position = FloorMiddle;
+            floor.transform.localScale = new Vector3(FloorSize, 1f, FloorSize);
+            floorTop = 0f;
+            return floor;
+        }
+
+        // ---------- The parts ----------
+
+        static IEnumerator TowTest()
+        {
+            var cars = CarController.All.ToList();
+            var wreck = cars.FirstOrDefault(c => c.parked);
+            var all = new Watched(Bodies());
+            var frames = new FrameTimes();
+            yield return Wait(3, all.Look);
+            var still = new Watched(wreck == null ? new Rigidbody[0] : new[] { wreck.Body });
+            yield return Wait(4, () => { all.Look(); still.Look(); frames.Add(Time.unscaledDeltaTime); });
+
+            report.Judge("Cars, cargo and rides settle without falling through, flying off or breaking the numbers", all.list.Count, all.Problems(), PlayIt);
+            report.Judge("Cars land on their wheels", cars.Count, cars.Where(c => c.GroundedWheelCount < 2 || c.transform.up.y < 0.7f).Select(c => $"{c.name} has {c.GroundedWheelCount} wheels down").ToList(), PlayIt);
+            if (wreck == null) report.Fail("The parked wreck stays where it is", "there is none", CheckFiles.BuildScenes);
+            else
+            {
+                double wander = still.Of(wreck.Body).Wander;
+                report.Judge("The parked wreck stays where it is", 1, wander > 0.3 ? new[] { $"it moved {wander:0.0} m in 4 s" } : new string[0], PlayIt, CheckResult.Warn);
+            }
+            report.Judge("Cargo isn't damaged by being put down", WorldCargo.All.Count, WorldCargo.All.Where(c => c.item.condition < 0.999f).Select(c => $"{c.name} is at {c.item.condition:P0}").ToList(), PlayIt, CheckResult.Warn);
+            report.Note("Frame time on the test slope", frames.Describe() + ", in the editor, with VSync if it is on");
+        }
+
+        static IEnumerator EveryCar()
+        {
+            var floor = Floor();
+            var cars = new List<(CarController car, string name)>();
+            try
+            {
+                var builds = new List<CarBuild>();
+                foreach (Wheelbase w in Enum.GetValues(typeof(Wheelbase)))
+                {
+                    var bare = new CarBuild { Wheelbase = w };
+                    builds.Add(bare);
+                    builds.AddRange(CarFitter.Config.mods.Select(m => bare.With(m.kind)));
+                }
+                foreach (LoanerBody body in Enum.GetValues(typeof(LoanerBody))) builds.Add(CarBuild.Of(body));
+                for (int i = 0; i < builds.Count; i++)
+                    cars.Add((SpawnCar(FloorMiddle + new Vector3(i % 8 * 10f - 35f, 1.2f, i / 8 * -12f), builds[i], CheckCars.Describe(builds[i])), CheckCars.Describe(builds[i])));
+                yield return null;
+
+                var all = new Watched(cars.Select(c => c.car.Body));
+                yield return Wait(4, all.Look);
+                var still = new Watched(cars.Select(c => c.car.Body));
+                yield return Wait(2, () => { all.Look(); still.Look(); });
+
+                report.Judge("Every wheelbase with each mod, and every loaner, settles without flying off", cars.Count, all.Problems(), PlayIt);
+                report.Judge("They stand upright on all four wheels", cars.Count,
+                    cars.Where(c => c.car.GroundedWheelCount < 4 || c.car.transform.up.y < 0.98f).Select(c => $"{c.name} has {c.car.GroundedWheelCount} wheels down and leans {Vector3.Angle(c.car.transform.up, Vector3.up):0}°").ToList(), PlayIt);
+                report.Judge("Their springs have room left", cars.Count,
+                    cars.Where(c => c.car.wheels.Any(w => w.grounded && w.compression > c.car.restLength - 0.01f)).Select(c => c.name).ToList(), "Look at the mod's weight and springs in GarageConfig");
+                report.Judge("They stand still", cars.Count, cars.Where(c => still.Of(c.car.Body).Wander > 0.1).Select(c => $"{c.name} moved {still.Of(c.car.Body).Wander * 100:0} cm in 2 s").ToList(), PlayIt, CheckResult.Warn);
+            }
+            finally
+            {
+                foreach (var (car, _) in cars) if (car != null) UnityEngine.Object.Destroy(car.gameObject);
+                UnityEngine.Object.Destroy(floor);
+                floorTop = float.NaN;
+            }
+        }
+
+        sealed class Pair
+        {
+            public string name;
+            public CarController front, back;
+            public WorldCargo item;
+            public double farthest;
+
+            public IEnumerable<Rigidbody> Bodies => item == null ? new[] { front.Body, back.Body } : new[] { front.Body, back.Body, item.Body };
+        }
+
+        static IEnumerator Straps()
+        {
+            var floor = Floor();
+            var pairs = new List<Pair>();
+            try
+            {
+                // Two cars in line, with the item or the rope between them, and room to turn.
+                foreach (var (name, prefab) in new[] { ("the sofa", "CargoSofa"), ("the log", "CargoLog"), ("the tow rope", null) })
+                {
+                    var middle = new Vector3(FloorMiddle.x + (pairs.Count - 1) * 200f, 0f, -300f);
+                    var pair = new Pair { name = name };
+                    float half = 1.5f;
+                    if (prefab != null)
+                    {
+                        var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/{prefab}.prefab");
+                        if (asset == null) { report.Skip("Two cars with " + name, "there is no such prefab", CheckFiles.BuildScenes); continue; }
+                        pair.item = UnityEngine.Object.Instantiate(asset, middle, Quaternion.identity).GetComponent<WorldCargo>();
+                        Vector3 size = pair.item.Box.size;
+                        // Its long side along the road.
+                        pair.item.Release(middle + Vector3.up * 0.05f - Vector3.up * pair.item.Foot.y, size.x > size.z ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity, Vector3.zero);
+                        half = Mathf.Max(size.x, size.z) / 2f + 1f;
+                    }
+                    pair.front = SpawnCar(middle + new Vector3(0f, 0.7f, half - BodyShape.Own.rearHitch), default, "Front car with " + name);
+                    pair.back = SpawnCar(middle + new Vector3(0f, 0.7f, -half - BodyShape.Own.frontHitch), default, "Back car with " + name);
+                    pairs.Add(pair);
+                }
+                yield return null;
+
+                var all = new Watched(pairs.SelectMany(p => p.Bodies));
+                void Look()
+                {
+                    all.Look();
+                    foreach (var p in pairs) p.farthest = Math.Max(p.farthest, Vector3.Distance(p.front.transform.position, p.back.transform.position));
+                }
+                void Drive(float front, float back, float steer, bool handbrake = false)
+                {
+                    foreach (var p in pairs)
+                    {
+                        p.front.SetInput(new CarInputState { throttle = front, steer = steer, handbrake = handbrake });
+                        p.back.SetInput(new CarInputState { throttle = back, steer = steer, handbrake = handbrake });
+                    }
+                }
+
+                yield return Wait(2, Look);
+                var loose = new List<string>();
+                foreach (var p in pairs)
+                {
+                    if (p.item == null) { p.front.GetComponent<TowRope>().Attach(p.back, p.back.frontHitch); continue; }
+                    if (p.item.Straps == null || !p.item.Straps.TryStrap(p.front) || !p.item.Straps.TryStrap(p.back)) loose.Add($"{p.name} couldn't be strapped to both cars");
+                }
+                yield return Wait(4, Look); // the straps reel in
+                var from = pairs.Select(p => p.back.transform.position).ToList();
+                Drive(0.5f, 0.1f, 0f);
+                yield return Wait(5, Look);
+                Drive(0.4f, 0.1f, 0.15f);
+                yield return Wait(4, Look);
+                Drive(0f, 0f, 0f, handbrake: true);
+                yield return Wait(4, Look);
+
+                foreach (var p in pairs)
+                    if (p.item == null ? !p.front.GetComponent<TowRope>().IsAttached : p.item.Straps != null && p.item.Straps.Count < CargoStraps.Ends) loose.Add($"{p.name} came off");
+                report.Judge("Two cars hauling the sofa, the log or each other: nothing is flung, spun or sunk", all.list.Count, all.Problems(), "Look at the spring and damper in CargoStraps and TowRope. " + PlayIt);
+                report.Judge("The straps and the rope hold through pulling away, a bend and a stop", pairs.Count, loose, "Look at CargoStraps.strength and TowRope.breakForce. " + PlayIt);
+                // Car, strap, log, strap, car is about 9.5 m, and car, rope, car about 10.5.
+                report.Judge("The cars don't stretch away from each other", pairs.Count, pairs.Where(p => p.farthest > 14).Select(p => $"with {p.name} they got {p.farthest:0} m apart").ToList(), PlayIt);
+                report.Judge("The car behind is pulled along", pairs.Count,
+                    pairs.Where((p, i) => Vector3.Distance(p.back.transform.position, from[i]) < 5f).Select(p => $"with {p.name} it hardly moved").ToList(), PlayIt, CheckResult.Warn);
+            }
+            finally
+            {
+                foreach (var p in pairs)
+                {
+                    if (p.item != null) UnityEngine.Object.Destroy(p.item.gameObject);
+                    if (p.front != null) UnityEngine.Object.Destroy(p.front.gameObject);
+                    if (p.back != null) UnityEngine.Object.Destroy(p.back.gameObject);
+                }
+                UnityEngine.Object.Destroy(floor);
+                floorTop = float.NaN;
+            }
+        }
+
+        static IEnumerator Mountain()
+        {
+            if (!File.Exists(CheckFiles.MountainTest)) { report.Skip("A whole mountain", "MountainTest hasn't been built", "Run Downhill > Build Mountain Scene"); yield break; }
+            EditorSceneManager.LoadSceneInPlayMode(CheckFiles.MountainTest, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            var mountain = UnityEngine.Object.FindAnyObjectByType<MountainBuilder>();
+            if (mountain == null) { report.Fail("A mountain builds itself", "there is no mountain in the scene", "Run Downhill > Build Mountain Scene"); yield break; }
+
+            const double patience = 180;
+            double start = Time.realtimeSinceStartupAsDouble, worst = 0;
+            var ready = new List<double>();
+            while (mountain.StagesReady < MountainGenerator.StageCount && Time.realtimeSinceStartupAsDouble - start < patience)
+            {
+                yield return null;
+                worst = Math.Max(worst, Time.unscaledDeltaTime);
+                while (ready.Count < mountain.StagesReady) ready.Add(Time.realtimeSinceStartupAsDouble - start);
+            }
+            if (mountain.StagesReady < MountainGenerator.StageCount)
+            {
+                report.Fail("A mountain builds itself", $"only {mountain.StagesReady} of {MountainGenerator.StageCount} stages were ready after {patience:0} s", "Look for errors in the console from MountainBuilder");
+                yield break;
+            }
+            report.Pass("A mountain builds itself", $"{ready.Count} stages");
+            report.Note("Time until each stage was ready", string.Join(", ", ready.Select(r => $"{r:0.0} s")) + $", with the longest frame {worst * 1000:0} ms");
+            report.Note("What is on it", $"{mountain.GetComponentsInChildren<Renderer>().Length} things to draw, {mountain.GetComponentsInChildren<Collider>().Length} colliders, "
+                + $"{mountain.GetComponentsInChildren<Terrain>().Sum(CoverOn)} pieces of ground cover");
+
+            var car = mountain.TryGetComponent(out MountainTestDrive drive) && drive.car != null ? drive.car.GetComponent<CarController>() : null;
+            if (car == null || !car.gameObject.activeInHierarchy) { report.Fail("The car is set down at the start camp", "it is still switched off", "Look at MountainTestDrive"); yield break; }
+            var all = new Watched(Bodies());
+            yield return Wait(3, all.Look);
+            yield return CampStop(mountain, car, 0, "at the start camp", all);
+            yield return CampStop(mountain, car, mountain.Layout.Camps.Length - 1, "at the base camp", all);
+            report.Judge("Nothing loose on the mountain falls through it or is flung", all.list.Count, all.Problems(), PlayIt);
+        }
+
+        /// <summary>Puts the car down at a camp and sees that it stays there. Far from the middle of the world, numbers are coarser.</summary>
+        static IEnumerator CampStop(MountainBuilder mountain, CarController car, int camp, string where, Watched all)
+        {
+            var spot = StopZone.Of(mountain.Layout, camp).CarSpot(0);
+            Vector3 at = mountain.transform.TransformPoint(new Vector3((float)spot.X, (float)mountain.Layout.HeightAt(spot.X, spot.Z) + 1.2f, (float)spot.Z));
+            car.transform.SetPositionAndRotation(at, mountain.transform.rotation);
+            car.Body.position = at;
+            car.Body.rotation = mountain.transform.rotation;
+            car.Body.linearVelocity = car.Body.angularVelocity = Vector3.zero;
+            car.parked = true;
+            yield return Wait(4, all.Look);
+            var still = new Watched(new[] { car.Body });
+            var frames = new FrameTimes();
+            yield return Wait(4, () => { all.Look(); still.Look(); frames.Add(Time.unscaledDeltaTime); });
+            car.parked = false;
+
+            report.Judge($"A car stands on all four wheels {where}", 1, car.GroundedWheelCount < 4 ? new[] { $"{car.GroundedWheelCount} are down" } : new string[0], PlayIt);
+            double wander = still.Of(car.Body).Wander;
+            report.Judge($"A parked car doesn't shake {where}, {at.magnitude / 1000:0.0} km from the middle of the world", 1,
+                wander > 0.02 ? new[] { $"it moved {wander * 100:0.0} cm in 4 s" } : new string[0], "If it shakes far out, the world needs moving back to the middle now and then", CheckResult.Warn);
+            report.Note($"Frame time {where}", frames.Describe() + ", in the editor, with VSync if it is on");
+        }
+
+        static long CoverOn(Terrain terrain)
+        {
+            var data = terrain.terrainData;
+            long sum = 0;
+            for (int i = 0; i < data.detailPrototypes.Length; i++)
+                foreach (int n in data.GetDetailLayer(0, 0, data.detailWidth, data.detailHeight, i)) sum += n;
+            return sum;
+        }
+    }
+}
