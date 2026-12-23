@@ -89,6 +89,7 @@ namespace Downhill.Networking
             mountain = GetComponent<NetworkMountain>();
             gameObject.AddComponent<RunPanel>().run = this;
             gameObject.AddComponent<RunScreens>().run = this;
+            gameObject.AddComponent<NetworkStorm>().run = this;
             StartSalvage();
             if (IsServer) return;
             sync.OnValueChanged += OnSync;

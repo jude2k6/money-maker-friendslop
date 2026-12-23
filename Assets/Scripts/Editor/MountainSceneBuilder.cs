@@ -7,6 +7,7 @@ using Downhill.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Downhill.EditorTools
 {
@@ -136,8 +137,31 @@ namespace Downhill.EditorTools
             catalogue.animals = new[] { Model("Rides/Goat"), Model("Rides/Cow"), Model("Rides/Pig") }; // in the order of AnimalKind
             catalogue.truck = Model("Vehicles/LoggingTruck");
             catalogue.trailer = Model("Vehicles/LoggingTrailer");
+            catalogue.stormMaterial = LoadOrMake($"{Folder}/Storm.mat", StormMaterial);
             EditorUtility.SetDirty(catalogue);
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Blended over what is behind it, tinted by its vertices and seen from both sides. An asset rather than made in
+        /// play, because a build only keeps the see-through version of the shader if a material in it uses that.
+        /// </summary>
+        static Material StormMaterial()
+        {
+            var m = new Material(RenderPipelineSetup.Find(RenderPipelineSetup.ParticleShader));
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_Cull", (float)CullMode.Off);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            foreach (string pass in new[] { "DepthOnly", "DepthNormalsOnly", "ShadowCaster" }) m.SetShaderPassEnabled(pass, false);
+            m.renderQueue = (int)RenderQueue.Transparent;
+            return m;
         }
 
         static GameObject Model(string name)

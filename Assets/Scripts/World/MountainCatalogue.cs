@@ -31,6 +31,8 @@ namespace Downhill.World
         [Tooltip("One per AnimalKind, in order: goat, cow, pig.")]
         public GameObject[] animals = new GameObject[0];
         public GameObject truck, trailer;
+        [Tooltip("See-through and unlit. The storm's wall, sky and snow are copies of it.")]
+        public Material stormMaterial;
 
         /// <summary>The model for a prop, or null if there is none.</summary>
         public GameObject Pick(PropKind kind, double look)

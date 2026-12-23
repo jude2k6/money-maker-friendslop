@@ -251,8 +251,20 @@ namespace Downhill.Menus
 
             GUILayout.BeginArea(new Rect((width - MenuStyle.HudWidth) / 2f, 8f, MenuStyle.HudWidth, 400f));
             if (lines.Count > 0) GUILayout.Label(string.Join("\n", lines), MenuStyle.Hud);
+            DrawStorm();
             foreach (var n in notices) GUILayout.Label(n.text, n.bad ? MenuStyle.Warning : MenuStyle.Success);
             GUILayout.EndArea();
+        }
+
+        /// <summary>In a box, as it has to be read against fog and snow.</summary>
+        static void DrawStorm()
+        {
+            string warning = World.MountainStorm.Current != null ? World.MountainStorm.Current.Warning : null;
+            if (warning == null) return;
+            var before = GUI.contentColor;
+            GUI.contentColor = MenuStyle.Focus;
+            GUILayout.Label(warning, MenuStyle.Hud);
+            GUI.contentColor = before;
         }
 
         /// <summary>The stage's clock against par and the storm. What the storm does is undecided, so this only says when.</summary>
