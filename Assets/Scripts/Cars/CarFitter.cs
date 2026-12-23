@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using Downhill.Animation;
 using Downhill.Rules.Garage;
+using Downhill.Towing;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -16,7 +18,8 @@ namespace Downhill.Cars
     /// </para>
     /// Every machine fits the build, but on network clients only the looks matter.
     /// </summary>
-    [RequireComponent(typeof(CarController), typeof(RocketMisfire))]
+    [RequireComponent(typeof(CarController), typeof(RocketMisfire), typeof(RocketEffects))]
+    [RequireComponent(typeof(Winch))]
     public class CarFitter : MonoBehaviour
     {
         [Serializable]
@@ -34,16 +37,28 @@ namespace Downhill.Cars
         [Tooltip("Hidden while big tires are fitted.")]
         public GameObject[] stockWheels = new GameObject[0];
 
+        [Tooltip("Where the cabin ends on the body's model, behind the doors. Another wheelbase mostly changes what is behind this.")]
+        public float behindDoors = -0.35f;
+
         /// <summary>False until Awake has read the stock numbers, and always false on a prefab.</summary>
         public bool IsReady { get; private set; }
 
-        /// <summary>The car's numbers with the build on. Includes cargoCapacity and quirks, which nothing on the car reads.</summary>
+        /// <summary>The car's numbers with the build on.</summary>
         public CarBuildStats Stats { get; private set; }
+
+        /// <summary>Where the parts of the body are with this wheelbase. Anything given in the stock car's space goes through it.</summary>
+        public StretchMap Body { get; private set; }
+
+        /// <summary>The numbers and looks have just changed.</summary>
+        public event Action Refitted;
+        /// <summary>A crash broke this mod off. Raised on the machine simulating the car.</summary>
+        public event Action<ModKind> BrokeOff;
 
         CarController car;
         CarDamage damage;
         CarLoad load;
-        CarBuild build;
+        CarBuild build, lost;
+        BodyStretch stretch;
 
         CarTuning stockTuning;
         CarBuildStats stockRest; // what CarTuning doesn't cover
@@ -60,6 +75,7 @@ namespace Downhill.Cars
                 value = value.Checked(Config);
                 if (value.Equals(build)) return;
                 build = value;
+                lost = default; // whoever set this knows what is on the car
                 if (IsReady) Apply(); // or else Awake does
             }
         }
@@ -91,6 +107,12 @@ namespace Downhill.Cars
                 for (int i = 0; i < springs.Length; i++)
                     if (joint.name == "Spring_" + car.wheels[i].name) springs[i] = joint;
 
+            // The wheels follow the axles, and the driver follows the seat.
+            var leaveOut = new HashSet<Transform>();
+            foreach (var wheel in car.wheels) leaveOut.Add(wheel.visual);
+            if (TryGetComponent(out CarDriver seat) && seat.driver != null) leaveOut.Add(seat.driver.transform);
+            stretch = new BodyStretch(transform, leaveOut);
+
             IsReady = true;
             Apply();
         }
@@ -112,9 +134,9 @@ namespace Downhill.Cars
             car.wheelRadius = Stats.wheelRadius;
             car.looseSurfaceGrip = Stats.looseSurfaceGrip;
             car.rolloverResistance = Stats.rolloverResistance;
-            // Moves the axles only. The body and its colliders keep their length.
-            float middle = (stockWheelZ[0] + stockWheelZ[2]) / 2f, stretch = Stats.wheelbase / stock.wheelbase;
-            for (int i = 0; i < stockWheelZ.Length; i++) car.wheels[i].localPosition.z = middle + (stockWheelZ[i] - middle) * stretch;
+            Body = new StretchMap(stockWheelZ[0], stockWheelZ[2], Stats.wheelbase / stock.wheelbase, behindDoors);
+            for (int i = 0; i < stockWheelZ.Length; i++) car.wheels[i].localPosition.z = Body.Map(stockWheelZ[i]);
+            stretch.Apply(Body);
 
             if (damage != null)
             {
@@ -124,6 +146,48 @@ namespace Downhill.Cars
             FitWeights();
             GetComponent<RocketMisfire>().enabled = (Stats.quirks & CarQuirks.RocketMisfires) != 0;
             ShowMods();
+            Refitted?.Invoke();
+        }
+
+        /// <summary>
+        /// A crash takes a mod off the car. The build changes at once, and the garage hears of it through
+        /// <see cref="TakeLostMods"/>. Only for the machine simulating the car.
+        /// </summary>
+        public void BreakOff(ModKind kind)
+        {
+            if (!build.Has(kind)) return;
+            ThrowOff(kind);
+            build = build.Without(kind);
+            lost = lost.With(kind);
+            Apply();
+            BrokeOff?.Invoke(kind);
+        }
+
+        /// <summary>Only the looks of a mod breaking off: a copy of it is left on the mountain. Every machine makes its own.</summary>
+        public void ThrowOff(ModKind kind)
+        {
+            foreach (var m in modModels)
+            {
+                if (m.kind != kind || m.model == null) continue;
+                Debris.Throw(m.model, car, 60f, car.Velocity + transform.up * 3f + UnityEngine.Random.insideUnitSphere * 1.5f);
+                m.model.SetActive(false);
+            }
+        }
+
+        /// <summary>Mods broken off since this was last asked, for the garage's record.</summary>
+        public CarBuild TakeLostMods()
+        {
+            var taken = lost;
+            lost = default;
+            return taken;
+        }
+
+        /// <summary>Puts back the mods that broke off. A debug aid: in a run they are gone until someone finds them.</summary>
+        public void RefitLostMods()
+        {
+            var whole = build;
+            foreach (var spec in Config.mods) if (lost.Has(spec.kind)) whole = whole.With(spec.kind);
+            Build = whole;
         }
 
         void FitWeights()
@@ -132,7 +196,7 @@ namespace Downhill.Cars
             for (int i = 0; i < Stats.weights.Count; i++)
             {
                 var w = Stats.weights[i];
-                load.Set("mod/" + i, w.kg, new Vector3(w.x, w.y, w.z));
+                load.Set("mod/" + i, w.kg, new Vector3(w.x, w.y, Body.Map(w.z)));
             }
             for (int i = Stats.weights.Count; i < weightCount; i++) load.Remove("mod/" + i);
             weightCount = Stats.weights.Count;

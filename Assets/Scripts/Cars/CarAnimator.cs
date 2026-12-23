@@ -6,7 +6,7 @@ namespace Downhill.Cars
 {
     /// <summary>
     /// Moves the parts of the car model: the steering wheel, the whip aerial, and doors, lids and bumpers that a
-    /// crash has knocked loose. Only for looks. Each machine works it out from how the car moves, and only which
+    /// crash has knocked loose. Hides doors that have been torn off. Only for looks. Each machine works it out from how the car moves, and only which
     /// panels are loose is synced, so a door may swing a little differently on another player's screen.
     /// Parts a model doesn't have are skipped.
     /// </summary>
@@ -19,6 +19,9 @@ namespace Downhill.Cars
         public float aerialDrag = 0.012f;
         [Tooltip("How fast a panel flies open when a hit springs it, radians per second.")]
         public float burstSpeed = 7f;
+
+        [Tooltip("How fast a torn off door leaves the car, m/s.")]
+        public float tearSpeed = 3f;
 
         /// <summary>Panels that a fitted mod keeps shut, however loose they are.</summary>
         public CarPanels HeldShut { get; set; }
@@ -85,6 +88,17 @@ namespace Downhill.Cars
             foreach (var p in panels) p.loose = IsLoose(p);
         }
 
+        /// <summary>Throws a copy of each of these panels clear of the car. The panels themselves stay hidden while they are torn.</summary>
+        public void Throw(CarPanels torn)
+        {
+            foreach (var p in panels)
+            {
+                if ((torn & p.flag) == 0) continue;
+                Debris.Throw(p.joint.gameObject, car, 25f, car.Velocity + transform.TransformDirection(p.outward + Vector3.up * 0.3f) * tearSpeed);
+                p.joint.gameObject.SetActive(false);
+            }
+        }
+
         bool IsLoose(Panel p) => (car.damage.loosePanels & ~HeldShut & p.flag) != 0;
 
         void LateUpdate()
@@ -119,6 +133,9 @@ namespace Downhill.Cars
             Vector3 air = -transform.InverseTransformDirection(car.Velocity);
             foreach (var p in panels)
             {
+                // Follows the damage every frame, so a repair brings it back however the damage was cleared.
+                bool torn = (car.damage.tornPanels & p.flag) != 0;
+                if (p.joint.gameObject.activeSelf == torn) p.joint.gameObject.SetActive(!torn);
                 bool loose = IsLoose(p);
                 if (loose && !p.loose) p.flap.speed = burstSpeed;
                 p.loose = loose;

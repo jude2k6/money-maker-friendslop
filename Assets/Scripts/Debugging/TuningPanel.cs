@@ -171,6 +171,13 @@ namespace Downhill.Debugging
             GUI.enabled = true;
             if (GUILayout.Button("Back to stock")) build = default;
             fitter.Build = build;
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Smash glass")) CarDebugHud.SmashWindshield(buildCar);
+            if (GUILayout.Button("Tear off door")) CarDebugHud.TearOffDoor(buildCar);
+            if (GUILayout.Button("Lose a mod")) CarDebugHud.BreakOffMod(buildCar);
+            if (GUILayout.Button("Repair")) CarDebugHud.Repair(buildCar);
+            GUILayout.EndHorizontal();
         }
 
         static void TestRumble(float low, float high)

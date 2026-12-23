@@ -42,14 +42,52 @@ namespace Downhill.Debugging
             var d = debugCar.damage;
             if (Input.GetKeyDown(KeyCode.F2)) d.axleBend = Mathf.Clamp(d.axleBend - 0.3f, -1f, 1f);
             if (Input.GetKeyDown(KeyCode.F3)) d.axleBend = Mathf.Clamp(d.axleBend + 0.3f, -1f, 1f);
-            if (Input.GetKeyDown(KeyCode.F4)) d.steeringJam = Mathf.Clamp(d.steeringJam + 0.4f, -1f, 1f);
-            if (Input.GetKeyDown(KeyCode.F5)) d.brakeFade = Mathf.Clamp01(d.brakeFade + 0.3f);
-            if (Input.GetKeyDown(KeyCode.F6)) d.wheelLoose[0] = Mathf.Clamp01(d.wheelLoose[0] + 0.35f);
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (Input.GetKeyDown(KeyCode.F4))
+            {
+                if (shift) SmashWindshield(debugCar);
+                else d.steeringJam = Mathf.Clamp(d.steeringJam + 0.4f, -1f, 1f);
+            }
+            if (Input.GetKeyDown(KeyCode.F5))
+            {
+                if (shift) TearOffDoor(debugCar);
+                else d.brakeFade = Mathf.Clamp01(d.brakeFade + 0.3f);
+            }
+            if (Input.GetKeyDown(KeyCode.F6))
+            {
+                if (shift) BreakOffMod(debugCar);
+                else d.wheelLoose[0] = Mathf.Clamp01(d.wheelLoose[0] + 0.35f);
+            }
             if (Input.GetKeyDown(KeyCode.F7)) debugCar.DetachWheel(1);
             if (Input.GetKeyDown(KeyCode.F8)) NextTestLoad();
-            if (Input.GetKeyDown(KeyCode.F9)) d.Repair();
-            if (Input.GetKeyDown(KeyCode.F12) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))) d.loosePanels = CarPanels.All;
+            if (Input.GetKeyDown(KeyCode.F9)) Repair(debugCar);
+            if (Input.GetKeyDown(KeyCode.F12) && shift) d.loosePanels = CarPanels.All;
 #endif
+        }
+
+        // The tuning panel has buttons for these too.
+
+        internal static void SmashWindshield(CarController car) => car.damage.windshield = Mathf.Clamp01(car.damage.windshield + 0.35f);
+
+        /// <summary>The left door, and the right one next time.</summary>
+        internal static void TearOffDoor(CarController car)
+        {
+            bool leftGone = (car.damage.tornPanels & CarPanels.LeftDoor) != 0;
+            if (car.TryGetComponent(out CarDamage damage)) damage.TearOff(leftGone ? CarPanels.RightDoor : CarPanels.LeftDoor);
+        }
+
+        /// <summary>Any mod, including those no crash can break off.</summary>
+        internal static void BreakOffMod(CarController car)
+        {
+            if (!car.TryGetComponent(out CarFitter fitter)) return;
+            int i = System.Array.FindIndex(CarFitter.Config.mods, m => fitter.Build.Has(m.kind));
+            if (i >= 0) fitter.BreakOff(CarFitter.Config.mods[i].kind);
+        }
+
+        internal static void Repair(CarController car)
+        {
+            car.damage.Repair();
+            if (car.TryGetComponent(out CarFitter fitter)) fitter.RefitLostMods();
         }
 
         void OnGUI()
@@ -63,7 +101,7 @@ namespace Downhill.Debugging
                 var rope = car.GetComponent<TowRope>();
                 var radio = car.GetComponent<CarRadio>();
                 string cb = radio == null || !radio.IsTalking ? "" : radio.NoMicrophone ? "  [CB: no microphone found]" : "  [CB: talking]";
-                string tow = rope != null && rope.IsAttached && rope.Towed != null ? $"  towing {rope.Towed.name}" : "";
+                string tow = rope != null && rope.IsAttached && rope.Towed != null ? $"  towing {rope.Towed.name}" : car.TryGetComponent(out Winch winch) && winch.IsOut ? "  winching" : "";
                 GUILayout.Label($"<b>{car.name}</b>  {Mathf.Abs(car.ForwardSpeed) * 3.6f:F0} km/h  " +
                                 $"wheels down {car.GroundedWheelCount}{tow}{cb}\n   {car.damage.Describe()}", style);
                 // Clients don't simulate the car, so they have no balance to show.
@@ -80,7 +118,8 @@ namespace Downhill.Debugging
                 if (GUILayout.Button("Controls (F11): change any driving key or button", GUILayout.Width(360))) ControlsScreen.Toggle();
 #endif
                 GUILayout.Label("Debug: F2/F3 bend axle L/R, F4 jam steering, F5 fade brakes,\n" +
-                                "F6 loosen front-left wheel, F7 knock off front-right wheel, F8 next test load, F9 repair, F1 hide help, F10 tuning panel, F11 controls, F12 paint shop, Shift+F12 spring every door and lid", style);
+                                "F6 loosen front-left wheel, F7 knock off front-right wheel, F8 next test load, F9 repair, F1 hide help, F10 tuning panel, F11 controls, F12 paint shop, Shift+F12 spring every door and lid,\n" +
+                                "Shift+F4 smash windshield, Shift+F5 tear off a door, Shift+F6 break off a mod (fit one with F10)", style);
             }
             GUILayout.EndArea();
         }

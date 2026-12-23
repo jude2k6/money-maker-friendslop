@@ -53,6 +53,17 @@ namespace Downhill.Animation
             transform.localRotation = rotation;
         }
 
+        /// <summary>Where it sits in its parent as modelled, before any axis moves.</summary>
+        public Vector3 RestPosition => restPosition;
+        public Quaternion RestRotation => restRotation;
+
+        /// <summary>Puts the whole joint somewhere else in its parent. It stays as far open as it was.</summary>
+        public void MoveRest(Vector3 position)
+        {
+            restPosition = position;
+            Apply();
+        }
+
         public void CaptureRest()
         {
             restPosition = transform.localPosition;

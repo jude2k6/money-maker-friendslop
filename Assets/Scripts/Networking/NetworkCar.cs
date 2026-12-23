@@ -41,7 +41,8 @@ namespace Downhill.Networking
             public float axleBend, steeringJam, brakeFade;
             public float loose0, loose1, loose2, loose3;
             public byte detachedMask;
-            public byte loosePanels;
+            public byte loosePanels, tornPanels;
+            public float windshield;
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
             {
@@ -54,15 +55,17 @@ namespace Downhill.Networking
                 s.SerializeValue(ref loose3);
                 s.SerializeValue(ref detachedMask);
                 s.SerializeValue(ref loosePanels);
+                s.SerializeValue(ref tornPanels);
+                s.SerializeValue(ref windshield);
             }
 
             public bool Equals(DamageSync o) =>
                 axleBend == o.axleBend && steeringJam == o.steeringJam && brakeFade == o.brakeFade &&
                 loose0 == o.loose0 && loose1 == o.loose1 && loose2 == o.loose2 && loose3 == o.loose3 &&
-                detachedMask == o.detachedMask && loosePanels == o.loosePanels;
+                detachedMask == o.detachedMask && loosePanels == o.loosePanels && tornPanels == o.tornPanels && windshield == o.windshield;
 
             public override bool Equals(object obj) => obj is DamageSync o && Equals(o);
-            public override int GetHashCode() => HashCode.Combine(axleBend, steeringJam, brakeFade, loose0, loose1, loose2, loose3, detachedMask | loosePanels << 8);
+            public override int GetHashCode() => HashCode.Combine(axleBend, steeringJam, brakeFade, loose0, loose1, loose2, loose3, HashCode.Combine(detachedMask, loosePanels, tornPanels, windshield));
 
             public static DamageSync From(CarDamageState d)
             {
@@ -75,6 +78,8 @@ namespace Downhill.Networking
                     loose0 = d.wheelLoose[0], loose1 = d.wheelLoose[1], loose2 = d.wheelLoose[2], loose3 = d.wheelLoose[3],
                     detachedMask = mask,
                     loosePanels = (byte)d.loosePanels,
+                    tornPanels = (byte)d.tornPanels,
+                    windshield = d.windshield,
                 };
             }
         }
@@ -90,6 +95,9 @@ namespace Downhill.Networking
         readonly NetworkVariable<ulong> paintJob = new NetworkVariable<ulong>(); // PaintJob.packed
         readonly NetworkVariable<bool> driverOut = new NetworkVariable<bool>();
         readonly NetworkVariable<uint> build = new NetworkVariable<uint>(); // CarBuild.packed
+        readonly NetworkVariable<byte> rocketState = new NetworkVariable<byte>(); // RocketState.packed
+        readonly NetworkVariable<bool> winchOut = new NetworkVariable<bool>();
+        readonly NetworkVariable<Vector3> winchHook = new NetworkVariable<Vector3>();
 
         CarController car;
         CarLights lights;
@@ -98,6 +106,8 @@ namespace Downhill.Networking
         CarHaptics haptics;
         CarBoarding boarding;
         CarFitter fitter;
+        RocketMisfire rocket;
+        Winch winch;
 
         // Owner side: what was last sent.
         CarInputState lastSent;
@@ -117,6 +127,8 @@ namespace Downhill.Networking
             haptics = GetComponent<CarHaptics>();
             boarding = GetComponent<CarBoarding>();
             fitter = GetComponent<CarFitter>();
+            rocket = GetComponent<RocketMisfire>();
+            winch = GetComponent<Winch>();
         }
 
         public override void OnNetworkSpawn()
@@ -125,7 +137,11 @@ namespace Downhill.Networking
             // Fill in state before the spawn goes out, so joiners see damage that already exists
             // (for example the wreck's missing wheel) as already there, not happening now.
             if (IsServer) damage.Value = DamageSync.From(car.damage);
-            if (IsServer && fitter != null) build.Value = fitter.Build.packed;
+            if (IsServer && fitter != null)
+            {
+                build.Value = fitter.Build.packed;
+                fitter.BrokeOff += SendModBrokeOff;
+            }
 
             if (!IsServer)
             {
@@ -140,6 +156,8 @@ namespace Downhill.Networking
                 ApplyTowVisual();
                 lightsOn.OnValueChanged += OnLightsChanged;
                 if (lights != null) lights.On = lightsOn.Value;
+                rocketState.OnValueChanged += OnRocketChanged;
+                if (rocket != null) rocket.ShowRemote(new RocketState(rocketState.Value), initial: true);
             }
 
             if (paint != null)
@@ -211,6 +229,8 @@ namespace Downhill.Networking
             towTarget.OnValueChanged -= OnTowChanged;
             towToFront.OnValueChanged -= OnTowChanged;
             lightsOn.OnValueChanged -= OnLightsChanged;
+            rocketState.OnValueChanged -= OnRocketChanged;
+            if (fitter != null) fitter.BrokeOff -= SendModBrokeOff;
             driverOut.OnValueChanged -= OnDriverOutChanged;
             paintJob.OnValueChanged -= OnPaintChanged;
             if (paint != null) paint.Repainted -= SendPaint;
@@ -227,6 +247,20 @@ namespace Downhill.Networking
         void OnBuildChanged(uint previous, uint current)
         {
             if (fitter != null) fitter.Build = new CarBuild(current);
+        }
+
+        void OnRocketChanged(byte previous, byte current)
+        {
+            if (rocket != null) rocket.ShowRemote(new RocketState(current), initial: false);
+        }
+
+        void SendModBrokeOff(ModKind kind) => ModBrokeOffRpc((byte)kind);
+
+        // The build says the mod is gone. This says it broke off just now, rather than being taken off at the garage.
+        [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+        void ModBrokeOffRpc(byte kind)
+        {
+            if (fitter != null) fitter.ThrowOff((ModKind)kind);
         }
 
         void OnDriverOutChanged(bool previous, bool current) => boarding.SetDriverOut(current);
@@ -260,6 +294,7 @@ namespace Downhill.Networking
             // Only a player's own car: the host also owns the unowned wreck, and must not drive it.
             if (IsOwner && NetworkObject.IsPlayerObject) SendInput();
             if (!IsServer) car.CurrentSteer = steer.Value / 127f;
+            if (!IsServer && winch != null) winch.ShowRemote(winchOut.Value, winchHook.Value);
             // The towed car may not have spawned here yet when the rope state arrived.
             if (!IsServer && towing.Value && rope != null && !rope.IsAttached) ApplyTowVisual();
         }
@@ -273,6 +308,12 @@ namespace Downhill.Networking
             if (lights != null) lightsOn.Value = lights.On;
             driverOut.Value = car.Driverless;
             if (fitter != null) build.Value = fitter.Build.packed;
+            if (rocket != null) rocketState.Value = rocket.State.packed;
+            if (winch != null)
+            {
+                winchOut.Value = winch.IsOut;
+                winchHook.Value = winch.Hook;
+            }
             steer.Value = (sbyte)Mathf.RoundToInt(Mathf.Clamp(car.CurrentSteer, -1f, 1f) * 127f);
             bool tied = rope != null && rope.IsAttached && rope.Towed != null && rope.Towed.TryGetComponent<NetworkObject>(out _);
             towing.Value = tied;
@@ -388,6 +429,12 @@ namespace Downhill.Networking
             d.wheelLoose[1] = s.loose1;
             d.wheelLoose[2] = s.loose2;
             d.wheelLoose[3] = s.loose3;
+            d.windshield = s.windshield;
+            // The same for doors as for wheels below: gone before we joined, or torn off just now.
+            var torn = (CarPanels)s.tornPanels;
+            if (initial) d.tornPanels = torn;
+            d.tornPanels &= torn;
+            if (TryGetComponent(out CarDamage crash)) crash.TearOff(torn);
             d.loosePanels = (CarPanels)s.loosePanels;
 
             for (int i = 0; i < CarDamageState.WheelCount; i++)

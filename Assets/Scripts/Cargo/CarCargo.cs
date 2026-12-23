@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Downhill.Cargo
 {
     /// <summary>
-    /// Places on a car to stow cargo: the boot and the roof, one item each. Stowed cargo weighs the car down
-    /// through CarLoad, takes a knock whenever the car does, and comes off in a hard enough crash.
+    /// Places on a car to stow cargo: the boot and the roof, one item each. A long car or a cargo rack opens more on
+    /// the roof (see CargoPlaces). Stowed cargo weighs the car down through CarLoad, takes a knock whenever the car
+    /// does, and comes off in a hard enough crash.
     /// </summary>
     [RequireComponent(typeof(CarController), typeof(CarLoad))]
     public class CarCargo : MonoBehaviour
@@ -16,7 +17,7 @@ namespace Downhill.Cargo
         public struct Slot
         {
             public string name;
-            [Tooltip("Where the bottom of the item goes, in the car's space.")]
+            [Tooltip("Where the bottom of the item goes, on the car as modelled. On the roof only the height counts, and CargoPlaces does the rest.")]
             public Vector3 position;
             [Tooltip("The position is the item's front edge instead of its middle, so a deep one hangs off the back.")]
             public bool frontEdge;
@@ -28,7 +29,11 @@ namespace Downhill.Cargo
         {
             // Just clear of the car's colliders, so an item coming loose doesn't start inside them.
             new Slot { name = "boot", position = new Vector3(0f, 1.08f, -1.28f), frontEdge = true, holds = 9f },
-            new Slot { name = "roof", position = new Vector3(0f, 1.7f, -0.38f), holds = 6f },
+            new Slot { name = "roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
+            new Slot { name = "left of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
+            new Slot { name = "right of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
+            new Slot { name = "front left of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
+            new Slot { name = "front right of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
         };
         [Tooltip("Someone standing further back than this is at the boot, metres from the car's middle.")]
         public float backLine = -1.2f;
@@ -37,6 +42,7 @@ namespace Downhill.Cargo
         CarController car;
         CarLoad load;
         CarDamage damage;
+        CarFitter fitter;
         Vector3 velocityBefore;
 
         void Awake()
@@ -45,29 +51,76 @@ namespace Downhill.Cargo
             car = GetComponent<CarController>();
             load = GetComponent<CarLoad>();
             damage = GetComponent<CarDamage>();
+            fitter = GetComponent<CarFitter>();
         }
 
-        void OnEnable() { if (damage != null) damage.Impact += OnImpact; }
-        void OnDisable() { if (damage != null) damage.Impact -= OnImpact; }
+        void OnEnable()
+        {
+            if (damage != null) damage.Impact += OnImpact;
+            if (fitter != null) fitter.Refitted += OnRefitted;
+        }
+
+        void OnDisable()
+        {
+            if (damage != null) damage.Impact -= OnImpact;
+            if (fitter != null) fitter.Refitted -= OnRefitted;
+        }
+
+        CarBuild Build => fitter != null ? fitter.Build : default;
+        StretchMap Body => fitter != null ? fitter.Body : default;
 
         public WorldCargo At(int slot) => stowed[slot];
 
         /// <summary>At the back of the car is for its cargo, and anywhere else is for getting in.</summary>
-        public bool IsAtBack(Vector3 point) => transform.InverseTransformPoint(point).z < backLine;
+        public bool IsAtBack(Vector3 point) => transform.InverseTransformPoint(point).z < Body.Map(backLine);
 
-        /// <summary>Finds a full or an empty slot: the boot first for someone standing behind the car, and otherwise the roof.</summary>
-        public bool Find(bool full, Vector3 from, out int slot)
+        /// <summary>Finds somewhere to put an item: the boot first for someone standing behind the car, and otherwise the roof.</summary>
+        public bool FindRoom(WorldCargo cargo, Vector3 from, out int slot)
         {
             slot = 0;
-            if (!full && IsFull) return false;
+            if (IsFull) return false;
             bool back = IsAtBack(from);
             for (int i = 0; i < slots.Length; i++)
             {
-                slot = back ? i : slots.Length - 1 - i;
-                if (stowed[slot] != null == full) return true;
+                slot = back ? i : (i + 1) % slots.Length; // the boot last
+                if (stowed[slot] == null && CargoPlaces.IsOpen(slot, Build) && Fits(slot, cargo)) return true;
             }
             slot = 0;
             return false;
+        }
+
+        /// <summary>Finds something to unload, the boot first.</summary>
+        public bool FindCargo(out int slot)
+        {
+            slot = System.Array.FindIndex(stowed, c => c != null);
+            if (slot >= 0) return true;
+            slot = 0;
+            return false;
+        }
+
+        /// <summary>Whether an item clears its neighbours. A piano on one side of the roof takes up both.</summary>
+        bool Fits(int slot, WorldCargo cargo)
+        {
+            Vector3 at = StowPoint(slot, cargo), size = cargo.Box.size;
+            for (int i = 0; i < stowed.Length; i++)
+            {
+                if (stowed[i] == null) continue;
+                Vector3 apart = StowPoint(i, stowed[i]) - at, room = (stowed[i].Box.size + size) * 0.5f;
+                const float slack = 0.05f; // a bit of a squeeze is fine
+                if (Mathf.Abs(apart.x) < room.x - slack && Mathf.Abs(apart.z) < room.z - slack) return false;
+            }
+            return true;
+        }
+
+        /// <summary>The build has changed. What had its place taken away falls off, and the rest may sit elsewhere.</summary>
+        void OnRefitted()
+        {
+            for (int i = 0; i < stowed.Length; i++)
+            {
+                if (stowed[i] == null) continue;
+                if (CargoPlaces.IsOpen(i, Build)) Put(i, stowed[i]);
+                else if (car.Simulate) stowed[i].ReleaseClear(car.Velocity + Vector3.up * 2f, car.Body, car.Body.worldCenterOfMass);
+            }
         }
 
         /// <summary>Some builds have room for less than the car has places. Cargo already on stays on.</summary>
@@ -75,7 +128,7 @@ namespace Downhill.Cargo
         {
             get
             {
-                if (!TryGetComponent(out CarFitter fitter) || !fitter.IsReady) return false;
+                if (fitter == null || !fitter.IsReady) return false;
                 int count = 0;
                 foreach (var cargo in stowed) if (cargo != null) count++;
                 return count >= fitter.Stats.cargoCapacity;
@@ -86,17 +139,17 @@ namespace Downhill.Cargo
         public Vector3 StowPoint(int slot, WorldCargo cargo)
         {
             Vector3 p = slots[slot].position + Vector3.up * ModHeight(slots[slot].frontEdge);
-            if (slots[slot].frontEdge) p.z -= cargo.Box.size.z * 0.5f;
+            if (slots[slot].frontEdge) p.z = Body.Map(p.z) - cargo.Box.size.z * 0.5f;
+            else (p.x, p.z) = CargoPlaces.OnRoof(slot, Build, Body);
             return p;
         }
 
         /// <summary>Cargo goes on top of a mod that is already in its place. Heights are from the mod models.</summary>
         float ModHeight(bool boot)
         {
-            if (!TryGetComponent(out CarFitter fitter)) return 0f;
-            if (!boot) return fitter.Build.Has(ModKind.CargoRack) ? 0.2f : 0f;
-            if (fitter.Build.Has(ModKind.RocketBooster)) return 0.6f;
-            return fitter.Build.Has(ModKind.RearBallast) ? 0.37f : 0f;
+            if (!boot) return Build.Has(ModKind.CargoRack) ? 0.2f : 0f;
+            if (Build.Has(ModKind.RocketBooster)) return 0.6f;
+            return Build.Has(ModKind.RearBallast) ? 0.37f : 0f;
         }
 
         // Only WorldCargo calls these two, so that both always agree on what is where.

@@ -127,6 +127,9 @@ namespace Downhill.EditorTools
     /// <summary>Import settings for the generated models: still meshes, nothing else.</summary>
     class ModelImportSettings : AssetPostprocessor
     {
+        // Raise this when the settings change, or models that are already imported keep the old ones.
+        public override uint GetVersion() => 1;
+
         void OnPreprocessModel()
         {
             if (!assetPath.StartsWith(Models.Folder + "/")) return;
@@ -135,6 +138,7 @@ namespace Downhill.EditorTools
             importer.animationType = ModelImporterAnimationType.None;
             importer.importCameras = false;
             importer.importLights = false;
+            importer.isReadable = assetPath.StartsWith(Models.Folder + "/Vehicles/"); // BodyStretch bends them to the wheelbase
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; // the way that gives URP materials
         }
 
