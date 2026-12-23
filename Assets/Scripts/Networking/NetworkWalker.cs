@@ -1,4 +1,5 @@
 using System;
+using Downhill.Animation;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.OnFoot;
@@ -39,6 +40,7 @@ namespace Downhill.Networking
 
         readonly NetworkVariable<NetworkObjectReference> carObject = new NetworkVariable<NetworkObjectReference>();
         readonly NetworkVariable<TumbleSync> tumble = new NetworkVariable<TumbleSync>();
+        readonly NetworkVariable<ushort> emote = new NetworkVariable<ushort>(); // EmoteState.Packed
 
         readonly NetworkVariable<ushort> mount = new NetworkVariable<ushort>(); // the animal they are on: its id plus 1. Or OnSled
         readonly NetworkVariable<NetworkObjectReference> sled = new NetworkVariable<NetworkObjectReference>();
@@ -82,15 +84,28 @@ namespace Downhill.Networking
             walker.Car = boarding;
             if (target.TryGetComponent(out NetworkCar netCar)) netCar.OnFoot = walker;
             if (target.TryGetComponent(out CarPaint paint)) walker.Wear(paint);
-            if (IsOwner) gameObject.AddComponent<LocalWalkerInput>().Begin(Send);
+            if (IsOwner) gameObject.AddComponent<LocalWalkerInput>().Begin(Send, SendEmote);
         }
 
         void Update()
         {
             if (!IsSpawned) return;
             Link();
-            if (!IsServer) ShowMount();
+            if (IsServer) return;
+            ShowMount();
+            walker.Emotes.Show(emote.Value);
         }
+
+        void SendEmote(Emote chosen)
+        {
+            if (!IsSpawned) return;
+            if (IsServer) walker.RequestEmote(chosen);
+            else SubmitEmoteRpc((byte)chosen);
+        }
+
+        // RequestEmote checks what was asked for, and that it isn't too soon after the last.
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitEmoteRpc(byte chosen) => walker.RequestEmote((Emote)chosen);
 
         // Checked every frame rather than on change: someone who just joined may not have built the mountain yet.
         void ShowMount()
@@ -109,6 +124,7 @@ namespace Downhill.Networking
         void FixedUpdate()
         {
             if (!IsSpawned || !IsServer) return;
+            emote.Value = walker.Emotes.Packed;
             Vector3 v = walker.ThrownAt;
             tumble.Value = walker.Limp ? new TumbleSync { limp = true, x = v.x, y = v.y, z = v.z } : default;
             bool riding = walker.Mount is Sled && walker.Mount != null;

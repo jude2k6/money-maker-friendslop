@@ -1,4 +1,5 @@
 using System;
+using Downhill.Animation;
 using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
@@ -24,16 +25,20 @@ namespace Downhill.OnFoot
         PlayerWalker walker;
         FollowCamera chase;
         Action<WalkInputState> send;
+        Action<Emote> perform;
+        readonly EmoteWheel wheel = new EmoteWheel();
         Transform view;
         float yaw, pitch = 14f, lastLook = -10f;
         Vector3 focus;
         bool mouseFreed;
 
         /// <param name="send">Where the input goes: straight to the walker, or to the host.</param>
-        public void Begin(Action<WalkInputState> send)
+        /// <param name="perform">The same for an emote. Null for straight to the walker.</param>
+        public void Begin(Action<WalkInputState> send, Action<Emote> perform = null)
         {
             walker = GetComponent<PlayerWalker>();
             this.send = send;
+            this.perform = perform ?? walker.RequestEmote;
             chase = FollowCamera.Current;
             if (chase != null)
             {
@@ -57,6 +62,7 @@ namespace Downhill.OnFoot
             if (send == null) return;
             bool looking = UpdateMouse();
             var s = DriverControls.ReadOnFoot(looking);
+            Emoting(ref s);
 
             float turn = s.lookX * mouseDegreesPerPixel + s.stickX * stickDegreesPerSecond * Time.deltaTime;
             float tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
@@ -70,6 +76,36 @@ namespace Downhill.OnFoot
             var state = new WalkInputState { sprint = s.sprint, jumpPressed = s.jumpPressed, usePressed = s.usePressed };
             WalkMath.Heading(yaw, s.right, s.forward, out state.moveX, out state.moveZ);
             send(state);
+        }
+
+        /// <summary>The emote wheel. While it is open the mouse and right stick point at it instead of looking round.</summary>
+        void Emoting(ref OnFootControls s)
+        {
+            // A menu takes the controls away, which isn't letting go of the button.
+            if (walker.Limp || ControlsOpen || DriverControls.MenuOpen) { wheel.Close(); return; }
+            if (s.emotePressed) wheel.Open();
+            if (!wheel.IsOpen) return;
+            wheel.Point(s.lookX, s.lookY, s.stickX, s.stickY);
+            s.lookX = s.lookY = s.stickX = s.stickY = 0f;
+            int number = DriverControls.NumberPressed(EmoteRules.Choosable.Length);
+            if (number > 0) perform(wheel.Pick(EmoteRules.Choosable[number - 1]));
+            else if (!s.emoteHeld) perform(wheel.Pick(wheel.Choice));
+        }
+
+        void DrawWheel(float scale)
+        {
+            var style = new GUIStyle(GUI.skin.box) { fontSize = Mathf.RoundToInt(22f * scale), alignment = TextAnchor.MiddleCenter };
+            var middle = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            var size = new Vector2(170f, 44f) * scale;
+            var choice = wheel.Choice;
+            for (int i = 0; i < EmoteRules.Choosable.Length; i++)
+            {
+                float a = i * 2f * Mathf.PI / EmoteRules.Choosable.Length;
+                var at = middle + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * (190f * scale);
+                var emote = EmoteRules.Choosable[i];
+                style.normal.textColor = emote == choice ? Color.yellow : Color.white;
+                GUI.Box(new Rect(at - size * 0.5f, size), emote == choice ? $"> {i + 1}  {emote} <" : $"{i + 1}  {emote}", style);
+            }
         }
 
         /// <summary>Holds the mouse for looking round, unless a menu needs it or Escape has let it go.</summary>
@@ -101,6 +137,7 @@ namespace Downhill.OnFoot
 
         void OnGUI()
         {
+            if (view != null && wheel.IsOpen) DrawWheel(Mathf.Max(0.75f, Screen.height / 1080f));
             bool isHint = false;
             string prompt = view != null ? walker.Hands.Prompt(out isHint) : null;
             if (prompt == null) return;
