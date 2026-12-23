@@ -25,7 +25,7 @@ namespace Downhill.Cars
 
         public bool[] wheelDetached = new bool[WheelCount];
 
-        /// <summary>Doors, lids and bumpers knocked loose. Looks only for now: they flap about.</summary>
+        /// <summary>Doors, lids and bumpers knocked loose. They flap about, and PanelEffects says what doors and the bonnet do to the driving.</summary>
         public CarPanels loosePanels;
 
         /// <summary>Doors torn right off. They count as loose too, because that is how they go back on at a camp.</summary>

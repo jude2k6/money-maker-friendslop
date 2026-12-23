@@ -1,5 +1,5 @@
 // Tests for what the car does with its parts: the body on other wheelbases, cargo places, the winch, broken glass,
-// torn doors and the rocket.
+// torn doors, driving with loose ones and the rocket.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,6 +48,7 @@ static class CarPartsTests
         WinchPull();
         Glass();
         Doors();
+        LooseOnes();
         Rocket();
         return failures;
     }
@@ -196,6 +197,37 @@ static class CarPartsTests
         Check(Config.BrokenOff(default(CarBuild).With(ModKind.CargoRack), 1.6f, 0f, 0.7f) == ModKind.CargoRack, "the rack comes off when the car lands on it");
         var never = Config.mods.Where(m => m.mount == ModMount.BoltedIn).Aggregate(default(CarBuild), (b, m) => b.With(m.kind));
         Check(new[] { -1.9f, 0f, 1.9f }.All(z => Config.BrokenOff(never, 1.6f, z, 9f) == null) && never.ModCount == 6, "what is built into the car never does");
+    }
+
+    static void LooseOnes()
+    {
+        Console.WriteLine("Driving with a loose door or bonnet");
+        var c = PanelEffects.Config;
+        Check(PanelEffects.Swinging(CarPanels.All, CarPanels.LeftDoor, CarPanels.Bonnet) == (CarPanels.RightDoor | CarPanels.Boot | CarPanels.FrontBumper | CarPanels.RearBumper),
+            "a door that has gone, or a bonnet held down by a mod, does nothing");
+        Check(PanelEffects.Drag(c.windFrom, c.doorDrag, c) == 0f && PanelEffects.Drag(-20f, c.doorDrag, c) == 0f && PanelEffects.Drag(float.NaN, c.doorDrag, c) == 0f,
+            "nothing when slow or in reverse");
+        Check(PanelEffects.Drag(25f, c.doorDrag, c) > PanelEffects.Drag(15f, c.doorDrag, c) && PanelEffects.Drag(48f, c.doorDrag, c) == PanelEffects.Drag(c.windUpTo, c.doorDrag, c),
+            "it grows with speed, up to a limit");
+
+        // The stock car's numbers (CarTuning): engine, rolling resistance, and tyres that resist turning about the middle.
+        const float mass = 1200f, motor = 9000f, most = 30f, rolling = 0.05f, grip = 9f, axle = 1.3f;
+        float Top(float drag)
+        {
+            float v = 0f;
+            for (int i = 0; i < 50 * 120; i++) v += (motor * (1f - v / most) - v * mass * rolling - PanelEffects.Drag(v, drag, c)) / mass * 0.02f;
+            return v;
+        }
+        float top = Top(0f), slowed = Top(c.bonnetDrag);
+        Check(slowed < top * 0.95f && slowed > top * 0.8f, $"an open bonnet takes a little off the top speed ({top * 3.6f:F0} to {slowed * 3.6f:F0} km/h)");
+        float turn = PanelEffects.Drag(25f, c.doorDrag, c) * c.doorOut / (mass * grip * axle * axle) * 180f / (float)Math.PI;
+        Check(turn > 1.5f && turn < 6f, $"an open door pulls to its side, but a touch of steering holds it ({turn:F1} degrees a second at 90 km/h)");
+
+        float Bite(float speed, float gap) => CargoSnag.Bite(speed, gap, c.doorReach);
+        Check(PanelEffects.Tug(Bite(4f, 0f), c) == 0f && PanelEffects.Tug(float.NaN, c) == 0f, "creeping through trees is safe");
+        float jerk = PanelEffects.Tug(100f, c), inertia = mass * (3.9f * 3.9f + 1.8f * 1.8f) / 12f;
+        Check(jerk / mass < 0.5f && jerk * c.doorOut / inertia is > 0.1f and < 0.6f, $"the worst snag jerks the car round but never stops it ({jerk * c.doorOut / inertia * 180f / Math.PI:F0} degrees a second)");
+        Check(Bite(10f, 0f) < c.tearsDoor && Bite(20f, 0.1f) > c.tearsDoor && Bite(20f, 0.5f) < c.tearsDoor, "only passing close at speed takes the door off");
     }
 
     static void Rocket()

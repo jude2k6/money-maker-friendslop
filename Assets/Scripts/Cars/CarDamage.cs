@@ -10,7 +10,7 @@ namespace Downhill.Cars
     /// and any hit near a wheel loosens it. A hit on a fully loose wheel knocks it off, one on a loose door tears
     /// that off, and a hard one can break off a mod. Hits on the nose or roof smash the windshield.
     /// </summary>
-    [RequireComponent(typeof(CarController), typeof(Windshield))]
+    [RequireComponent(typeof(CarController), typeof(Windshield), typeof(LoosePanels))]
     public class CarDamage : MonoBehaviour
     {
         [Tooltip("Change in the car's speed from one hit, m/s, below which nothing breaks.")]

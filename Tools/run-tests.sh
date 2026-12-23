@@ -24,7 +24,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Controls/DriveMath.cs"
   "$ROOT"/Assets/Scripts/Cars/{PaintJob,RustPattern}.cs
   "$ROOT/Assets/Scripts/Animation/PlayerLook.cs"
-  "$ROOT/Assets/Scripts/Cars/CarPanels.cs"
+  "$ROOT"/Assets/Scripts/Cars/{CarPanels,PanelEffects}.cs
   "$ROOT/Assets/Scripts/Cars/CarDamageState.cs"
   "$ROOT/Assets/Scripts/Cars/CarDamageCopy.cs"
   "$ROOT/Assets/Scripts/Cars/SurfaceGrip.cs"
