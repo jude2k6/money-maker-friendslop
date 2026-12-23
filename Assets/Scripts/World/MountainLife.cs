@@ -229,7 +229,7 @@ namespace Downhill.World
             {
                 // A parked car with nobody out of it is the wreck. Empty cars can frighten animals but keep nothing going.
                 Notice(car.transform.position, car.Velocity, true, !car.Driverless && !car.parked);
-                if (car.Driverless && car.TryGetComponent(out CarBoarding boarding) && boarding.Walker != null)
+                if (car.TryGetComponent(out CarBoarding boarding) && boarding.Walker != null)
                 {
                     var walker = boarding.Walker;
                     // Animals don't run from one that is being ridden, or its whole herd would never stand still.

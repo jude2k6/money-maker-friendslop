@@ -15,6 +15,9 @@ namespace Downhill.Animation
         [Tooltip("Share of its range that a sliding part moves for each m/s^2.")]
         public float slidePerPush = 0.04f;
 
+        [Tooltip("Parts that something else moves, by the start of their names.")]
+        public string[] leaveOut = new string[0];
+
         class Part
         {
             public ModelJoint joint;
@@ -33,6 +36,7 @@ namespace Downhill.Animation
         {
             foreach (var joint in GetComponentsInChildren<ModelJoint>(true))
             {
+                if (System.Array.Exists(leaveOut, name => joint.name.StartsWith(name))) continue;
                 var renderers = joint.GetComponentsInChildren<Renderer>(true);
                 if (renderers.Length == 0) continue;
                 Bounds bounds = renderers[0].bounds;

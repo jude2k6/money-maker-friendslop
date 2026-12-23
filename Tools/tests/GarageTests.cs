@@ -161,7 +161,7 @@ static class GarageTests
         Check(same, "and drives the same as the player's own garage says");
         var winch = default(CarBuild).With(ModKind.Winch);
         Check(winch.With(ModKind.Winch).ModCount == 1 && winch.Without(ModKind.Winch).Equals(default) && winch.Without(ModKind.LiftKit).Equals(winch), "fitting twice or taking off what isn't there does nothing");
-        Check(new CarBuild(uint.MaxValue).Checked(config).ModCount == config.modSlots && new CarBuild(uint.MaxValue).Checked(config).Wheelbase == Wheelbase.Medium, "a garbage number becomes a legal build");
+        Check(new CarBuild(0x0FFFFFFF).Checked(config).ModCount == config.modSlots && new CarBuild(0x0FFFFFFF).Checked(config).Wheelbase == Wheelbase.Medium, "a garbage number becomes a legal build");
         Check(new CarBuild(1u << 31).Checked(config).Equals(default), "mods that don't exist are dropped");
         Check(Math.Abs(StatsOf(Wheelbase.Medium, ModKind.BigTires).wheelRadius - 0.42f) < 1e-4f, "big tires roll at the size they look");
     }

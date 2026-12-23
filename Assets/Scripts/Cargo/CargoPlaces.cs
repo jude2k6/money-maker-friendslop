@@ -6,7 +6,7 @@ namespace Downhill.Cargo
     /// <summary>
     /// Which places a build has for cargo and where they are: the boot, and up to five on the roof. A long car or a
     /// cargo rack makes room for a row of two in front of the first roof place, and both together for another row.
-    /// Places are numbered the same on every build, because the number is what gets synced. Plain C#, so it is tested.
+    /// Loaners have a place or two of their own. Places are numbered the same on every build, because the number is what gets synced. Plain C#, so it is tested.
     /// </summary>
     public static class CargoPlaces
     {
@@ -20,7 +20,22 @@ namespace Downhill.Cargo
 
         static int ExtraRows(CarBuild build) => (build.Wheelbase == Wheelbase.Long ? 1 : 0) + (build.Has(ModKind.CargoRack) ? 1 : 0);
 
-        public static bool IsOpen(int place, CarBuild build) => place <= Roof || place <= Roof + ExtraRows(build) * RowSize;
+        public static bool IsOpen(int place, CarBuild build) => build.Loaner is LoanerBody body ? place <= Roof && OnLoaner(place, body).name != null : place <= Roof || place <= Roof + ExtraRows(build) * RowSize;
+
+        /// <summary>
+        /// A place on a loaner: where the bottom of the item goes, up and forward of the car's middle, in metres, and
+        /// whether that is its front edge instead of its middle. No name means this loaner doesn't have it.
+        /// </summary>
+        public static (string name, float y, float z, bool frontEdge) OnLoaner(int place, LoanerBody body)
+        {
+            // Clear of the milk bottle, the golf bags and the wreath.
+            switch (body)
+            {
+                case LoanerBody.MilkFloat: return place == Boot ? ("back of the roof", 2.13f, -0.95f, true) : ("roof", 2.13f, -0.5f, false);
+                case LoanerBody.GolfCart: return place == Boot ? default : ("roof", 2.16f, -0.22f, false);
+                default: return place == Boot ? ("back of the roof", 1.78f, -1.5f, true) : ("roof", 1.78f, -0.2f, false);
+            }
+        }
 
         /// <summary>The middle of a roof place, right and forward of the car's middle, in metres.</summary>
         public static (float x, float z) OnRoof(int place, CarBuild build, StretchMap body)

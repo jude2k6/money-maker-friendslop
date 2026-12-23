@@ -16,13 +16,13 @@ namespace Downhill.Cars
         public PlayerAnimator driver;
         [Tooltip("Off for a car nobody is driving, such as the wreck.")]
         [SerializeField] bool occupied = true;
-        public float gripRadius = 0.17f;
 
         CarController car;
         CarRadio radio;
         Transform wheel, mic, pedals;
         Vector3 lastVelocity, thrown;
         float airTime;
+        float gripRadius;
         bool canSit;
 
         public bool Occupied
@@ -35,8 +35,15 @@ namespace Downhill.Cars
         {
             car = GetComponent<CarController>();
             radio = GetComponent<CarRadio>();
-            Transform seat = null;
-            foreach (var t in GetComponentsInChildren<Transform>(true))
+            if (TryGetComponent(out CarBody body)) body.Changed += FindSeat;
+            FindSeat();
+        }
+
+        void FindSeat()
+        {
+            Transform seat = wheel = mic = pedals = null;
+            gripRadius = CarBody.ShapeOf(this).grip;
+            foreach (var t in CarBody.Parts<Transform>(this))
             {
                 switch (t.name)
                 {
@@ -46,9 +53,8 @@ namespace Downhill.Cars
                     case "CBMic": mic = t; break;
                 }
             }
-            if (driver == null || seat == null || pedals == null || wheel == null) { occupied = false; Show(); return; }
-            canSit = true;
-            driver.Seat = seat;
+            canSit = driver != null && seat != null && pedals != null && wheel != null;
+            if (canSit) driver.Seat = seat;
             Show();
         }
 
@@ -56,7 +62,7 @@ namespace Downhill.Cars
 
         void Show()
         {
-            if (driver != null) driver.gameObject.SetActive(occupied);
+            if (driver != null) driver.gameObject.SetActive(occupied && canSit);
         }
 
         void LateUpdate()
@@ -73,7 +79,8 @@ namespace Downhill.Cars
 
             airTime = car.GroundedWheelCount == 0 ? airTime + dt : 0f;
             driver.Falling = airTime > 0.7f;
-            driver.Talking = radio != null && radio.IsSpeaking;
+            var voice = radio != null ? radio.AtWheel : null;
+            driver.Talking = voice != null && voice.IsSpeaking;
 
             // Hands follow the wheel only part of the way round, so the arms never tangle.
             Vector3 up = Quaternion.AngleAxis(26.6f, transform.right) * transform.up; // up the face of the wheel
@@ -81,7 +88,7 @@ namespace Downhill.Cars
             Quaternion turned = Quaternion.AngleAxis(-car.CurrentSteer * 55f, column);
             driver.leftHand = wheel.position + turned * (-transform.right * gripRadius);
             driver.rightHand = wheel.position + turned * (transform.right * gripRadius);
-            if (radio != null && radio.IsTalking && mic != null) driver.rightHand = mic.position;
+            if (voice != null && voice.IsTalking && mic != null) driver.rightHand = mic.position;
 
             // Right foot to the throttle or the brake, a little apart.
             float press = car.Input.throttle;

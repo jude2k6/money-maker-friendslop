@@ -8,8 +8,8 @@ using UnityEngine;
 namespace Downhill.OnFoot
 {
     /// <summary>
-    /// The player on this machine, on foot: reads their controls, and borrows their car's camera to look round
-    /// with. Added when they get out. The camera goes back to the car when they get in and this is destroyed.
+    /// The player on this machine, on foot: reads their controls, and borrows the car's camera to look round
+    /// with. Added when they get out. The camera goes back to a car when they get in and this is destroyed.
     /// </summary>
     [DefaultExecutionOrder(200)] // after everything has moved
     [RequireComponent(typeof(PlayerWalker))]
@@ -30,11 +30,11 @@ namespace Downhill.OnFoot
         bool mouseFreed;
 
         /// <param name="send">Where the input goes: straight to the walker, or to the host.</param>
-        public void Begin(CarController from, Action<WalkInputState> send)
+        public void Begin(Action<WalkInputState> send)
         {
             walker = GetComponent<PlayerWalker>();
             this.send = send;
-            chase = FollowCamera.Following(from.Body);
+            chase = FollowCamera.Current;
             if (chase != null)
             {
                 chase.enabled = false;

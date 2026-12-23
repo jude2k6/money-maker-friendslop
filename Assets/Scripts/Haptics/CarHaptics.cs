@@ -17,13 +17,13 @@ namespace Downhill.Haptics
     /// <item>Steady: rough ground under the wheels, sliding sideways, a loose wheel wobbling, the tow rope pulling taut, the winch, the rocket.</item>
     /// </list>
     /// Only the car you're driving rumbles. Online, crashes and the rope happen on the host,
-    /// which forwards them through <see cref="ForwardToOwner"/>. Everything else is worked
+    /// which forwards them through <see cref="ForwardToDriver"/>. Everything else is worked
     /// out on your own machine from what it can see.
     /// </summary>
     [RequireComponent(typeof(CarController))]
     public class CarHaptics : MonoBehaviour
     {
-        [Tooltip("Set by whoever drives this car on this machine (LocalCarInput, or the network owner).")]
+        [Tooltip("Set by whoever drives this car on this machine (LocalCarInput or NetworkCar).")]
         public bool locallyDriven;
 
         [Header("Bursts")]
@@ -42,10 +42,10 @@ namespace Downhill.Haptics
         public float rocket = 0.18f;
 
         /// <summary>
-        /// Host side, for a car someone else drives: send a burst to its owner. Set by NetworkCar.
+        /// Host side, for a car someone else drives: send a burst to its driver. Set by NetworkCar.
         /// Arguments: low, high, seconds.
         /// </summary>
-        public Action<float, float, float> ForwardToOwner;
+        public Action<float, float, float> ForwardToDriver;
 
         CarController car;
         CarDamage carDamage;
@@ -113,16 +113,16 @@ namespace Downhill.Haptics
 
         /// <summary>
         /// Rumble this car's driver. simulationOnly marks events that only the simulating machine
-        /// sees; those are forwarded to a remote owner.
+        /// sees; those are forwarded to a remote driver.
         /// </summary>
         public void Emit(float low, float high, float seconds, bool simulationOnly)
         {
             if (car.Driverless) return; // nobody at the wheel to feel it
             if (locallyDriven) PulseLocal(low, high, seconds);
-            else if (simulationOnly) ForwardToOwner?.Invoke(low, high, seconds);
+            else if (simulationOnly) ForwardToDriver?.Invoke(low, high, seconds);
         }
 
-        /// <summary>Owner side of a forwarded burst.</summary>
+        /// <summary>Driver's side of a forwarded burst.</summary>
         public void PulseLocal(float low, float high, float seconds)
         {
 #if ENABLE_INPUT_SYSTEM

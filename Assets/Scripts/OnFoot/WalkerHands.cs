@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Downhill.Cargo;
+using Downhill.Cars;
 using Downhill.World;
 using UnityEngine;
 
@@ -8,7 +9,7 @@ namespace Downhill.OnFoot
     /// <summary>
     /// What a player on foot does with the Use button: get in, ride an animal, or pick up, stow and put
     /// down cargo, one item at a time. The same choice makes the prompt on the player's screen and the action on the
-    /// host, so they agree. PlayerWalker adds it.
+    /// host, so they agree. Any car can be driven, but only its owner loads and unloads it. PlayerWalker adds it.
     /// </summary>
     public class WalkerHands : MonoBehaviour
     {
@@ -39,6 +40,7 @@ namespace Downhill.OnFoot
 
         BoxCollider solid;
         Animal beast; // the one Next meant by Ride
+        CarBoarding ride; // and by GetIn
 
         void Awake()
         {
@@ -77,6 +79,7 @@ namespace Downhill.OnFoot
             cargo = Held;
             slot = 0;
             beast = null;
+            ride = null;
             if (walker.Limp) return Action.None;
             if (walker.Riding) return Action.GetOff;
             var boarding = walker.Car;
@@ -103,19 +106,24 @@ namespace Downhill.OnFoot
             if (Held != null)
                 return stowage != null && stowage.FindRoom(Held, transform.position, out slot) ? Action.Stow : best == Action.Ride ? best : Action.PutDown;
 
-            if (atCar)
+            foreach (var car in CarController.All)
             {
-                var carAction = Action.GetIn;
-                if (stowage != null && stowage.IsAtBack(transform.position) && stowage.FindCargo(out slot))
+                if (!car.TryGetComponent(out CarBoarding seat) || !seat.CanReach(walker)) continue;
+                var carAction = seat.CanBoard(walker) ? Action.GetIn : Action.None;
+                WorldCargo load = null;
+                int from = 0;
+                if (seat == boarding && stowage != null && stowage.IsAtBack(transform.position) && stowage.FindCargo(out from))
                 {
                     carAction = Action.Unload;
-                    cargo = stowage.At(slot);
+                    load = stowage.At(from);
                 }
+                if (carAction == Action.None) continue;
                 float carRank = float.MaxValue;
-                boarding.GetComponentsInChildren(found);
+                car.GetComponentsInChildren(found);
                 foreach (var c in found)
                     if (c.enabled && !c.isTrigger) carRank = Mathf.Min(carRank, Rank(c, out _));
-                if (best == Action.None || carRank < rank) { best = carAction; rank = carRank; }
+                if (best != Action.None && carRank >= rank) continue;
+                (best, rank, cargo, slot, ride) = (carAction, carRank, load, from, seat);
             }
             foreach (var other in WorldCargo.All)
             {
@@ -140,12 +148,12 @@ namespace Downhill.OnFoot
             return CarryMath.Rank(gap, gap > 0.01f ? Vector3.Dot(to / gap, transform.forward) : 1f);
         }
 
-        /// <summary>Does it. True if they got in the car, which removes them, or on an animal.</summary>
+        /// <summary>Does it. True if they got in a car, which removes them, or on an animal.</summary>
         public bool Use()
         {
             switch (Next(out var cargo, out int slot))
             {
-                case Action.GetIn: walker.Car.GetIn(); return true;
+                case Action.GetIn: return ride.GetIn(walker);
                 case Action.PickUp:
                 case Action.Unload: cargo.PutInHands(this); break;
                 case Action.Stow: cargo.PutOnCar(walker.Car.GetComponent<CarCargo>(), slot); break;
@@ -194,10 +202,10 @@ namespace Downhill.OnFoot
         {
             switch (Next(out var cargo, out int slot))
             {
-                case Action.GetIn: return "get in";
+                case Action.GetIn: return ride != walker.Car ? "drive this car" : ride.Car.Driverless ? "get in" : "take the wheel back";
                 case Action.PickUp: return "pick up " + cargo.Describe();
                 case Action.Unload: return "unload " + cargo.Describe();
-                case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().slots[slot].name;
+                case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().NameOf(slot);
                 case Action.PutDown: return "put down " + cargo.Describe();
                 case Action.Ride: return "ride the " + beast.Kind.ToString().ToLowerInvariant();
                 case Action.GetOff: return "get off";

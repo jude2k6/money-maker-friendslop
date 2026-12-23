@@ -149,6 +149,7 @@ namespace Downhill.Debugging
             GUI.DragWindow();
         }
 
+        static readonly string[] Bodies = { "Own car", "Milk float", "Golf cart", "Hearse" }; // in LoanerBody order
         CarController buildCar;
 
         void BuildSection()
@@ -168,6 +169,21 @@ namespace Downhill.Debugging
             if (GUILayout.Button($"Car {index + 1} of {cars.Count}: {buildCar.name}  (next)")) buildCar = cars[(index + 1) % cars.Count];
 
             CarBuild build = fitter.Build;
+            // A loaner can't be changed, so for one of those this is all there is.
+            int its = build.Loaner is LoanerBody loaner ? (int)loaner + 1 : 0, picked = GUILayout.Toolbar(its, Bodies);
+            if (picked != its) fitter.Build = build = picked == 0 ? default : CarBuild.Of((LoanerBody)(picked - 1));
+            if (its == 0 && picked == 0) PickMods(fitter, build); // never more buttons than this frame was laid out for
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Smash glass")) CarDebugHud.SmashWindshield(buildCar);
+            if (GUILayout.Button("Tear off door")) CarDebugHud.TearOffDoor(buildCar);
+            if (GUILayout.Button("Lose a mod")) CarDebugHud.BreakOffMod(buildCar);
+            if (GUILayout.Button("Repair")) CarDebugHud.Repair(buildCar);
+            GUILayout.EndHorizontal();
+        }
+
+        static void PickMods(CarFitter fitter, CarBuild build)
+        {
             build.Wheelbase = (Wheelbase)GUILayout.Toolbar((int)build.Wheelbase, Enum.GetNames(typeof(Wheelbase)));
             bool full = build.ModCount >= CarFitter.Config.modSlots;
             foreach (var mod in CarFitter.Config.mods)
@@ -179,13 +195,6 @@ namespace Downhill.Debugging
             GUI.enabled = true;
             if (GUILayout.Button("Back to stock")) build = default;
             fitter.Build = build;
-
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Smash glass")) CarDebugHud.SmashWindshield(buildCar);
-            if (GUILayout.Button("Tear off door")) CarDebugHud.TearOffDoor(buildCar);
-            if (GUILayout.Button("Lose a mod")) CarDebugHud.BreakOffMod(buildCar);
-            if (GUILayout.Button("Repair")) CarDebugHud.Repair(buildCar);
-            GUILayout.EndHorizontal();
         }
 
         static void TestRumble(float low, float high)

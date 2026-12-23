@@ -79,11 +79,11 @@ namespace Downhill.Rules.Run
             return g.hasLoaner ? g.loanerDamage : g.damage;
         }
 
-        /// <summary>What is fitted to that car. A loaner has no mod slots, so it counts as stock.</summary>
+        /// <summary>That car's body and what is fitted to it. A loaner has no mod slots.</summary>
         public CarBuild BuildInWorld(int playerId)
         {
             var g = garages[playerId];
-            return g.hasLoaner ? default : CarBuild.Of(g);
+            return g.hasLoaner ? CarBuild.Of(g.loanerBody) : CarBuild.Of(g);
         }
 
         /// <summary>Whether someone with this id could come in now. New players have to wait for the garage.</summary>

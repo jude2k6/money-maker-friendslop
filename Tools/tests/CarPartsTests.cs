@@ -44,6 +44,7 @@ static class CarPartsTests
     {
         Wheelbases();
         Places();
+        LoanerBodies();
         WinchPull();
         Glass();
         Doors();
@@ -99,6 +100,37 @@ static class CarPartsTests
         Check(CargoPlaces.OnRoof(CargoPlaces.Roof, stock, Body(Wheelbase.Medium)) == (0f, -0.38f), "the stock car's roof place is in the middle");
         var hauler = new CarBuild { Wheelbase = Wheelbase.Long }.With(ModKind.CargoRack);
         Check(Enumerable.Range(0, CargoPlaces.Count).All(p => CargoPlaces.IsOpen(p, hauler)) && !CargoPlaces.IsOpen(2, stock), "a long car with a rack opens them all, and the stock car only two");
+    }
+
+    static void LoanerBodies()
+    {
+        Console.WriteLine("Loaner bodies");
+        var stock = new CarBuildStats();
+        var bodies = (LoanerBody[])Enum.GetValues(typeof(LoanerBody));
+        bool packs = true, axles = true, whole = true, places = true, clear = true, fits = true;
+        foreach (var body in bodies)
+        {
+            var build = CarBuild.Of(body);
+            var stats = Config.Stats(build, stock);
+            var shape = BodyShape.Of(build);
+            packs &= build.Loaner == body && build.ModCount == 0 && build.Wheelbase == Wheelbase.Medium && build.Checked(Config).Equals(build)
+                && build.With(ModKind.Winch).Checked(Config).Equals(build);
+            axles &= Near(stats.wheelbase, 2f * shape.axle);
+            whole &= shape != BodyShape.Own && shape.panels == CarPanels.None && shape.frontHitch > shape.boxes[0].Front && shape.rearHitch < shape.boxes[0].Back;
+            var open = Enumerable.Range(0, CargoPlaces.Count).Where(p => CargoPlaces.IsOpen(p, build)).Select(p => CargoPlaces.OnLoaner(p, body)).ToList();
+            places &= open.Count == stats.cargoCapacity;
+            float top = shape.boxes.Max(b => b.Top);
+            clear &= open.All(p => p.name != null && p.y > top && p.y < top + 0.1f);
+            // Two crates, one behind the other.
+            if (open.Count == 2) fits &= open[0].frontEdge && open[1].z - 0.42f > open[0].z;
+        }
+        Check(packs, "each one survives being packed, and can't have mods");
+        Check(axles, "the wheels go where the models have them");
+        Check(whole, "ropes tie on clear of the colliders, and no panel can come loose");
+        Check(places && clear && fits, "cargo has a place for all each may carry, just above the roof and clear of the rest");
+        Check(new CarBuild(0xF0000000).Checked(Config).packed == 0 && default(CarBuild).Loaner == null && BodyShape.Of(default(CarBuild)) == BodyShape.Own,
+            "a body that doesn't exist is the stock car");
+        Check(Near(stock.wheelbase, 2f * BodyShape.Own.axle), "and the stock car's wheels are where its model has them");
     }
 
     static void WinchPull()

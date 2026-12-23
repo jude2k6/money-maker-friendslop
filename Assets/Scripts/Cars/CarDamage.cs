@@ -90,7 +90,7 @@ namespace Downhill.Cars
             var torn = CarPanelHits.TornOff(local.x, local.z, severity, d.loosePanels);
             if (animator != null) torn &= ~animator.HeldShut;
             TearOff(torn);
-            d.loosePanels |= CarPanelHits.Sprung(local.x, local.z, severity);
+            d.loosePanels |= CarPanelHits.Sprung(local.x, local.z, severity) & CarBody.ShapeOf(this).panels;
             d.windshield = Mathf.Clamp01(d.windshield + CarPanelHits.Windshield(local.y, local.z, severity));
             if (fitter != null && CarFitter.Config.BrokenOff(fitter.Build, local.y, local.z, severity) is ModKind mod) fitter.BreakOff(mod);
 
@@ -101,7 +101,7 @@ namespace Downhill.Cars
         public void TearOff(CarPanels doors)
         {
             var d = car.damage;
-            doors &= CarPanels.Doors & ~d.tornPanels;
+            doors &= CarPanels.Doors & ~d.tornPanels & CarBody.ShapeOf(this).panels;
             if (doors == CarPanels.None) return;
             d.tornPanels |= doors;
             d.loosePanels |= doors;

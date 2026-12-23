@@ -17,6 +17,10 @@ namespace Downhill.Cars
     /// anything written straight to the car.
     /// </para>
     /// Every machine fits the build, but on network clients only the looks matter.
+    /// <para>
+    /// A loaner is a build with another body, which CarBody swaps in. Its wheels and hitches go where BodyShape says,
+    /// and it is never stretched.
+    /// </para>
     /// </summary>
     [RequireComponent(typeof(CarController), typeof(RocketMisfire), typeof(RocketEffects))]
     [RequireComponent(typeof(Winch))]
@@ -37,7 +41,7 @@ namespace Downhill.Cars
         [Tooltip("Hidden while big tires are fitted.")]
         public GameObject[] stockWheels = new GameObject[0];
 
-        [Tooltip("Where the cabin ends on the body's model, behind the doors. Another wheelbase mostly changes what is behind this.")]
+        [Tooltip("Where the cabin ends on the player's own body, behind the doors. Another wheelbase mostly changes what is behind this.")]
         public float behindDoors = -0.35f;
 
         /// <summary>False until Awake has read the stock numbers, and always false on a prefab.</summary>
@@ -57,6 +61,7 @@ namespace Downhill.Cars
         CarController car;
         CarDamage damage;
         CarLoad load;
+        CarBody body;
         CarBuild build, lost;
         BodyStretch stretch;
 
@@ -88,6 +93,7 @@ namespace Downhill.Cars
             car = GetComponent<CarController>();
             damage = GetComponent<CarDamage>();
             load = GetComponent<CarLoad>();
+            body = GetComponent<CarBody>();
 
             stockTuning = CarTuning.Read(car);
             for (int i = 0; i < stockWheelZ.Length; i++) stockWheelZ[i] = car.wheels[i].localPosition.z;
@@ -107,8 +113,9 @@ namespace Downhill.Cars
                 for (int i = 0; i < springs.Length; i++)
                     if (joint.name == "Spring_" + car.wheels[i].name) springs[i] = joint;
 
-            // The wheels follow the axles, and the driver follows the seat.
-            var leaveOut = new HashSet<Transform>();
+            // The wheels follow the axles, the driver follows the seat, and loaners only come in one size.
+            var leaveOut = new HashSet<Transform> { car.frontHitch, car.rearHitch };
+            if (body != null) foreach (var loaner in body.loaners) if (loaner != null) leaveOut.Add(loaner.transform);
             foreach (var wheel in car.wheels) leaveOut.Add(wheel.visual);
             if (TryGetComponent(out CarDriver seat) && seat.driver != null) leaveOut.Add(seat.driver.transform);
             stretch = new BodyStretch(transform, leaveOut);
@@ -134,9 +141,15 @@ namespace Downhill.Cars
             car.wheelRadius = Stats.wheelRadius;
             car.looseSurfaceGrip = Stats.looseSurfaceGrip;
             car.rolloverResistance = Stats.rolloverResistance;
-            Body = new StretchMap(stockWheelZ[0], stockWheelZ[2], Stats.wheelbase / stock.wheelbase, behindDoors);
-            for (int i = 0; i < stockWheelZ.Length; i++) car.wheels[i].localPosition.z = Body.Map(stockWheelZ[i]);
+            bool swapped = body != null && body.Show(build.Loaner);
+            var shape = BodyShape.Of(build);
+            Body = build.Loaner != null ? default : new StretchMap(stockWheelZ[0], stockWheelZ[2], Stats.wheelbase / stock.wheelbase, behindDoors);
+            for (int i = 0; i < stockWheelZ.Length; i++)
+                car.wheels[i].localPosition.z = build.Loaner == null ? Body.Map(stockWheelZ[i]) : i < 2 ? shape.axle : -shape.axle;
             stretch.Apply(Body);
+            if (car.frontHitch != null) car.frontHitch.localPosition = new Vector3(0f, BodyShape.HitchHeight, Body.Map(shape.frontHitch));
+            if (car.rearHitch != null) car.rearHitch.localPosition = new Vector3(0f, BodyShape.HitchHeight, Body.Map(shape.rearHitch));
+            if (swapped) OnSwapped();
 
             if (damage != null)
             {
@@ -147,6 +160,16 @@ namespace Downhill.Cars
             GetComponent<RocketMisfire>().enabled = (Stats.quirks & CarQuirks.RocketMisfires) != 0;
             ShowMods();
             Refitted?.Invoke();
+        }
+
+        /// <summary>The car has become another one, where it stands.</summary>
+        void OnSwapped()
+        {
+            if (load != null) load.Remeasure();
+            if (!car.Simulate || car.Body == null) return; // still waking up
+            TowRope.DetachAll(car); // tied to a hitch that has moved
+            GetComponent<Winch>().Release();
+            car.Body.position += Vector3.up * 0.3f; // the new body may be longer or lower than the ground here allows
         }
 
         /// <summary>

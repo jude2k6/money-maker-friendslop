@@ -50,7 +50,16 @@ namespace Downhill.Cars
         void Awake()
         {
             car = GetComponent<CarController>();
-            foreach (var joint in GetComponentsInChildren<ModelJoint>(true))
+            if (TryGetComponent(out CarBody body)) body.Changed += () => { FindParts(); SettlePanels(); };
+            FindParts();
+        }
+
+        void FindParts()
+        {
+            steeringWheel = null;
+            panels.Clear();
+            System.Array.Clear(aerial, 0, aerial.Length);
+            foreach (var joint in CarBody.Parts<ModelJoint>(this))
             {
                 switch (joint.name)
                 {
@@ -73,6 +82,7 @@ namespace Downhill.Cars
         {
             if (joint.axes.Length == 0) return;
             var axis = joint.axes[0];
+            joint.Set(0f); // it may have been open when the car last had this body
             panels.Add(new Panel
             {
                 joint = joint, flag = flag, outward = outward, along = along, wind = wind,
@@ -84,7 +94,12 @@ namespace Downhill.Cars
         {
             lastVelocity = car.Velocity;
             lastRotation = transform.rotation;
-            // Already loose when we first see it (the wreck, or a car that crashed before we joined): no bang.
+            SettlePanels();
+        }
+
+        /// <summary>Already loose when we first see it (the wreck, or a car that crashed before we joined): no bang.</summary>
+        void SettlePanels()
+        {
             foreach (var p in panels) p.loose = IsLoose(p);
         }
 

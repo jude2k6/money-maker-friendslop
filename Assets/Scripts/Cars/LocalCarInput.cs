@@ -27,7 +27,7 @@ namespace Downhill.Cars
         {
             if (TryGetComponent(out CarPaint paint)) paint.Claim();
             if (TryGetComponent(out boarding))
-                boarding.GotOut += w => w.gameObject.AddComponent<LocalWalkerInput>().Begin(car, w.SetInput);
+                boarding.GotOut += w => w.gameObject.AddComponent<LocalWalkerInput>().Begin(w.SetInput);
         }
 
         void Update()

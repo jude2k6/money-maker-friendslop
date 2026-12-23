@@ -28,7 +28,15 @@ namespace Downhill.Cars
         {
             car = GetComponent<CarController>();
             useGUILayout = false;
-            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            if (TryGetComponent(out CarBody body)) body.Changed += FindGlass;
+            FindGlass();
+        }
+
+        void FindGlass()
+        {
+            glass = null;
+            shown = -1f; // this glass may show an earlier crash
+            foreach (var r in CarBody.Parts<Renderer>(this))
             {
                 if (r.name != "Windshield") continue;
                 int i = System.Array.FindIndex(r.sharedMaterials, m => m != null && m.name.StartsWith("Glass"));

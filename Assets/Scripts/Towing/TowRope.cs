@@ -163,6 +163,13 @@ namespace Downhill.Towing
             ClearState();
         }
 
+        /// <summary>Lets go of every rope tied to this car, its own and other cars'.</summary>
+        public static void DetachAll(CarController car)
+        {
+            foreach (var other in CarController.All)
+                if (other.TryGetComponent(out TowRope rope) && rope.IsAttached && (other == car || rope.Towed == car)) rope.Detach();
+        }
+
         void ClearState()
         {
             joint = null;
