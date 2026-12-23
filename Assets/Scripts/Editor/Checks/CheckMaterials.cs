@@ -111,7 +111,7 @@ namespace Downhill.EditorTools.Checks
             var used = BuildMaterials();
             var needs = new[] { (Transparent, "see-through glass"), (Premultiplied, "shiny glass"), (Emission, "glowing lamps and the rocket's flame") };
             report.Judge("The scenes in the build use materials that ask it to keep glass and glowing lamps", used.Count,
-                needs.Where(n => !used.Any(m => m.IsKeywordEnabled(n.Item1))).Select(n => $"nothing asks for {n.Item2} ({n.Item1})").ToList(), CheckFiles.BuildScenes + ", and " + Reimport);
+                needs.Where(n => !used.Any(m => m.shader != null && m.shader.name == RenderPipelineSetup.LitShader && m.IsKeywordEnabled(n.Item1))).Select(n => $"nothing asks for {n.Item2} ({n.Item1})").ToList(), CheckFiles.BuildScenes + ", and " + Reimport);
 
             // Fog. The settings of a scene that isn't open can only be read from its file.
             using var graphics = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
@@ -150,6 +150,15 @@ namespace Downhill.EditorTools.Checks
             else foreach (string other in new[] { "AddPassShader", "BaseMapShader", "BaseMapGenShader" }) if (terrain.GetDependency(other) == null) ground.Add($"the terrain shader has no {other}");
             if (!AssetDatabase.GetDependencies(scenes.ToArray(), true).Contains(CheckFiles.Catalogue)) ground.Add("no scene in the build has the catalogue");
             report.Judge("The terrain's shaders go into the build with the catalogue", 1, ground, "Run Downhill > Build Mountain Scene");
+
+            var storm = catalogue.stormMaterial;
+            var clear = new List<string>();
+            if (storm == null) clear.Add("the catalogue has no storm material, so the storm would only be fog, light and wind");
+            else if (storm.shader == null || storm.shader.name != RenderPipelineSetup.ParticleShader) clear.Add("it doesn't have URP's particle shader");
+            else if (!storm.IsKeywordEnabled(Transparent) || storm.GetFloat("_Surface") != 1f || storm.GetFloat("_ZWrite") != 0f || storm.renderQueue < (int)RenderQueue.Transparent
+                || storm.GetFloat("_DstBlend") != (float)BlendMode.OneMinusSrcAlpha) clear.Add("it is set up as solid");
+            report.Judge("The storm's material is see-through, and in the catalogue for a build to keep", 1, clear,
+                (storm == null ? "Run" : $"Delete {AssetDatabase.GetAssetPath(storm)} and run") + " Downhill > Build Mountain Scene");
 
             var missing = new List<string>();
             if (catalogue.Problem() is string problem) missing.Add(problem);

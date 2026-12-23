@@ -23,7 +23,7 @@ namespace Downhill.EditorTools.Checks
     static class CheckFiles
     {
         internal const string NetTest = "Assets/Scenes/NetTest.unity", TowTest = "Assets/Scenes/TowTest.unity", MountainTest = "Assets/Scenes/MountainTest.unity";
-        internal const string Car = "Assets/Prefabs/JunkCar.prefab", NetCar = "Assets/Prefabs/JunkCarNet.prefab", Catalogue = "Assets/Generated/MountainCatalogue.asset";
+        internal const string Car = "Assets/Prefabs/JunkCar.prefab", NetCar = "Assets/Prefabs/JunkCarNet.prefab", Run = "Assets/Prefabs/RunNet.prefab", Catalogue = "Assets/Generated/MountainCatalogue.asset";
         internal const string BuildScenes = "Run Downhill > Build Test Scenes, then Downhill > Build Mountain Scene";
         const string Editor = "Assets/Scripts/Editor/";
 
@@ -36,7 +36,7 @@ namespace Downhill.EditorTools.Checks
                 yield return $"Assets/Prefabs/{name}.prefab";
                 yield return $"Assets/Prefabs/{name}Net.prefab";
             }
-            yield return "Assets/Prefabs/RunNet.prefab";
+            yield return Run;
         }
 
         static readonly string[] ScenePaths = { NetTest, TowTest, MountainTest };
@@ -98,6 +98,15 @@ namespace Downhill.EditorTools.Checks
                     "Run Downhill > Build Test Scenes. If it stays, a model is missing: see Tools/build-models.sh");
             }
 
+            var run = AssetDatabase.LoadAssetAtPath<GameObject>(Run);
+            if (run == null) report.Skip("The run prefab's parts", "there is no such prefab", BuildScenes);
+            else
+            {
+                var without = new[] { typeof(NetworkRun), typeof(NetworkMountain), typeof(NetworkMountainLife), typeof(NetworkCrashReplay) }
+                    .Where(t => run.GetComponent(t) == null).Select(t => "no " + t.Name).ToList();
+                report.Judge("The run prefab has the run, its mountain, what lives on it and the crash replay", 1, without, "Run Downhill > Build Test Scenes");
+            }
+
             var wrong = new List<string>();
             int parts = 0;
             foreach (var prefab in prefabs)
@@ -157,6 +166,7 @@ namespace Downhill.EditorTools.Checks
             }
             else wrong.Add("no CarController");
             Need(prefab.TryGetComponent(out CarCargo cargo) && cargo.slots.Length == CargoPlaces.Count, $"it doesn't have {CargoPlaces.Count} places for cargo");
+            Need(prefab.TryGetComponent(out LoosePanels _), "no LoosePanels, so loose doors and bonnets do nothing");
             Need(prefab.TryGetComponent(out CarDriver driver) && driver.driver != null, "nobody is in the driver's seat");
             return wrong;
         }

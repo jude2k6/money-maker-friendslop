@@ -49,7 +49,7 @@ namespace Downhill.EditorTools.Checks
         static CheckReport report;
         static readonly Stack<IEnumerator> steps = new Stack<IEnumerator>();
         static readonly List<string> errors = new List<string>();
-        static int part, lastFrame;
+        static int part, lastFrame, played; // played: frames that this part has had
         static float volume;
         static bool started;
 
@@ -164,7 +164,7 @@ namespace Downhill.EditorTools.Checks
             if (steps.Count > 0)
             {
                 Step();
-                if (steps.Count > 0) return;
+                if (steps.Count > 0) { played++; return; }
                 NoErrors();
             }
             if (++part >= Parts.Length)
@@ -174,6 +174,7 @@ namespace Downhill.EditorTools.Checks
                 return;
             }
             report.Area = Parts[part].area;
+            played = 0;
             try { steps.Push(Parts[part].run()); }
             catch (Exception e) { report.Broke(e); }
         }
@@ -206,7 +207,7 @@ namespace Downhill.EditorTools.Checks
 
         static void NoErrors()
         {
-            report.Judge("Nothing logged an error", 1, errors.ToList(), "The full messages are in the console");
+            report.Judge("Nothing logged an error", played, errors.ToList(), "The full messages are in the console");
             errors.Clear();
         }
 
