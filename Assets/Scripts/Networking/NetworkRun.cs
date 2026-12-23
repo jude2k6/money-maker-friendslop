@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Downhill.Cars;
 using Downhill.Debugging;
+using Downhill.Menus;
 using Downhill.OnFoot;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
@@ -57,8 +58,9 @@ namespace Downhill.Networking
         /// <summary>The run, or null before one starts. On clients this is a copy that is replaced on every change, so don't keep hold of it.</summary>
         public TeamRun Run { get; private set; }
 
-        /// <summary>The host's answer to this machine's last request.</summary>
+        /// <summary>The host's answer to one of this machine's requests. LastAnswered says which kind it was.</summary>
         public event Action<GarageResult> Answered;
+        public RunRequestKind LastAnswered { get; private set; }
 
         // Raised on every machine. Someone who joins isn't told about what happened before.
         /// <summary>Something in the run is different. Read it all again from Run.</summary>
@@ -85,6 +87,7 @@ namespace Downhill.Networking
         {
             mountain = GetComponent<NetworkMountain>();
             gameObject.AddComponent<RunPanel>().run = this;
+            gameObject.AddComponent<RunScreens>().run = this;
             if (IsServer) return;
             sync.OnValueChanged += OnSync;
             stageClock.OnValueChanged += OnClock;
@@ -141,11 +144,15 @@ namespace Downhill.Networking
             var result = GarageResult.InvalidRequest;
             if (Run != null)
                 Change(() => (result = Run.Handle(Roster.PlayerOf(client), new RunRequest { kind = (RunRequestKind)kind, target = target, a = a, b = b })) == GarageResult.Ok);
-            AnswerRpc((byte)result, RpcTarget.Single(client, RpcTargetUse.Temp));
+            AnswerRpc(kind, (byte)result, RpcTarget.Single(client, RpcTargetUse.Temp));
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        void AnswerRpc(byte result, RpcParams rpc) => Answered?.Invoke((GarageResult)result);
+        void AnswerRpc(byte kind, byte result, RpcParams rpc)
+        {
+            LastAnswered = (RunRequestKind)kind;
+            Answered?.Invoke((GarageResult)result);
+        }
 
         // ---------- Host ----------
 
@@ -207,7 +214,18 @@ namespace Downhill.Networking
         }
 
         /// <summary>Sets off for the next stop, once the next stage is there to drive on.</summary>
-        public bool LeaveCamp() => Run != null && (!onMountain || mountain.StagesReady > Run.state.stop) && Change(Run.TryLeaveCamp);
+        public bool LeaveCamp() => Run != null && NextStageReady && Change(Run.TryLeaveCamp);
+
+        /// <summary>On the host: there is a stage to set off on.</summary>
+        public bool NextStageReady => Run != null && (!onMountain || mountain.StagesReady > Run.state.stop);
+
+        /// <summary>
+        /// On the host: players whose own machine is still building the next stage. LeaveCamp doesn't wait for them,
+        /// as one stuck machine would hold everyone up. They get a notice instead of a view until it's there.
+        /// </summary>
+        public IEnumerable<int> StillBuilding => Run == null || mountain == null || !(onMountain || Preparing)
+            ? Enumerable.Empty<int>()
+            : mountain.Behind(Preparing ? 1 : Run.state.stop + 1).Select(c => Roster.PlayerOf(c)).Where(id => id != PlayerRoster.Nobody);
 
         /// <summary>To the quota check without whoever is still on the last stage. When to offer it is up to the caller.</summary>
         public bool FinishWithoutStragglers() => Run != null && Change(Run.TryFinishWithoutStragglers);

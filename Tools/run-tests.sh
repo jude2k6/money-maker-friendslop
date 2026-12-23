@@ -36,6 +36,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/OnFoot/CarryMath.cs"
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
+  "$ROOT/Assets/Scripts/Menus/MenuFocus.cs"
 )
 # Unity-free, and built on Rules/Mountain, so they are tested with it.
 WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps,WeatherMath,TruckRoute,SlideClock,AnimalMind,LifeCodec,LifeSounds,GroundPaint}.cs)

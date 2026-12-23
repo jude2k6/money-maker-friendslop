@@ -83,6 +83,7 @@ namespace Downhill.Controls
             new DriveActionDef("Talk", "Talk: CB, or voice on foot", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Use", "Get out / in", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Sprint", "Sprint on foot", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Menu", "Garage, cargo board and crew", required: false, InputActionType.Button, "Button"),
         };
 
         public static IEnumerable<ActionRule> Rules
@@ -96,7 +97,7 @@ namespace Downhill.Controls
         public readonly string id;
         public readonly InputActionAsset asset;
         public readonly InputActionMap map;
-        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use, sprint;
+        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use, sprint, menu;
 
         /// <summary>True while an interactive rebind on this profile is listening, so reads don't re-enable it.</summary>
         public bool rebinding;
@@ -132,6 +133,7 @@ namespace Downhill.Controls
             talk = Add("Talk");
             use = Add("Use");
             sprint = Add("Sprint");
+            menu = Add("Menu");
 
             foreach (var k in keyboards)
             {
@@ -150,6 +152,8 @@ namespace Downhill.Controls
                 Bind(sprint, kb, k.sprint, KeyboardGroup);
             }
 
+            Bind(menu, "kb", "<Keyboard>/tab", KeyboardGroup); // not driving, so one key does for both sets
+
             // Gamepad (Xbox names; PlayStation and Switch pads use the same positions). Triggers and
             // stick already have Unity's default deadzones; the stick also gets the steering curve.
             Bind(throttle, "pad", "<Gamepad>/rightTrigger", GamepadGroup);
@@ -163,6 +167,7 @@ namespace Downhill.Controls
             Bind(talk, "pad", "<Gamepad>/leftShoulder", GamepadGroup);
             Bind(use, "pad", "<Gamepad>/buttonEast", GamepadGroup);
             Bind(sprint, "pad", "<Gamepad>/leftStickPress", GamepadGroup);
+            Bind(menu, "pad", "<Gamepad>/select", GamepadGroup);
         }
 
         static void Bind(InputAction action, string slot, string path, string group, string processors = null)
@@ -224,6 +229,14 @@ namespace Downhill.Controls
                 talk = talk.IsPressed(),
                 usePressed = use.WasPressedThisFrame(),
             };
+        }
+
+        public bool MenuPressed(Gamepad pad)
+        {
+            UseDevices(pad);
+            if (rebinding) return false;
+            if (!asset.enabled) asset.Enable();
+            return menu.WasPressedThisFrame();
         }
 
         public bool TalkHeld(Gamepad pad)
@@ -334,7 +347,7 @@ namespace Downhill.Controls
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
             $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright, " +
-            $"{Display(lights, family)} lights, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot";
+            $"{Display(lights, family)} lights, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board";
     }
 }
 #endif
