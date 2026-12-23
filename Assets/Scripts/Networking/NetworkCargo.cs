@@ -58,17 +58,19 @@ namespace Downhill.Networking
         public struct ItemSync : INetworkSerializable, IEquatable<ItemSync>
         {
             public int id, value, destination;
+            public bool uncrated;
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
             {
                 s.SerializeValue(ref id);
                 s.SerializeValue(ref value);
                 s.SerializeValue(ref destination);
+                s.SerializeValue(ref uncrated);
             }
 
-            public bool Equals(ItemSync o) => id == o.id && value == o.value && destination == o.destination;
+            public bool Equals(ItemSync o) => id == o.id && value == o.value && destination == o.destination && uncrated == o.uncrated;
             public override bool Equals(object obj) => obj is ItemSync o && Equals(o);
-            public override int GetHashCode() => HashCode.Combine(id, value, destination);
+            public override int GetHashCode() => HashCode.Combine(id, value, destination, uncrated);
         }
 
         readonly NetworkVariable<ItemSync> item = new NetworkVariable<ItemSync>();
@@ -84,7 +86,7 @@ namespace Downhill.Networking
         {
             if (IsServer) // before the spawn goes out, so joiners start with the truth
             {
-                item.Value = new ItemSync { id = cargo.item.id, value = cargo.item.value, destination = cargo.item.destinationStop };
+                item.Value = new ItemSync { id = cargo.item.id, value = cargo.item.value, destination = cargo.item.destinationStop, uncrated = cargo.item.uncrated };
                 Publish();
                 return;
             }
@@ -92,6 +94,7 @@ namespace Downhill.Networking
             cargo.item.id = item.Value.id;
             cargo.item.value = item.Value.value;
             cargo.item.destinationStop = item.Value.destination;
+            cargo.item.uncrated = item.Value.uncrated;
             Show();
         }
 

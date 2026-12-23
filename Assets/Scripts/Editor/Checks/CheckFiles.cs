@@ -27,7 +27,7 @@ namespace Downhill.EditorTools.Checks
         internal const string BuildScenes = "Run Downhill > Build Test Scenes, then Downhill > Build Mountain Scene";
         const string Editor = "Assets/Scripts/Editor/";
 
-        internal static readonly string[] CargoModels = { "Crate", "China", "Fridge", "WeddingCake", "Piano", "Log", "Sofa" };
+        internal static readonly string[] CargoModels = { "Crate", "China", "Fridge", "WeddingCake", "Piano", "PigCrate", "Log", "Sofa" };
 
         static IEnumerable<string> PrefabPaths()
         {

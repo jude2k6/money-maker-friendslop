@@ -14,7 +14,7 @@ namespace Downhill.OnFoot
     /// </summary>
     public class WalkerHands : MonoBehaviour
     {
-        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff, Strap, Unstrap, BringCar, Take, Strip, FitSpare, GrabRope, LetGoOfRope }
+        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff, Strap, Unstrap, BringCar, Take, Strip, FitSpare, GrabRope, LetGoOfRope, Catch }
 
         [Tooltip("How far away cargo can be picked up from, metres.")]
         public float reach = 1.2f;
@@ -40,10 +40,11 @@ namespace Downhill.OnFoot
         PlayerWalker walker;
 
         BoxCollider solid;
-        // What Next meant, by GetIn, Ride, Take, Strip and GrabRope.
+        // What Next meant, by GetIn, Ride, Take, Strip, GrabRope and Catch.
         CarBoarding seat;
         Ridable ride;
         LoosePart part;
+        int quarry;
         CarController other;
         string what;
 
@@ -103,15 +104,18 @@ namespace Downhill.OnFoot
             float rank = float.MaxValue;
             foreach (var animal in Animal.All)
             {
-                if (animal.Rider != null || animal.Dazed || (animal.transform.position - transform.position).sqrMagnitude > 16f) continue;
+                bool escaped = animal.CargoId != 0;
+                if (escaped ? Held != null || Salvage == null || !Salvage.CanCatch(walker, animal.CargoId) : animal.Rider != null || animal.Dazed) continue;
+                if ((animal.transform.position - transform.position).sqrMagnitude > 16f) continue;
                 foreach (var shape in animal.Shapes)
                 {
                     float r = Rank(shape, out float gap);
                     // With full arms the button usually means putting it down, so only an animal right in front counts.
                     if (gap > reach || r >= rank || Held != null && r > gap - 0.2f) continue;
                     rank = r;
-                    best = Action.Ride;
+                    best = escaped ? Action.Catch : Action.Ride;
                     ride = animal;
+                    quarry = animal.CargoId;
                 }
             }
 
@@ -232,6 +236,7 @@ namespace Downhill.OnFoot
                 case Action.Take: Salvage.Take(walker, part); break;
                 case Action.Strip: Salvage.Strip(walker, other); break;
                 case Action.FitSpare: Salvage.FitSpare(walker); break;
+                case Action.Catch: Salvage.Catch(walker, quarry); break;
                 case Action.GrabRope: walker.Rope.Grab(other); break;
                 case Action.LetGoOfRope: walker.Rope.LetGo(); break;
             }
@@ -286,6 +291,7 @@ namespace Downhill.OnFoot
                 case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().NameOf(slot);
                 case Action.PutDown: return "put down " + cargo.Describe();
                 case Action.Ride: return "ride the " + (part != null && ride == part.Sled ? part.Describe() : ((Animal)ride).Kind.ToString().ToLowerInvariant());
+                case Action.Catch: return "catch the escaped " + ((Animal)ride).Kind.ToString().ToLowerInvariant();
                 case Action.Take: return "take the " + part.Describe();
                 case Action.Strip: return $"take the {what} off the wreck";
                 case Action.FitSpare: return $"put your spare {what} on";

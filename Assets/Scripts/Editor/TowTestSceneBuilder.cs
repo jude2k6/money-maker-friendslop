@@ -611,7 +611,7 @@ namespace Downhill.EditorTools
         static readonly (string type, string model)[] CargoKinds =
         {
             ("crate", "Crate"), ("china", "China"), ("fridge", "Fridge"), ("wedding_cake", "WeddingCake"), ("piano", "Piano"),
-            ("log", "Log"), ("sofa", "Sofa"),
+            ("pig", "PigCrate"), ("log", "Log"), ("sofa", "Sofa"),
         };
 
         static GameObject[] BuildCargoPrefabs(Materials mats, bool network)
@@ -649,6 +649,19 @@ namespace Downhill.EditorTools
             box.size = bounds.size;
 
             root.AddComponent<WorldCargo>().item = new CargoItem { typeId = type.id, value = type.value };
+            if (type.live)
+            {
+                // Sideways, as the crate is modelled for. After the box, so that nothing sticking out counts.
+                var pig = Models.Add("Rides/Pig", root.transform);
+                if (pig != null)
+                {
+                    pig.transform.localScale *= 0.85f;
+                    pig.transform.SetLocalPositionAndRotation(Vector3.up * 0.1f, Quaternion.Euler(0f, 90f, 0f));
+                }
+                var live = root.AddComponent<LiveCargo>();
+                live.crate = look;
+                live.animal = pig;
+            }
             if (network)
             {
                 AddNetworkBody(root);

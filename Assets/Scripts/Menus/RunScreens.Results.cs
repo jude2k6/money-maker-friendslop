@@ -56,7 +56,7 @@ namespace Downhill.Menus
             var ledger = State.ledger;
             int shortfall = ledger.Shortfall(State.config), total = ledger.TeamTotal(State.config);
             gui.BeginBody();
-            DrawTakings(ledger.CargoTotal, ledger.timeBonus, ledger.fullCrew, ledger.chippedIn, total, ledger.quota);
+            DrawTakings(ledger.CargoTotal, ledger.EscortTotal, ledger.timeBonus, ledger.fullCrew, ledger.chippedIn, total, ledger.quota);
             gui.Heading("Delivered by");
             foreach (var p in State.players) gui.Line(RunText.Player(p.id, Me), $"${ledger.DeliveredBy(p.id)}");
             if (shortfall > 0)
@@ -81,10 +81,11 @@ namespace Downhill.Menus
             });
         }
 
-        void DrawTakings(int cargo, int timeBonus, bool fullCrew, int chippedIn, int total, int quota)
+        void DrawTakings(int cargo, int escort, int timeBonus, bool fullCrew, int chippedIn, int total, int quota)
         {
             gui.Heading("The team's takings");
-            gui.Line("Cargo delivered", $"${cargo}");
+            gui.Line("Cargo delivered", $"${cargo - escort}");
+            if (escort > 0) gui.Line("Escort pay", $"${escort}");
             gui.Line("Stage time bonuses", $"${timeBonus}");
             gui.Line(fullCrew ? "Everyone made it down" : "Not everyone made it down", $"x{(fullCrew ? State.config.fullCrewPercent : 100) / 100f:0.##}");
             if (chippedIn > 0) gui.Line("Chipped in", $"${chippedIn}");
@@ -94,7 +95,7 @@ namespace Downhill.Menus
 
         void DrawSettlement(Settlement s)
         {
-            DrawTakings(s.cargoTotal, s.timeBonus, s.fullCrew, s.chippedIn, s.teamTotal, s.quota);
+            DrawTakings(s.cargoTotal, s.escortPay, s.timeBonus, s.fullCrew, s.chippedIn, s.teamTotal, s.quota);
             if (!s.quotaMet)
             {
                 gui.Warning($"${s.quota - s.teamTotal} short. Nobody gets paid.");
@@ -108,6 +109,7 @@ namespace Downhill.Menus
         {
             gui.BeginBody();
             DrawSettlement(Team.lastSettlement);
+            DrawReport(State.mountain - 1); // the garage already counts as the next
             gui.EndBody();
             if (answer.text != null) gui.Warning(answer.text);
             gui.Button("To the garage", () => payoutUnread = false, Narrow);
@@ -127,6 +129,7 @@ namespace Downhill.Menus
             foreach (var award in awards)
                 gui.Line($"{RunText.Title(award.kind)}: {string.Join(" and ", award.playerIds.Select(id => RunText.Player(id, Me)))}", RunText.Reason(award));
             DrawBestCrash();
+            DrawReport(State.mountain);
             // After a wreck the last settlement is an earlier mountain's.
             if (!wrecked && Team.lastSettlement != null) DrawSettlement(Team.lastSettlement);
             gui.Heading("Money left");

@@ -30,10 +30,12 @@ namespace Downhill.Networking
             WalkerHands.Salvage = this;
             Debris.Make = IsServer ? MakePart : (System.Func<LoosePart>)(() => null);
             Debris.Send = SendPart;
+            StartRoad();
         }
 
         void StopSalvage()
         {
+            StopRoad();
             if (!ReferenceEquals(WalkerHands.Salvage, this)) return;
             WalkerHands.Salvage = null;
             Debris.Make = null;

@@ -17,8 +17,8 @@ namespace Downhill.Networking
     /// Runs the game's rules online. The host owns the one real TeamRun: it copies damage between the cars and the
     /// garage, and fits each car's build. Clients get a copy of the whole run to read whenever it changes, and
     /// ask for things with <see cref="Request"/>. NetSession spawns one of these when hosting starts.
-    /// NetworkRun.World.cs has the part that ties the run to cars, cargo and camps, and NetworkRun.Salvage.cs has parts
-    /// lying on the mountain.
+    /// NetworkRun.World.cs has the part that ties the run to cars, cargo and camps, NetworkRun.Salvage.cs has parts
+    /// lying on the mountain, and NetworkRun.Road.cs watches what happens on the way down.
     /// </summary>
     public partial class NetworkRun : NetworkBehaviour
     {
@@ -214,6 +214,7 @@ namespace Downhill.Networking
             lastSeen.Clear();
             if (!Change(() => Run.TryStartMountain(driveSeconds))) return false;
             ClearLooseCargo();
+            NewRoad();
             return true;
         }
 
@@ -264,6 +265,7 @@ namespace Downhill.Networking
             if (Run != null)
             {
                 Run.state.Tick(Time.fixedDeltaTime);
+                WatchRoad();
                 TotalWrecks();
             }
             if (Time.time < nextCheck) return;
@@ -352,6 +354,7 @@ namespace Downhill.Networking
 
         void Publish()
         {
+            FileReport();
             var now = new RunSync();
             if (Run != null) now.run = RunCodec.Write(Run);
             now.clients = NetworkManager.ConnectedClientsIds.Where(c => Roster.PlayerOf(c) != PlayerRoster.Nobody).ToArray();

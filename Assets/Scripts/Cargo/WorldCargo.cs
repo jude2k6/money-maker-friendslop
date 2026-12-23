@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Downhill.OnFoot;
 using Downhill.Rules.Economy;
+using Downhill.Rules.Run;
 using UnityEngine;
 
 namespace Downhill.Cargo
@@ -191,7 +192,7 @@ namespace Downhill.Cargo
         {
             string bound = item.destinationStop == 0 ? "" // not part of a run
                 : item.destinationStop == EconomyConfig.StagesPerMountain ? ", for the base" : $", for camp {item.destinationStop}";
-            return $"{Type.name} ({item.condition:P0}{bound})";
+            return $"{RunText.Name(item)} ({item.condition:P0}{bound})";
         }
     }
 }

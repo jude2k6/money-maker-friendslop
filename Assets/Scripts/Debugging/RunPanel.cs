@@ -130,7 +130,7 @@ namespace Downhill.Debugging
             var g = team.garages[p.id];
             string who = $"Player {p.id + 1}" + (p.id == run.LocalPlayer ? " (you)" : "") + (p.connected ? "" : " (gone)");
             string ride = p.ride == Ride.Loaner ? $"loaner ({g.loanerBody})" : p.ride == Ride.OnFoot ? "on foot" : "own car";
-            string cargo = string.Join(", ", team.state.cargo.Where(c => c.IsCarriedBy(p.id)).Select(c => $"{c.Type.name} {c.condition:P0}"));
+            string cargo = string.Join(", ", team.state.cargo.Where(c => c.IsCarriedBy(p.id)).Select(c => $"{RunText.Name(c)} {c.condition:P0}"));
             GUILayout.BeginHorizontal();
             GUILayout.Label($"{who}: ${p.wallet.balance}, {ride}, {(p.arrived ? "arrived" : "driving")}" + (cargo.Length > 0 ? ", carrying " + cargo : ""));
             if (run.IsServer && team.state.phase == RunPhase.Driving && !p.arrived && GUILayout.Button("Debug: total their car", GUILayout.Width(150)))

@@ -74,12 +74,14 @@ namespace Downhill.Menus
             run.PlayerArrived += OnArrived;
             run.CarTotalled += OnTotalled;
             run.CargoDelivered += OnDelivered;
+            StartStunts();
         }
 
         void OnDestroy()
         {
             DriverControls.SetMenuOpen(this, false);
             StopReplay();
+            StopStunts();
             if (run == null) return;
             run.Answered -= OnAnswer;
             run.PhaseChanged -= OnPhase;
@@ -112,7 +114,7 @@ namespace Downhill.Menus
         }
 
         void OnTotalled(int id) => Tell(id == Me ? "Your car is totalled. Carry on down on foot." : $"{RunText.Player(id)} has totalled their car.", bad: true);
-        void OnDelivered(Delivery d) => Tell($"{RunText.Player(d.playerId, Me)} delivered ${d.amount}.");
+        void OnDelivered(Delivery d) => Tell(RunText.Delivered(d, Me));
 
         void Tell(string text, bool bad = false) => notices.Add(new Notice { text = text, bad = bad, until = Time.unscaledTime + NoticeSeconds });
 
@@ -183,7 +185,11 @@ namespace Downhill.Menus
             float width = Screen.width / scale, height = Screen.height / scale;
             if (theatre != null && theatre.Playing) DrawReplay(width, height);
             else if (Blind) DrawBlind(width, height);
-            else if (!open) DrawHud(width);
+            else if (!open)
+            {
+                DrawHud(width);
+                DrawStunts(width, height);
+            }
             else if (!Covered) DrawPage(width, height);
             GUI.matrix = before;
         }
@@ -259,6 +265,7 @@ namespace Downhill.Menus
                 lines.Add($"Quota: ${State.ledger.TeamTotal(State.config)} of ${State.ledger.quota}");
                 string clock = RunText.StageClock(State);
                 if (clock != null) lines.Add(clock);
+                AddEscorts(lines);
             }
             if (Team != null && run.Preparing) lines.Add("Building the next mountain...");
             string hint = Hint();
@@ -301,7 +308,7 @@ namespace Downhill.Menus
 
         string Cargo(int id)
         {
-            string cargo = string.Join(", ", State.cargo.Where(c => c.IsCarriedBy(id)).Select(c => $"{c.Type.name} ({c.condition:P0})"));
+            string cargo = string.Join(", ", State.cargo.Where(c => c.IsCarriedBy(id)).Select(c => $"{RunText.Name(c)} ({c.condition:P0})"));
             return cargo.Length == 0 ? "nothing on board" : "carrying " + cargo;
         }
 

@@ -210,6 +210,7 @@ namespace Downhill.Cargo
 
                     nextSnag = Time.time + 0.3f; // a dense wood would otherwise strip the roof at once
                     car.Body.AddForceAtPosition(velocityBefore / speed * -CargoSnag.Tug(bite, cargo.Type.weightKg), middle, ForceMode.Impulse);
+                    if (TryGetComponent(out HitSensor sensor)) sensor.Snag();
                     cargo.Knock(bite * CargoSnag.KnockShare);
                     if (bite > slots[i].holds) cargo.ReleaseClear(velocityBefore * 0.3f + Vector3.up * 1.5f, car.Body, car.Body.worldCenterOfMass);
                     return;

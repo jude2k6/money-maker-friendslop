@@ -292,6 +292,14 @@ static class LifeTests
 
     static void Sounds()
     {
+        var pig = new AnimalMind(AnimalSpec.Of(AnimalKind.Pig), 0, 0, 1);
+        pig.Bolt(1, 0);
+        bool Running(double seconds)
+        {
+            for (double t = 0; t < seconds; t += 0.2) pig.Think(0.2, 0, 0, new System.Collections.Generic.List<AnimalMind.Threat>(), (x, z) => true);
+            return pig.Fleeing && pig.Speed == AnimalSpec.Of(AnimalKind.Pig).flee;
+        }
+        Check(Running(4) && pig.DirX > 0.99 && !Running(4), "a pig out of its crate runs for it, and then calms down enough to be caught");
         foreach (var (name, s) in new[] { ("horn", LifeSounds.Horn()), ("rumble", LifeSounds.Rumble()), ("squeal", LifeSounds.Squeal()) })
             Check(s.All(v => Math.Abs(v) <= 1f) && s.Max() > 0.4f && Math.Abs(s[0] - s[^1]) < 0.35f, $"the {name} is loud enough, isn't clipped and loops");
         float Loud(float condition) => LifeSounds.SquealVolume(condition, 0.5f);

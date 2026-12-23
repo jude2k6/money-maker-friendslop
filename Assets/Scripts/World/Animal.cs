@@ -37,6 +37,8 @@ namespace Downhill.World
         public bool Dazed { get; private set; }
         /// <summary>It isn't where it started, so clients need telling.</summary>
         public bool Moved { get; private set; }
+        /// <summary>Which of the run's cargo it is, if it broke out of a crate, or 0. Such a one is caught, not ridden.</summary>
+        public int CargoId { get; private set; }
         /// <summary>Moving, or doing something worth telling clients about at once.</summary>
         public bool Busy => awake && (Rider != null || Dazed || panicking || Body.linearVelocity.sqrMagnitude > 0.01f);
 
@@ -58,6 +60,17 @@ namespace Downhill.World
             go.transform.localPosition = life.Ground(at);
             var animal = go.AddComponent<Animal>();
             animal.SetUp(life, prefab, id, kind, at, seed);
+            return animal;
+        }
+
+        /// <summary>Makes one that has just broken out of its crate here and is running off. On a client the host says where to.</summary>
+        internal static Animal MakeRunaway(MountainLife life, GameObject prefab, Transform parent, int id, AnimalKind kind, Vector3 at, int cargoId)
+        {
+            var animal = Make(life, prefab, parent, id, kind, new MapPoint(at.x, at.z), (ulong)cargoId * 104729 + 1);
+            animal.CargoId = cargoId;
+            animal.transform.localPosition = at;
+            float away = animal.heading * Mathf.Deg2Rad;
+            animal.mind.Bolt(Mathf.Sin(away), Mathf.Cos(away));
             return animal;
         }
 

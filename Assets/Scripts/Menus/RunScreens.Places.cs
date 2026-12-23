@@ -237,6 +237,7 @@ namespace Downhill.Menus
         void DrawBoard()
         {
             gui.Text($"You're {Cargo(Me)}. What you take goes on your car, or on the ground beside it if there's no room.");
+            if (CanBeEscorted) gui.Text(RunText.EscortOffer(State.config));
             if (State.board.Count == 0) gui.Text("The board is empty.");
             foreach (var item in State.board)
             {
@@ -250,6 +251,6 @@ namespace Downhill.Menus
         }
 
         static string Handling(CargoType type) =>
-            $"{type.weightKg:0} kg" + (type.fragility >= 1f ? ", very fragile" : type.fragility >= 0.6f ? ", fragile" : "") + (type.twoCar ? ", goes between two cars, so it waits behind the tents" : "") + ".";
+            $"{type.weightKg:0} kg" + (type.fragility >= 1f ? ", very fragile" : type.fragility >= 0.6f ? ", fragile" : "") + (type.twoCar ? ", goes between two cars, so it waits behind the tents" : "") + (type.live ? ", and runs off if its crate breaks" : "") + ".";
     }
 }

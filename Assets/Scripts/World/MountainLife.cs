@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Downhill.Cargo;
 using Downhill.Cars;
 using Downhill.OnFoot;
 using Downhill.Rules.Mountain;
@@ -50,6 +51,7 @@ namespace Downhill.World
         Transform root;
         Animal[] animals = new Animal[0];                // by id. Null until their stage is built
         SlidingRocks[] rockOwner = new SlidingRocks[0];  // by id, less the number of animals
+        readonly Dictionary<int, Animal> runaways = new Dictionary<int, Animal>(); // by cargo id. Their own ids follow the rocks'
         readonly List<SlidingRocks> slides = new List<SlidingRocks>();
         readonly List<AnimalMind.Threat> threats = new List<AnimalMind.Threat>();
         readonly List<Player> players = new List<Player>();
@@ -114,6 +116,54 @@ namespace Downhill.World
 
         public Animal FindAnimal(int id) => id >= 0 && id < animals.Length ? animals[id] : null;
 
+        // ---------- Livestock that has broken out ----------
+
+        /// <summary>
+        /// Whether the run has this piece of cargo running about loose. NetworkRun answers on every machine, and what
+        /// it says goes: a runaway it doesn't know of is taken away. Null where there is no run.
+        /// </summary>
+        public static Func<int, bool> OnTheRun;
+
+        const float SquealCarries = 90f;
+
+        /// <summary>The runaway that is this piece of cargo, or null.</summary>
+        public Animal FindRunaway(int cargoId) => runaways.TryGetValue(cargoId, out var animal) ? animal : null;
+
+        /// <summary>On the host: puts a pig where its crate broke, in the world. NetworkRun has already made it the run's business.</summary>
+        public void LetLoose(int cargoId, Vector3 world)
+        {
+            KeepUp();
+            if (Layout == null || runaways.ContainsKey(cargoId)) return;
+            Vector3 at = ToMap(world);
+            at.y = Mathf.Max(at.y, Ground(new MapPoint(at.x, at.z)).y + 0.1f);
+            AddRunaway(cargoId, at).SetNear(true, true, true);
+        }
+
+        Animal AddRunaway(int cargoId, Vector3 at)
+        {
+            var looks = builder.catalogue.animals;
+            var animal = Animal.MakeRunaway(this, (int)AnimalKind.Pig < looks.Length ? looks[(int)AnimalKind.Pig] : null, root,
+                animals.Length + rockOwner.Length + cargoId, AnimalKind.Pig, at, cargoId);
+            var voice = AddSound(animal.gameObject, LiveCargo.Squeal, SquealCarries);
+            voice.playOnAwake = true; // each time it comes near enough to be there
+            runaways.Add(cargoId, animal);
+            return animal;
+        }
+
+        /// <summary>Takes away those that have been caught or left behind.</summary>
+        public void ClearRunaways()
+        {
+            List<int> gone = null;
+            foreach (int id in runaways.Keys)
+                if (OnTheRun == null || !OnTheRun(id)) (gone ??= new List<int>()).Add(id);
+            if (gone == null) return;
+            foreach (int id in gone)
+            {
+                if (runaways[id] != null) Destroy(runaways[id].gameObject);
+                runaways.Remove(id);
+            }
+        }
+
         // ---------- Coming and going ----------
 
         /// <summary>Notices a new mountain. The builder destroys everything on the old one, and that includes our things.</summary>
@@ -150,6 +200,7 @@ namespace Downhill.World
             truckTrack = default;
             animals = new Animal[0];
             rockOwner = new SlidingRocks[0];
+            runaways.Clear();
             slides.Clear();
             made.Clear();
             Layout = null;
@@ -217,6 +268,7 @@ namespace Downhill.World
             float dt = Time.fixedDeltaTime;
             FindPlayers();
             foreach (var animal in animals) if (animal != null) animal.Tick(dt, threats);
+            foreach (var animal in runaways.Values) animal.Tick(dt, threats);
             foreach (var slide in slides) RunSlide(slide, dt);
             if (Has(MountainModifiers.LoggingTruck)) RunTruck(dt);
         }
@@ -324,7 +376,9 @@ namespace Downhill.World
                 news.truckStation = driver.Station;
                 news.truckSpeed = (float)driver.Speed;
             }
+            foreach (var animal in runaways.Values) news.entries.Add(animal.Report()); // few, and worth keeping an eye on
             int total = animals.Length + rockOwner.Length;
+            if (total == 0) return;
             for (int id = 0; id < total; id++)
                 if (Report(id, out var entry, out bool busy) && busy) news.entries.Add(entry);
             for (int looked = 0, told = 0; looked < total && told < RestReports; looked++)
@@ -369,6 +423,12 @@ namespace Downhill.World
                     var rocks = rockOwner[entry.id - animals.Length];
                     if (rocks != null) rocks.Hear(entry.id - rocks.FirstId, entry);
                 }
+                else
+                {
+                    int cargoId = entry.id - animals.Length - rockOwner.Length;
+                    if (OnTheRun == null || !OnTheRun(cargoId)) continue; // old news
+                    (FindRunaway(cargoId) ?? AddRunaway(cargoId, new Vector3(entry.x, entry.y, entry.z))).Hear(entry);
+                }
             }
             honking = news.truck && news.horn;
             if (!news.truck)
@@ -406,13 +466,16 @@ namespace Downhill.World
             lookIn = LookEvery;
             var cam = Camera.main;
             Vector3 eye = cam != null ? ToMap(cam.transform.position) : Vector3.positiveInfinity;
-            foreach (var animal in animals)
-            {
-                if (animal == null) continue;
-                Vector3 at = animal.transform.localPosition;
-                float away = Vector3.Distance(at, eye);
-                animal.SetNear(!remote && AnyoneWithin(at, RunNear), away < SeenFrom, away < AnimatedFrom);
-            }
+            foreach (var animal in animals) if (animal != null) Look(animal, eye);
+            ClearRunaways();
+            foreach (var animal in runaways.Values) Look(animal, eye);
+        }
+
+        void Look(Animal animal, Vector3 eye)
+        {
+            Vector3 at = animal.transform.localPosition;
+            float away = Vector3.Distance(at, eye);
+            animal.SetNear(!remote && AnyoneWithin(at, RunNear), away < SeenFrom, away < AnimatedFrom);
         }
 
         /// <summary>A looping sound that comes from a place.</summary>

@@ -86,7 +86,7 @@ namespace Downhill.Networking
             {
                 if (!pair.Value.totalled) continue;
                 pair.Value.totalled = false;
-                Change(() => Run.TryTotalCar(pair.Key)); // refused in a camp, where a hit only does damage
+                Change(() => Run.TryTotalCar(pair.Key) && RecordWreck(pair.Key)); // refused in a camp, where a hit only does damage
             }
         }
 
@@ -256,12 +256,12 @@ namespace Downhill.Networking
             var s = Run.state;
             foreach (var item in cargoInWorld.Keys.ToList())
             {
-                if (s.cargo.Contains(item)) continue; // the same object, not only the same id: ids start again with each run
+                if (s.cargo.Contains(item) && !item.onTheRun) continue; // the same object, not only the same id: ids start again with each run
                 if (cargoInWorld[item] != null) cargoInWorld[item].GetComponent<NetworkObject>().Despawn();
                 cargoInWorld.Remove(item);
             }
             foreach (var item in s.cargo.ToList())
-                if (!cargoInWorld.ContainsKey(item)) SpawnCargo(item);
+                if (!cargoInWorld.ContainsKey(item) && !item.onTheRun) SpawnCargo(item); // MountainLife has those
         }
 
         void SpawnCargo(CargoItem item)
@@ -280,6 +280,8 @@ namespace Downhill.Networking
             if (FindZone(Run.state.stop, out var zone)) at = mountain.ToWorld(zone.CargoSpot(item.id), 0.15f);
             else if (carrier != null) at = carrier.car.transform.position + carrier.car.transform.right * 3f + Vector3.up;
             else at = WaitingSpots.Length > 0 ? WaitingSpots[0].position + Vector3.up * 2f : Vector3.up * 2f;
+
+            if (caughtAt is Vector3 spot) at = spot;
 
             Quaternion facing = Quaternion.identity;
             // Too big to hand to anyone. It waits on the ground for two cars to drive up to its ends.

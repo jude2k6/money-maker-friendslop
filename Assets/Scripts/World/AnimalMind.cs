@@ -55,7 +55,7 @@ namespace Downhill.World
         }
 
         const double SeesCar = 40, TooClose = 12, InTheWay = 8, Foresight = 3.5, Runner = 5.5, RunnerNear = 7;
-        const double Calm = 3.5, Stray = 10, Lost = 40;
+        const double Calm = 3.5, Stray = 10, Lost = 40, Bolting = 6;
 
         public readonly AnimalSpec Spec;
         /// <summary>Unit direction it wants to go, and how fast.</summary>
@@ -83,6 +83,13 @@ namespace Downhill.World
         /// <summary>Knocked over: lies there, then gets up and runs.</summary>
         public void Hit() => dazed = Roll(2, 3);
 
+        /// <summary>Out of its crate and off, this way.</summary>
+        public void Bolt(double x, double z)
+        {
+            fear = Bolting;
+            Head(x, z);
+        }
+
         /// <summary>Somewhere new to live, for one that was ridden away.</summary>
         public void Settle(double x, double z)
         {
@@ -103,7 +110,7 @@ namespace Downhill.World
                 return;
             }
             fear -= dt;
-            if (Frightened(x, z, threats, out double ax, out double az)) { fear = Calm; Head(ax, az); }
+            if (Frightened(x, z, threats, out double ax, out double az)) { fear = Math.Max(fear, Calm); Head(ax, az); }
             if (fear > 0)
             {
                 Speed = Steer(x, z, open) ? Spec.flee : 0;
