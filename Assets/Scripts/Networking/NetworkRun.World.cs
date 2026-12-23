@@ -89,11 +89,17 @@ namespace Downhill.Networking
         {
             if (Run.state.IsOver) return;
             // Everyone lets go before anyone picks up, or swapping one item for another could look like holding two.
-            var held = cargoInWorld.Where(p => p.Value != null).Select(p => (item: p.Key, world: p.Value, holder: HolderOf(p.Value))).ToList();
+            var held = cargoInWorld.Where(p => p.Value != null && p.Value.Straps == null).Select(p => (item: p.Key, world: p.Value, holder: HolderOf(p.Value))).ToList();
             foreach (var (item, _, holder) in held)
                 if (item.carrierId != holder) Run.TrySetCarrier(item.id, CargoItem.Nobody);
             foreach (var (item, world, holder) in held)
                 if (item.carrierId != holder && Run.state.FindCargo(item.id) == item && !Run.TrySetCarrier(item.id, holder)) LetGo(world);
+            foreach (var (item, world) in cargoInWorld.Where(p => p.Value != null && p.Value.Straps != null).Select(p => (p.Key, p.Value)).ToList())
+            {
+                if (Run.state.FindCargo(item.id) != item || Run.TrySetCarriers(item.id, PlayerWith(world.Straps.CarAt(0)), PlayerWith(world.Straps.CarAt(1)))) continue;
+                world.Straps.ReleaseAll();
+                Run.TrySetCarriers(item.id, CargoItem.Nobody, CargoItem.Nobody);
+            }
         }
 
         /// <summary>The player carrying it, in their arms or on their car.</summary>
@@ -102,6 +108,11 @@ namespace Downhill.Networking
             CarController car = null;
             if (cargo.Car != null) car = cargo.Car.GetComponent<CarController>();
             else if (cargo.Carrier != null && cargo.Carrier.TryGetComponent(out PlayerWalker walker) && walker.Car != null) car = walker.Car.Car;
+            return PlayerWith(car);
+        }
+
+        int PlayerWith(CarController car)
+        {
             if (car == null) return CargoItem.Nobody;
             foreach (var pair in cars) if (pair.Value.car == car) return pair.Key;
             return CargoItem.Nobody;
@@ -115,9 +126,16 @@ namespace Downhill.Networking
 
         void LetGoOfAll(CarController car)
         {
+            Unstrap(car);
             if (!car.TryGetComponent(out CarCargo stowage)) return;
             for (int i = 0; i < stowage.slots.Length; i++)
                 if (stowage.At(i) != null) LetGo(stowage.At(i));
+        }
+
+        /// <summary>Takes two-car cargo off this car. It stays on the other one, if it was on two.</summary>
+        static void Unstrap(CarController car)
+        {
+            foreach (var straps in CargoStraps.On(car)) straps.Release(car);
         }
 
         void CheckArrivals()
@@ -196,9 +214,26 @@ namespace Downhill.Networking
                 var player = Run.state.FindPlayer(pair.Key);
                 var its = pair.Value;
                 if (its.car == null || !player.arrived) continue;
-                if (zone.MustComeBack(mountain.ToMap(its.car.transform.position), !OnTheRoad)) PutAtStop(pair.Key, zone);
+                if (zone.MustComeBack(mountain.ToMap(its.car.transform.position), !OnTheRoad))
+                {
+                    var towed = CargoStraps.On(its.car);
+                    PutAtStop(pair.Key, zone);
+                    foreach (var straps in towed) BringAlong(straps.GetComponent<WorldCargo>(), zone);
+                }
                 if (its.Walker != null && zone.MustComeBack(mountain.ToMap(its.PlayerPosition), !OnTheRoad)) MoveWalker(its, its.boarding.FreeSpot());
             }
+        }
+
+        /// <summary>
+        /// What was strapped to a car that has been put back in camp would otherwise lie out of reach below it. If the
+        /// other car still has it, it comes when that one does.
+        /// </summary>
+        void BringAlong(WorldCargo cargo, StopZone zone)
+        {
+            if (cargo.Straps.Count > 0 || zone.Contains(mountain.ToMap(cargo.transform.position))) return;
+            var (at, facing) = LongSpot(zone, cargo.item.id, cargo.Box.size);
+            cargo.Release(at, facing, Vector3.zero);
+            Place(cargo, at, facing);
         }
 
         void MatchCargo()
@@ -231,11 +266,17 @@ namespace Downhill.Networking
             else if (carrier != null) at = carrier.car.transform.position + carrier.car.transform.right * 3f + Vector3.up;
             else at = WaitingSpots.Length > 0 ? WaitingSpots[0].position + Vector3.up * 2f : Vector3.up * 2f;
 
-            var world = Instantiate(prefab, at, Quaternion.identity).GetComponent<WorldCargo>();
+            Quaternion facing = Quaternion.identity;
+            // Too big to hand to anyone. It waits on the ground for two cars to drive up to its ends.
+            bool twoCar = item.Type.twoCar;
+            if (twoCar && carrier == null && zone.HalfWidth <= 0) at += Vector3.right * 3f;
+            if (twoCar && zone.HalfWidth > 0) (at, facing) = LongSpot(zone, item.id, prefab.GetComponent<BoxCollider>().size);
+
+            var world = Instantiate(prefab, at, facing).GetComponent<WorldCargo>();
             world.item = item;
             world.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
             cargoInWorld[item] = world;
-            if (carrier == null) return;
+            if (carrier == null || twoCar) return;
 
             // Straight into their arms, or on to their car. With no room it stays on the ground, and is nobody's.
             var walker = carrier.Walker;
@@ -243,6 +284,10 @@ namespace Downhill.Networking
             else if (!carrier.boarding.Wrecked && carrier.car.TryGetComponent(out CarCargo stowage)
                      && stowage.FindRoom(world, carrier.car.transform.position - carrier.car.transform.forward * 3f, out int slot)) world.PutOnCar(stowage, slot);
         }
+
+        /// <summary>Where two-car cargo lies in a camp, its long side along the way the cars drive.</summary>
+        (Vector3 at, Quaternion facing) LongSpot(StopZone zone, int id, Vector3 size) =>
+            (mountain.ToWorld(zone.LongCargoSpot(id), 0.15f), mountain.Downhill * Quaternion.Euler(0f, size.x > size.z ? 90f : 0f, 0f));
 
         /// <summary>The cargo put out for trying things with isn't part of any run, so it doesn't come along.</summary>
         static void ClearLooseCargo()
@@ -285,6 +330,7 @@ namespace Downhill.Networking
             foreach (var other in CarController.All) // or the rope would drag one after the other
                 if (other.TryGetComponent(out TowRope rope) && rope.IsAttached && (other == car || rope.Towed == car)) rope.Detach();
             if (car.TryGetComponent(out Winch winch)) winch.Release(); // or it would pull the car back
+            Unstrap(car);
             car.Body.linearVelocity = car.Body.angularVelocity = Vector3.zero;
             car.Body.position = position;
             car.Body.rotation = rotation;

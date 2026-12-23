@@ -10,6 +10,7 @@ using Downhill.Radio;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
 using Downhill.Towing;
+using Downhill.World;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using Unity.Netcode.Transports.UTP;
@@ -291,6 +292,10 @@ namespace Downhill.EditorTools
                 trunk.transform.position = GroundPoint(terrain, x, z) + Vector3.up * (h - 0.3f);
                 trunk.GetComponent<Renderer>().sharedMaterial = mats.bark;
                 trunk.isStatic = true;
+                var branches = trunk.AddComponent<Branches>(); // from the middle of the trunk, which stands h - 0.3 up
+                branches.reach = CargoSnag.BranchReach * h / 4f;
+                branches.from = 1.2f * h / 4f - (h - 0.3f);
+                branches.to = 5f * h / 4f - (h - 0.3f);
 
                 var model = Models.Add("Scenery/" + treeModels[looks.Next(treeModels.Length)], trees);
                 if (model == null) continue;
@@ -527,10 +532,11 @@ namespace Downhill.EditorTools
 
         // ---------- Cargo ----------
 
-        // Each kind that one person can carry, and its model.
+        // Each kind and its model. The last two go between two cars.
         static readonly (string type, string model)[] CargoKinds =
         {
             ("crate", "Crate"), ("china", "China"), ("fridge", "Fridge"), ("wedding_cake", "WeddingCake"), ("piano", "Piano"),
+            ("log", "Log"), ("sofa", "Sofa"),
         };
 
         static GameObject[] BuildCargoPrefabs(Materials mats, bool network)

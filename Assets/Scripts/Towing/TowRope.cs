@@ -159,8 +159,19 @@ namespace Downhill.Towing
 
         public void Detach()
         {
-            if (joint != null) Destroy(joint);
+            Cut(joint);
             ClearState();
+        }
+
+        /// <summary>
+        /// Removes a rope's joint, or does nothing without one. Unity only destroys things at the end of the frame, so
+        /// it is made to stop pulling first: whoever cuts it may be about to move the car a long way.
+        /// </summary>
+        public static void Cut(ConfigurableJoint joint)
+        {
+            if (joint == null) return;
+            joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Free;
+            Destroy(joint);
         }
 
         void ClearState()

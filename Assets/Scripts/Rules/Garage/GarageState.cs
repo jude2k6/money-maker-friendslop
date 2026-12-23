@@ -28,8 +28,10 @@ namespace Downhill.Rules.Garage
         NothingToRepair,
         SharesDontMatchPrice,
         NotEligibleForLoaner,
-        /// <summary>Cargo too big for one car, which can't be carried yet.</summary>
+        /// <summary>Cargo too big for one car, and there is only one player to carry it.</summary>
         NeedsTwoCars,
+        /// <summary>They already have as many spare wheels or doors as they can carry.</summary>
+        NoRoomForSpare,
     }
 
     /// <summary>One physical mod. The id follows it between cars, sheds and the mountain.</summary>
@@ -44,6 +46,9 @@ namespace Downhill.Rules.Garage
         public bool scavenged;
     }
 
+    /// <summary>A part of a car that can be picked up on the mountain and put back on another. Sent by number.</summary>
+    public enum SparePart { Wheel, Door }
+
     /// <summary>One player's car, loaner and parts shed. Wallets are passed in, since the economy owns them.</summary>
     [Serializable]
     public class PlayerGarage
@@ -52,6 +57,8 @@ namespace Downhill.Rules.Garage
         public List<ModInstance> fitted = new List<ModInstance>();
         public List<ModInstance> shed = new List<ModInstance>();
         public CarDamageSummary damage = new CarDamageSummary();
+        /// <summary>Scavenged wheels and doors they have with them, by SparePart. They are worth no money.</summary>
+        public int[] spares = new int[2];
 
         // The loaner sits beside the player's own build and never replaces it. A bool rather than a
         // nullable class, because Unity's serializer turns null into an empty object.

@@ -12,7 +12,7 @@ namespace Downhill.OnFoot
     /// </summary>
     public class WalkerHands : MonoBehaviour
     {
-        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff }
+        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff, Strap, Unstrap, BringCar }
 
         [Tooltip("How far away cargo can be picked up from, metres.")]
         public float reach = 1.2f;
@@ -119,14 +119,21 @@ namespace Downhill.OnFoot
             }
             foreach (var other in WorldCargo.All)
             {
-                if (!other.IsLoose || other.Type.twoCar) continue; // too big for one person
+                if (!other.IsLoose) continue;
                 float r = Rank(other.Box, out float gap);
                 if (gap > reach || r >= rank) continue;
                 rank = r;
-                best = Action.PickUp;
+                best = other.Straps == null ? Action.PickUp : StrapAction(other.Straps); // too big for one person
                 cargo = other;
             }
             return best;
+        }
+
+        /// <summary>Two-car cargo goes on their own car, if it is close enough to an end that is free.</summary>
+        Action StrapAction(CargoStraps straps)
+        {
+            if (walker.Car == null || walker.Car.Wrecked || straps.Count == CargoStraps.Ends && !straps.IsOn(walker.Car.Car)) return Action.None;
+            return straps.IsOn(walker.Car.Car) ? Action.Unstrap : straps.FindEnd(walker.Car.Car, out _, out _) ? Action.Strap : Action.BringCar;
         }
 
         /// <summary>How little they seem to want this thing, going by how near it is and which way they face.</summary>
@@ -150,6 +157,8 @@ namespace Downhill.OnFoot
                 case Action.Unload: cargo.PutInHands(this); break;
                 case Action.Stow: cargo.PutOnCar(walker.Car.GetComponent<CarCargo>(), slot); break;
                 case Action.PutDown: PutDown(); break;
+                case Action.Strap: cargo.Straps.TryStrap(walker.Car.Car); break;
+                case Action.Unstrap: cargo.Straps.Release(walker.Car.Car); break;
                 case Action.Ride: walker.Ride(beast); return true;
             }
             return false;
@@ -190,9 +199,12 @@ namespace Downhill.OnFoot
             new Vector3(0f, CarryMath.HoldHeight(cargo.Box.size.y), 0.25f + cargo.Box.size.z * 0.5f);
 
         /// <summary>What Use would do, in words for the player. Null for nothing.</summary>
-        public string Prompt()
+        /// <param name="isHint">It is advice, and Use does nothing yet.</param>
+        public string Prompt(out bool isHint)
         {
-            switch (Next(out var cargo, out int slot))
+            var next = Next(out var cargo, out int slot);
+            isHint = next == Action.BringCar;
+            switch (next)
             {
                 case Action.GetIn: return "get in";
                 case Action.PickUp: return "pick up " + cargo.Describe();
@@ -201,6 +213,9 @@ namespace Downhill.OnFoot
                 case Action.PutDown: return "put down " + cargo.Describe();
                 case Action.Ride: return "ride the " + beast.Kind.ToString().ToLowerInvariant();
                 case Action.GetOff: return "get off";
+                case Action.Strap: return $"strap the {cargo.Describe()} to your car" + (cargo.Straps.Count == 0 ? ", then a teammate's goes on the other end" : "");
+                case Action.Unstrap: return $"unstrap the {cargo.Type.name} from your car";
+                case Action.BringCar: return $"Bring the front or back of your car up to one end of the {cargo.Type.name}";
                 default: return null;
             }
         }

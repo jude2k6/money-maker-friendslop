@@ -149,7 +149,7 @@ namespace Downhill.Debugging
 
             if (team.state.FindPlayer(me).arrived)
                 foreach (var item in team.state.board)
-                    if (!item.Type.twoCar && GUILayout.Button($"Take the {item.Type.name}: ${item.value} at stop {item.destinationStop}")) Ask(RunRequestKind.TakeCargo, item.id);
+                    if (GUILayout.Button($"Take the {item.Type.name}: ${item.value} at stop {item.destinationStop}")) Ask(RunRequestKind.TakeCargo, item.id);
 
             var place = team.PlaceOf(me);
             if (place == GaragePlace.Mountain) return;

@@ -1,6 +1,7 @@
 using System;
 using Downhill.Cars;
 using Downhill.Rules.Garage;
+using Downhill.World;
 using UnityEngine;
 
 namespace Downhill.Cargo
@@ -8,7 +9,7 @@ namespace Downhill.Cargo
     /// <summary>
     /// Places on a car to stow cargo: the boot and the roof, one item each. A long car or a cargo rack opens more on
     /// the roof (see CargoPlaces). Stowed cargo weighs the car down through CarLoad, takes a knock whenever the car
-    /// does, and comes off in a hard enough crash.
+    /// does, and comes off in a hard enough crash. On a rack it also catches on branches (see CargoSnag).
     /// </summary>
     [RequireComponent(typeof(CarController), typeof(CarLoad))]
     public class CarCargo : MonoBehaviour
@@ -169,7 +170,47 @@ namespace Downhill.Cargo
         string LoadKey(int slot) => "cargo/" + slots[slot].name;
 
         // Runs before the physics, so after a crash this is still how fast the car was going.
-        void FixedUpdate() => velocityBefore = car.Velocity;
+        void FixedUpdate()
+        {
+            velocityBefore = car.Velocity;
+            if (car.Simulate) CatchOnBranches();
+        }
+
+        static readonly Collider[] trees = new Collider[32];
+        float nextSnag;
+
+        /// <summary>With a cargo rack, what is on the roof catches on trees the car passes close to.</summary>
+        void CatchOnBranches()
+        {
+            if (Time.time < nextSnag || velocityBefore.sqrMagnitude < CargoSnag.SafeSpeed * CargoSnag.SafeSpeed) return;
+            if (fitter == null || !fitter.IsReady || (fitter.Stats.quirks & CarQuirks.CargoSnags) == 0) return;
+            if (!Array.Exists(stowed, c => c != null && !slots[c.Slot].frontEdge)) return;
+
+            int count = Physics.OverlapSphereNonAlloc(transform.TransformPoint(slots[CargoPlaces.Roof].position), 4.5f, trees, ~0, QueryTriggerInteraction.Ignore);
+            float speed = velocityBefore.magnitude;
+            for (int t = 0; t < count; t++)
+            {
+                if (!trees[t].TryGetComponent(out Branches tree)) continue;
+                for (int i = 0; i < stowed.Length; i++)
+                {
+                    var cargo = stowed[i];
+                    if (cargo == null || slots[i].frontEdge) continue; // the boot is out of reach
+                    Vector3 middle = transform.TransformPoint(StowPoint(i, cargo) + Vector3.up * cargo.Box.size.y * 0.5f);
+                    if (!tree.AreAt(middle.y)) continue;
+                    Vector3 across = Vector3.Cross(Vector3.up, velocityBefore).normalized, to = tree.transform.position - middle;
+                    float halfWidth = (Mathf.Abs(Vector3.Dot(across, transform.right)) * cargo.Box.size.x + Mathf.Abs(Vector3.Dot(across, transform.forward)) * cargo.Box.size.z) * 0.5f;
+                    if (!CargoSnag.Passes(to.x, to.z, velocityBefore.x, velocityBefore.z, Time.fixedDeltaTime, halfWidth, out float gap)) continue;
+                    float bite = CargoSnag.Bite(speed, gap, tree.reach);
+                    if (bite <= 0f) continue;
+
+                    nextSnag = Time.time + 0.3f; // a dense wood would otherwise strip the roof at once
+                    car.Body.AddForceAtPosition(velocityBefore / speed * -CargoSnag.Tug(bite, cargo.Type.weightKg), middle, ForceMode.Impulse);
+                    cargo.Knock(bite * CargoSnag.KnockShare);
+                    if (bite > slots[i].holds) cargo.ReleaseClear(velocityBefore * 0.3f + Vector3.up * 1.5f, car.Body, car.Body.worldCenterOfMass);
+                    return;
+                }
+            }
+        }
 
         // Only happens on the machine simulating the car.
         void OnImpact(float changeInSpeed)

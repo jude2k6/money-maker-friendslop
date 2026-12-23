@@ -50,6 +50,11 @@ namespace Downhill.Rules.Garage
 
         // Placeholders from here down.
 
+        /// <summary>How many scavenged wheels a player can have with them, and how many doors.</summary>
+        public int mostSpares = 2;
+        /// <summary>How loose a scavenged wheel or door is once it is on, 0..1. The garage can tighten it.</summary>
+        public float spareLooseness = 0.5f;
+
         /// <summary>The spec allows a change at the base but names no price.</summary>
         public int wheelbasePrice = 0;
 

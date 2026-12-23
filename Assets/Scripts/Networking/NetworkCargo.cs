@@ -1,5 +1,6 @@
 using System;
 using Downhill.Cargo;
+using Downhill.Cars;
 using Downhill.OnFoot;
 using Unity.Netcode;
 using UnityEngine;
@@ -34,6 +35,25 @@ namespace Downhill.Networking
             public override int GetHashCode() => HashCode.Combine(place, holder);
         }
 
+        /// <summary>Which cars each end of a two-car item is strapped to.</summary>
+        public struct StrapSync : INetworkSerializable, IEquatable<StrapSync>
+        {
+            /// <summary>For each end, 1 if it is strapped on, plus 2 if that is to the car's front. The second end is shifted up by 2.</summary>
+            public byte ends;
+            public NetworkObjectReference first, second;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+            {
+                s.SerializeValue(ref ends);
+                first.NetworkSerialize(s);
+                second.NetworkSerialize(s);
+            }
+
+            public bool Equals(StrapSync o) => ends == o.ends && first.Equals(o.first) && second.Equals(o.second);
+            public override bool Equals(object obj) => obj is StrapSync o && Equals(o);
+            public override int GetHashCode() => HashCode.Combine(ends, first, second);
+        }
+
         /// <summary>Which of the run's items it is, or all 0 for one that isn't part of a run. Never changes.</summary>
         public struct ItemSync : INetworkSerializable, IEquatable<ItemSync>
         {
@@ -53,6 +73,7 @@ namespace Downhill.Networking
 
         readonly NetworkVariable<ItemSync> item = new NetworkVariable<ItemSync>();
         readonly NetworkVariable<HoldSync> hold = new NetworkVariable<HoldSync>();
+        readonly NetworkVariable<StrapSync> straps = new NetworkVariable<StrapSync>();
         readonly NetworkVariable<float> condition = new NetworkVariable<float>(1f);
 
         WorldCargo cargo;
@@ -95,11 +116,33 @@ namespace Downhill.Networking
             hold.Value = held
                 ? new HoldSync { place = (byte)(cargo.Carrier != null ? InHands : FirstSlot + cargo.Slot), holder = holder.GetComponent<NetworkObject>() }
                 : default;
+            if (cargo.Straps == null) return;
+            var tied = new StrapSync();
+            for (int end = 0; end < CargoStraps.Ends; end++)
+            {
+                var car = cargo.Straps.CarAt(end);
+                if (car == null || !car.TryGetComponent(out NetworkObject on) || !on.IsSpawned) continue;
+                tied.ends |= (byte)((cargo.Straps.IsFrontHitch(end) ? 3 : 1) << end * 2);
+                if (end == 0) tied.first = on;
+                else tied.second = on;
+            }
+            straps.Value = tied;
         }
 
         void Show()
         {
             cargo.item.condition = condition.Value;
+            if (cargo.Straps != null)
+            {
+                var tied = straps.Value;
+                for (int end = 0; end < CargoStraps.Ends; end++)
+                {
+                    int how = tied.ends >> end * 2 & 3;
+                    CarController car = null;
+                    if (how != 0 && (end == 0 ? tied.first : tied.second).TryGet(out NetworkObject on)) on.TryGetComponent(out car);
+                    cargo.Straps.ShowRemote(end, car, how == 3);
+                }
+            }
             var h = hold.Value;
             if (h.place == Loose)
             {

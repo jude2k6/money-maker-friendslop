@@ -113,6 +113,7 @@ namespace Downhill.Rules.Run
             WriteList(w, g.fitted, m => WriteMod(w, m));
             WriteList(w, g.shed, m => WriteMod(w, m));
             WriteDamage(w, g.damage);
+            foreach (int spares in g.spares) w.Write((byte)spares);
             w.Write(g.hasLoaner);
             w.Write((byte)g.loanerBody);
             WriteDamage(w, g.loanerDamage);
@@ -124,6 +125,7 @@ namespace Downhill.Rules.Run
             fitted = ReadList(r, () => ReadMod(r)),
             shed = ReadList(r, () => ReadMod(r)),
             damage = ReadDamage(r),
+            spares = new int[] { r.ReadByte(), r.ReadByte() },
             hasLoaner = r.ReadBoolean(),
             loanerBody = (LoanerBody)r.ReadByte(),
             loanerDamage = ReadDamage(r),

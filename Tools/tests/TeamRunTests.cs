@@ -64,6 +64,8 @@ static class TeamRunTests
         SharedRepairs();
         LeftBehind();
         Carriers();
+        TwoCars();
+        Salvage();
         News();
         RandomPlay();
         Roster();
@@ -240,7 +242,11 @@ static class TeamRunTests
         Check(Ask(run, 1, RunRequestKind.TakeCargo, items[0].id) == GarageResult.InvalidRequest, "nobody else can take it as well");
         var log = new CargoItem { id = 900, typeId = "log", destinationStop = 1 };
         run.state.board.Add(log);
-        Check(Ask(run, 0, RunRequestKind.TakeCargo, 900) == GarageResult.NeedsTwoCars && run.state.board.Contains(log), "two-car cargo stays on the board for now");
+        run.TryDisconnect(1);
+        Check(Ask(run, 0, RunRequestKind.TakeCargo, 900) == GarageResult.NeedsTwoCars && run.state.board.Contains(log), "nobody can take two-car cargo on their own");
+        run.TryConnect(1);
+        Check(Ask(run, 0, RunRequestKind.TakeCargo, 900) == GarageResult.Ok && run.state.FindCargo(900) == log, "but with two players it can be taken");
+        run.TrySetCarriers(900, CargoItem.Nobody, CargoItem.Nobody);
         Ask(run, 1, RunRequestKind.TakeCargo, items[1].id);
         Check(run.TrySetCarrier(items[0].id, 1) && items[0].carrierId == 1, "cargo can go straight from one player to another");
         run.TryLeaveCamp();
@@ -253,6 +259,81 @@ static class TeamRunTests
         run.state.cargo.Add(late);
         ArriveAll(run);
         Check(run.state.phase == RunPhase.QuotaCheck && run.TrySetCarrier(901, 0) && run.state.TryDeliver(0, 901), "cargo dropped at the base can still be picked up and handed in");
+    }
+
+    static void TwoCars()
+    {
+        Console.WriteLine("Run and garage: cargo between two cars");
+        const int nobody = CargoItem.Nobody;
+        var run = OnFirstStage(3);
+        var log = new CargoItem { id = 900, typeId = "log", value = 401, destinationStop = 1 };
+        run.state.cargo.Add(log);
+        run.state.cargo.Add(new CargoItem { id = 901, typeId = "crate", destinationStop = 1 });
+        bool On(int a, int b) => log.carrierId == a && log.partnerId == b;
+        Check(run.TrySetCarriers(900, nobody, 1) && On(1, nobody), "one end is strapped on");
+        Check(run.TrySetCarriers(900, 0, 1) && On(1, 0), "then the other, and the first stays the carrier");
+        Check(run.TrySetCarriers(900, 1, 0) && run.TrySetCarriers(900, 0, 1) && On(1, 0), "whichever way round it is told");
+        Check(run.TrySetCarriers(900, 0, 0) && On(0, nobody), "both ends on one car is one car");
+        run.TrySetCarriers(900, 0, 1);
+        run.TryDisconnect(1);
+        Check(On(nobody, nobody), "it comes off both if one of them leaves");
+        Check(run.TrySetCarriers(900, 0, nobody) && On(0, nobody), "and the other can drag it on");
+        run.TryConnect(1);
+        run.TryTotalCar(1);
+        Check(!run.TrySetCarriers(900, 0, 1) && log.partnerId == nobody, "a wreck can't hold up its end");
+        Check(!run.TrySetCarriers(901, 0, 2) && !run.TrySetCarriers(12345, 0, 2), "a crate or nothing at all can't be shared");
+        run.TryArrive(0);
+        run.TrySetCarriers(900, 0, nobody);
+        Check(!run.state.TryDeliver(0, 900) && run.state.cargo.Contains(log) && run.state.ledger.deliveries.Count == 0, "one car alone can't hand it in");
+        ArriveAll(run);
+        run.TrySetCarriers(900, 0, 2);
+        Check(run.state.TryDeliver(0, 900) && !run.state.TryDeliver(2, 900) && run.state.ledger.DeliveredBy(0) == 201 && run.state.ledger.DeliveredBy(2) == 200,
+            "two can, once, and share the money");
+    }
+
+    static void Salvage()
+    {
+        Console.WriteLine("Run and garage: salvage");
+        var run = OnFirstStage(3);
+        var ann = run.garages[0]; var bob = run.garages[1];
+        ann.fitted.Add(new ModInstance { id = 7, kind = ModKind.Winch });
+        Check(!run.TryStrip(1, 0), "a working car can't be stripped");
+        ann.damage.wheelDetached[0] = true;
+        run.TryTotalCar(0);
+        Check(run.NextOnWreck(1, 0, out var first) && first.modId == 7 && run.TryStrip(1, 0) && ann.fitted.Count == 0 && bob.shed.Single().scavenged, "a wreck gives up its mod first");
+        Check(run.TryStrip(1, 0) && run.TryStrip(1, 0) && bob.spares[0] == 2 && ann.damage.wheelDetached.Count(w => w) == 3, "then its wheels, as many as they can carry");
+        Check(run.TryStrip(1, 0) && run.TryStrip(1, 0) && bob.spares[1] == 2 && ann.damage.tornPanels == 3, "then its doors");
+        string was = Save(run);
+        Check(!run.TryStrip(1, 0) && !run.TryTakeSpare(1, SparePart.Wheel) && Save(run) == was, "and then their hands are full");
+        Check(run.TryStrip(2, 0) && !run.NextOnWreck(2, 0, out _) && ann.damage.wheelDetached.All(w => w), "someone else can have the last wheel");
+        Check(!run.CanFitSpare(1, out _), "a whole car needs no spares");
+        bob.damage.wheelDetached[2] = true;
+        bob.damage.tornPanels = bob.damage.loosePanels = 2;
+        bob.damage.doorLoose = 0.2f;
+        Check(run.TryFitSpare(1) && !bob.damage.wheelDetached[2] && bob.damage.wheelLoose[2] > 0f && bob.spares[0] == 1, "a spare wheel goes on, loose");
+        Check(run.TryFitSpare(1) && bob.damage.tornPanels == 0 && bob.damage.loosePanels == 2 && bob.spares[1] == 1 && !run.TryFitSpare(1), "and then a door");
+        Check(!run.TryFitSpare(0) && !run.TryFitSpare(9) && !run.TryTakeSpare(9, SparePart.Wheel), "nothing for a wreck or a stranger");
+
+        ArriveAll(run);
+        Check(!run.TryStrip(1, 0), "a wreck is out of reach once its driver has a loaner");
+        Check(Ask(run, 1, RunRequestKind.GiveSpare, 0, target: 0) == GarageResult.Ok && ann.spares[0] == 1 && bob.spares[0] == 0, "spares can be handed over at a camp");
+        was = Save(run);
+        Check(Ask(run, 1, RunRequestKind.GiveSpare, 0, target: 0) != GarageResult.Ok && Ask(run, 1, RunRequestKind.GiveSpare, 9, target: 0) != GarageResult.Ok
+              && Ask(run, 0, RunRequestKind.GiveSpare, 0, target: 0) != GarageResult.Ok && Save(run) == was, "but not one they don't have, or to themselves");
+
+        run = OnFirstStage();
+        run.garages[0].fitted.Add(new ModInstance { id = 8, kind = ModKind.CargoRack });
+        run.rules.LoseMod(run.garages[0], ModKind.CargoRack);
+        Check(run.TryScavengeMod(1, 8) && !run.TryScavengeMod(0, 8) && run.garage.lostMods.Count == 0, "a mod that broke off goes to whoever picks it up, once");
+        run.garages[0].fitted.Add(new ModInstance { id = 9, kind = ModKind.Winch });
+        run.rules.LoseMod(run.garages[0], 9);
+        Check(run.rules.ForgetLostMod(9) && !run.rules.ForgetLostMod(9) && !run.TryScavengeMod(1, 9), "one that was cleared away is gone");
+        run.garages[1].spares[0] = 1;
+        run.TryArrive(1);
+        run.garages[1].damage.wheelDetached[3] = true;
+        Ask(run, 1, RunRequestKind.PledgeRepair, 1, 1 << (int)RepairPart.WheelRR, target: 1);
+        int money = run.state.FindPlayer(1).wallet.balance;
+        Check(run.repairs.Count == 1 && run.TryFitSpare(1) && run.state.FindPlayer(1).wallet.balance >= money - 1, "fitting a spare at a camp cheapens the repair");
     }
 
     static void News()
@@ -305,7 +386,7 @@ static class TeamRunTests
             {
                 int id = random.Next(5), other = random.Next(5);
                 bool had = run.garages.TryGetValue(id, out var g) && g.hasLoaner;
-                switch (random.Next(12))
+                switch (random.Next(14))
                 {
                     case 0: run.TryStartMountain(DriveTimes); break;
                     case 1: run.TryLeaveCamp(); break;
@@ -320,8 +401,10 @@ static class TeamRunTests
                         break;
                     case 9: if (run.state.board.Count > 0) run.state.TryTakeFromBoard(id, run.state.board[0].id); break;
                     case 10: if (g != null) (run.DamageInWorld(id).axleBend, run.DamageInWorld(id).tornPanels) = (0.8f, 1); break;
+                    case 11: if (g != null) { run.TryStrip(id, other); run.TryFitSpare(id); } break;
+                    case 12: if (run.state.cargo.Count > 0) run.TrySetCarriers(run.state.cargo[0].id, id, other - 1); break;
                     default:
-                        var kind = (RunRequestKind)random.Next(12);
+                        var kind = (RunRequestKind)random.Next(13);
                         if (run.state.phase == RunPhase.Garage && random.Next(2) == 0) kind = RunRequestKind.Repair; // or loaners rarely go back
                         int a = kind == RunRequestKind.Repair ? 0 : random.Next(12);
                         if (kind == RunRequestKind.PledgeRepair) a = random.Next(200);
