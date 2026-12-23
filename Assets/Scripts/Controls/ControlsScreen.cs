@@ -1,13 +1,15 @@
 #if ENABLE_INPUT_SYSTEM
+using Downhill.Cars;
+using Downhill.Menus;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Downhill.Controls
 {
     /// <summary>
-    /// Prototype Controls screen (IMGUI, mouse-driven): every driving action with its live keyboard
-    /// and gamepad bindings, a button per binding to rebind it, and clear and reset
-    /// buttons. Open with F11 or a Controls button in the HUD or net menu.
+    /// The Controls screen: every driving action with its live keyboard and gamepad bindings, a button per binding to
+    /// rebind it, and clear and reset buttons. Works by mouse, keyboard or gamepad (see MenuGui). Open with F11, or a
+    /// Controls button in the HUD, the net menu or the run's screens.
     ///
     /// Required actions that are unbound are listed and their rows turn red, and Save is greyed
     /// out until they're fixed. Closing the screen saves valid changes; if something required is
@@ -18,17 +20,23 @@ namespace Downhill.Controls
     /// </summary>
     public class ControlsScreen : MonoBehaviour
     {
-        const int WindowId = 0x6374; // any id unique among OnGUI windows
+        // While listening the Input System hides matching presses from everything else, so a button that is still down
+        // can seem to be pressed a moment after it was bound.
+        const float QuietAfterRebind = 0.3f;
+        const float ActionWidth = 230f, BindingWidth = 295f, ClearWidth = 40f;
 
         static ControlsScreen instance;
 
-        public bool visible;
+        readonly MenuGui gui = new MenuGui();
+        readonly MenuGate gate = new MenuGate();
+        bool visible;
 
-        Rect window = new Rect(0, 0, 860, 560);
-        Vector2 scroll;
-        InputAction listeningAction;
-        int listeningIndex = -1;
-        GUIStyle wrap, header, red;
+        // The binding being changed. It waits for the button that picked it to be let go before it listens, or it
+        // would be bound to that.
+        InputAction changing;
+        int changingIndex;
+        bool asked;
+        float quietUntil;
 
         public static bool IsOpen => instance != null && instance.visible;
 
@@ -50,14 +58,17 @@ namespace Downhill.Controls
 
         void Open()
         {
+            PaintScreen.Close(); // one at a time
             visible = true;
-            window.x = Mathf.Max(0f, (Screen.width - window.width) * 0.5f);
-            window.y = Mathf.Max(0f, (Screen.height - window.height) * 0.5f);
+            gui.Reset();
+            gate.Shut();
+            DriverControls.SetMenuOpen(this, true);
         }
 
         /// <summary>Save if everything required is bound, otherwise revert to the last saved controls.</summary>
         void Close()
         {
+            changing = null;
             ControlBindings.CancelRebind();
             if (ControlBindings.Problems().Count > 0)
             {
@@ -69,109 +80,121 @@ namespace Downhill.Controls
                 ControlBindings.Save();
             }
             visible = false;
+            DriverControls.SetMenuOpen(this, false);
         }
 
-        void OnDisable() => ControlBindings.CancelRebind();
+        void OnDisable()
+        {
+            ControlBindings.CancelRebind();
+            visible = false;
+            DriverControls.SetMenuOpen(this, false);
+        }
 
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb != null && kb.f11Key.wasPressedThisFrame && !ControlBindings.IsRebinding) Toggle();
-            if (!ControlBindings.IsRebinding) listeningIndex = -1;
-        }
-
-        void OnGUI()
-        {
+            if (kb != null && kb.f11Key.wasPressedThisFrame && changing == null) Toggle();
             if (!visible) return;
-            if (wrap == null)
+
+            var input = MenuControls.Read();
+            if (ControlBindings.IsRebinding) quietUntil = Time.unscaledTime + QuietAfterRebind;
+            if (Time.unscaledTime < quietUntil) gate.Shut(); // what gets bound mustn't also press or close anything here
+            bool listening = gate.IsOpen(input.held);
+
+            if (changing != null && !ControlBindings.IsRebinding)
             {
-                wrap = new GUIStyle(GUI.skin.label) { wordWrap = true };
-                header = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
-                red = new GUIStyle(GUI.skin.label) { wordWrap = true, normal = { textColor = new Color(1f, 0.45f, 0.4f) } };
+                if (asked || input.cancelPressed) changing = null; // done, or called off before it began
+                else if (listening)
+                {
+                    asked = true;
+                    ControlBindings.StartRebind(ControlBindings.Driver, changing, changingIndex);
+                }
             }
-            window = GUILayout.Window(WindowId, window, DrawWindow, "Controls (F11)");
+            else if (listening && input.cancelPressed) { Close(); return; }
+            else if (listening) { gui.Update(input); return; }
+            gui.Update(default); // the mouse still works
         }
 
-        void DrawWindow(int id)
+        void Change(InputAction action, int index)
+        {
+            ControlBindings.CancelRebind();
+            changing = action;
+            changingIndex = index;
+            asked = false;
+            gate.Shut();
+        }
+
+        void OnGUI() => gui.Panel(visible, MenuStyle.PanelHeight, false, Draw);
+
+        void Draw()
         {
             var p = ControlBindings.Driver;
-
-            if (ControlBindings.IsRebinding && listeningAction != null)
-                GUILayout.Label($"<b>Press a key or button for {ControlBindings.BindingName(listeningAction, listeningIndex)}... (Esc to cancel)</b>",
-                    new GUIStyle(wrap) { richText = true, fontSize = 16 });
-            else
-                GUILayout.Label("Click a binding to change it. * marks controls you can't save without.", wrap);
+            gui.Title("Controls");
+            if (changing != null)
+                GUILayout.Label($"Press a key or button for {ControlBindings.BindingName(changing, changingIndex)}. " +
+                                $"Escape or {ControlBindings.RebindSeconds:0} seconds' wait cancels.", MenuStyle.Success);
+            else gui.Text("Pick a binding to change it. * marks controls you can't save without.");
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Action", header, GUILayout.Width(200));
-            GUILayout.Label("Keyboard", header, GUILayout.Width(280));
-            GUILayout.Label("Gamepad", header, GUILayout.Width(250));
+            GUILayout.Label("Action", MenuStyle.Heading, GUILayout.Width(ActionWidth));
+            GUILayout.Label("Keyboard", MenuStyle.Heading, GUILayout.Width(BindingWidth));
+            GUILayout.Label("Gamepad", MenuStyle.Heading, GUILayout.Width(BindingWidth));
             GUILayout.EndHorizontal();
 
-            scroll = GUILayout.BeginScrollView(scroll, GUILayout.ExpandHeight(true));
+            gui.BeginBody();
             foreach (var def in DriverProfile.Actions)
             {
                 var action = p.Action(def.name);
                 bool kbMissing = p.IsMissing(def.name, DeviceFamily.Keyboard);
                 bool padMissing = p.IsMissing(def.name, DeviceFamily.Gamepad);
 
-                Color old = GUI.color;
-                GUILayout.BeginHorizontal(GUI.skin.box);
-                if (kbMissing || padMissing) GUI.color = new Color(1f, 0.55f, 0.5f);
-                GUILayout.Label((def.required ? "* " : "  ") + def.label, GUILayout.Width(190));
-                GUI.color = old;
-
-                BindingColumn(p, action, DeviceFamily.Keyboard, kbMissing, 280);
-                BindingColumn(p, action, DeviceFamily.Gamepad, padMissing, 250);
-                if (GUILayout.Button("Reset", GUILayout.Width(60))) ControlBindings.ResetAction(p, action);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label((def.required ? "* " : "  ") + def.label, kbMissing || padMissing ? MenuStyle.Warning : MenuStyle.Text, GUILayout.Width(ActionWidth));
+                BindingColumn(p, action, DeviceFamily.Keyboard, kbMissing);
+                BindingColumn(p, action, DeviceFamily.Gamepad, padMissing);
+                gui.Button(def.name + "/reset", "Reset", () => ControlBindings.ResetAction(p, action), GUILayout.ExpandWidth(false));
                 GUILayout.EndHorizontal();
             }
-            GUILayout.EndScrollView();
+            gui.EndBody();
 
             var problems = ControlBindings.Problems();
-            foreach (var problem in problems) GUILayout.Label(problem, red);
-            if (ControlBindings.Status.Length > 0) GUILayout.Label(ControlBindings.Status, wrap);
+            foreach (var problem in problems) gui.Warning(problem);
+            if (ControlBindings.Status.Length > 0) gui.Text(ControlBindings.Status);
 
             GUILayout.BeginHorizontal();
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && problems.Count == 0 && ControlBindings.HasUnsavedChanges;
-            if (GUILayout.Button(problems.Count > 0 ? "Save (fix the red rows first)" : "Save")) ControlBindings.Save();
+            gui.Button("save", problems.Count > 0 ? "Save (fix the red rows first)" : "Save", () => ControlBindings.Save(), GUILayout.ExpandWidth(false));
             GUI.enabled = wasEnabled && ControlBindings.HasUnsavedChanges;
-            if (GUILayout.Button("Undo unsaved changes")) ControlBindings.RevertUnsaved();
+            gui.Button("Undo unsaved changes", ControlBindings.RevertUnsaved, GUILayout.ExpandWidth(false));
             GUI.enabled = wasEnabled;
-            if (GUILayout.Button("Reset all to defaults")) ControlBindings.ResetAll();
-            if (GUILayout.Button("Close")) Close();
+            gui.Button("Reset all to defaults", ControlBindings.ResetAll, GUILayout.ExpandWidth(false));
+            GUILayout.FlexibleSpace();
+            gui.Button("Close", Close, GUILayout.ExpandWidth(false));
             GUILayout.EndHorizontal();
-            GUILayout.Label("Saved in " + ControlBindings.FilePath, new GUIStyle(wrap) { fontSize = 10 });
-
-            GUI.DragWindow(new Rect(0, 0, 10000, 20));
         }
 
         /// <summary>One button per binding of this action in this family (one per composite part), each with a clear button.</summary>
-        void BindingColumn(DriverProfile p, InputAction action, DeviceFamily family, bool missing, float width)
+        void BindingColumn(DriverProfile p, InputAction action, DeviceFamily family, bool missing)
         {
             Color old = GUI.color;
             if (missing) GUI.color = new Color(1f, 0.55f, 0.5f);
-            GUILayout.BeginVertical(GUILayout.Width(width));
+            GUILayout.BeginVertical(GUILayout.Width(BindingWidth));
             var bindings = action.bindings;
             for (int i = 0; i < bindings.Count; i++)
             {
                 var b = bindings[i];
                 if (b.isComposite || DriverProfile.FamilyOf(b) != family) continue;
 
-                bool listening = ControlBindings.IsRebinding && listeningAction == action && listeningIndex == i;
+                int index = i;
                 string shown = action.GetBindingDisplayString(i);
                 if (string.IsNullOrEmpty(shown) || BindingRules.IsUnbound(b.effectivePath)) shown = "(none)";
                 string prefix = b.isPartOfComposite ? DriverProfile.PartLabel(b.name) + ": " : "";
+                string key = $"{action.name}/{i}";
 
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button(listening ? "press a key or button..." : prefix + shown, GUILayout.Width(width - 34)))
-                {
-                    listeningAction = action;
-                    listeningIndex = i;
-                    ControlBindings.StartRebind(p, action, i);
-                }
-                if (GUILayout.Button("x", GUILayout.Width(26))) ControlBindings.Clear(p, action, i);
+                gui.Button(key, changing == action && changingIndex == i ? "press it now..." : prefix + shown, () => Change(action, index), GUILayout.Width(BindingWidth - ClearWidth - 12f));
+                gui.Button(key + "/clear", "x", () => ControlBindings.Clear(p, action, index), GUILayout.Width(ClearWidth));
                 GUILayout.EndHorizontal();
             }
             GUILayout.EndVertical();

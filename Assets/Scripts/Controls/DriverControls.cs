@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Downhill.Cars;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -30,22 +31,29 @@ namespace Downhill.Controls
         /// <summary>Stick steering response: 1 is linear, higher gives finer control near the centre. Read live by <see cref="SteerCurveProcessor"/>.</summary>
         public static float SteerCurve = 1.6f;
 
-        static bool menuOpen;
+        static readonly HashSet<object> menus = new HashSet<object>(); // the ones that are open
         static int menuClosedFrame = -1;
 
         /// <summary>
-        /// A full-screen menu has the controls. The car holds its handbrake and a walker stands still, but talking
+        /// A menu has the controls. The car holds its handbrake and a walker stands still, but talking
         /// still works. Stays true for the rest of the frame it closes in, or the button that closed it would also
         /// get the player out of their car.
         /// </summary>
-        public static bool MenuOpen
+        public static bool MenuOpen => menus.Count > 0 || Time.frameCount == menuClosedFrame;
+
+        /// <summary>Says whether this menu is open. One can be opened from another, so each speaks for itself.</summary>
+        public static void SetMenuOpen(object menu, bool open)
         {
-            get => menuOpen || Time.frameCount == menuClosedFrame;
-            set
-            {
-                if (menuOpen && !value) menuClosedFrame = Time.frameCount;
-                menuOpen = value;
-            }
+            if (open) menus.Add(menu);
+            else if (menus.Remove(menu)) menuClosedFrame = Time.frameCount;
+        }
+
+        // Static state survives play sessions when domain reload is off in the editor.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            menus.Clear();
+            menuClosedFrame = -1;
         }
 
         /// <summary>

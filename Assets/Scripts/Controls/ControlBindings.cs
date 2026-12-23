@@ -19,6 +19,8 @@ namespace Downhill.Controls
     public static class ControlBindings
     {
         public const string FileName = "Controls.json";
+        /// <summary>A rebind gives up after this long, as someone with only a gamepad has no Escape to press.</summary>
+        public const float RebindSeconds = 10f;
 
         static DriverProfile driver;
         /// <summary>The overrides as last loaded or saved, so unsaved changes can be reverted.</summary>
@@ -202,7 +204,7 @@ namespace Downhill.Controls
 
         /// <summary>
         /// Listen for the next key (keyboard bindings) or gamepad control (gamepad bindings) and
-        /// bind it. Escape cancels. The mouse, the F-keys (debug and menu keys) and Escape itself
+        /// bind it. Escape cancels, and so does waiting. The mouse, the F-keys (debug and menu keys) and Escape itself
         /// can't be bound. If the new control is already used by another binding in the
         /// same family, the two swap.
         /// </summary>
@@ -223,7 +225,8 @@ namespace Downhill.Controls
                 .WithControlsExcluding("<Pointer>")
                 .WithControlsExcluding("<Keyboard>/anyKey")
                 .WithControlsExcluding("<Keyboard>/escape")
-                .OnMatchWaitForAnother(0.1f);
+                .OnMatchWaitForAnother(0.1f)
+                .WithTimeout(RebindSeconds);
             for (int f = 1; f <= 12; f++) op.WithControlsExcluding($"<Keyboard>/f{f}");
             op.WithControlsHavingToMatchPath(family == DeviceFamily.Keyboard ? "<Keyboard>" : "<Gamepad>");
 

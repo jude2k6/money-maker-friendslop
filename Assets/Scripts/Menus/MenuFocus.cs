@@ -69,6 +69,26 @@ namespace Downhill.Menus
         }
     }
 
+    /// <summary>
+    /// Keeps a press that was meant for something else from working a menu too: the one that opened it, closed the
+    /// screen over it, or was just bound to an action. Once shut, it stays shut until everything has been let go.
+    /// </summary>
+    public sealed class MenuGate
+    {
+        bool shut;
+
+        public void Shut() => shut = true;
+
+        /// <summary>Whether to listen this frame. Call once a frame.</summary>
+        /// <param name="held">Any menu control is down.</param>
+        public bool IsOpen(bool held)
+        {
+            bool was = shut;
+            if (!held) shut = false; // from the next frame, as a quick tap can be over within this one
+            return !was;
+        }
+    }
+
     /// <summary>Turns holding a direction into steps: one at once, then more after a pause.</summary>
     public sealed class MenuRepeat
     {

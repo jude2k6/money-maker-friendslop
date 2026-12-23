@@ -14,6 +14,7 @@ namespace Downhill.Menus
     {
         // Keeps the three parts in order however far the body is scrolled.
         const float SectionHeight = 100000f;
+        const float SwatchWidth = 34f, SwatchHeight = 30f;
 
         readonly List<MenuSpot> spots = new List<MenuSpot>(), drawing = new List<MenuSpot>();
         readonly List<string> labels = new List<string>(), drawingLabels = new List<string>();
@@ -22,7 +23,7 @@ namespace Downhill.Menus
 
         int focus, section;
         string focused = "";
-        bool toBody = true, reveal, mouseMoved;
+        bool toBody = true, reveal, mouseMoved, laidOut;
         Vector2 scroll, mouse;
         float viewHeight, deafUntil;
         Action chosen;
@@ -53,6 +54,31 @@ namespace Downhill.Menus
             var action = chosen;
             chosen = null;
             if (Time.unscaledTime >= deafUntil) action?.Invoke();
+        }
+
+        /// <summary>Draws a whole page in a panel of its own, over the run's screens. Call from OnGUI.</summary>
+        /// <param name="low">At the bottom of the screen instead of in the middle.</param>
+        public void Panel(bool visible, float height, bool low, Action page)
+        {
+            // It can be opened half way through a frame, but Unity must lay it out before anything else.
+            if (Event.current.type == EventType.Layout) laidOut = visible;
+            if (!laidOut) return;
+            MenuStyle.Prepare();
+            GUI.depth = -2;
+            var before = GUI.matrix;
+            float scale = MenuStyle.Scale;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float across = Screen.width / scale, down = Screen.height / scale;
+            var size = new Vector2(Mathf.Min(MenuStyle.PanelWidth, across - 20f), Mathf.Min(height, down - 20f));
+            var panel = new Rect((across - size.x) / 2f, low ? down - size.y - 10f : (down - size.y) / 2f, size.x, size.y);
+            GUILayout.BeginArea(panel, MenuStyle.Panel);
+            Begin();
+            page();
+            End();
+            GUILayout.EndArea();
+            // Or a click beside a button would reach whatever is underneath.
+            if (Event.current.isMouse && panel.Contains(Event.current.mousePosition)) Event.current.Use();
+            GUI.matrix = before;
         }
 
         public void Begin()
@@ -100,24 +126,57 @@ namespace Downhill.Menus
             focused = focus < labels.Count ? labels[focus] : "";
         }
 
-        public void Button(string label, Action action, params GUILayoutOption[] options)
+        public void Button(string label, Action action, params GUILayoutOption[] options) => Button(label, label, action, options);
+
+        /// <param name="key">Tells it from other buttons with the same label, or while its label changes.</param>
+        public void Button(string key, string label, Action action, params GUILayoutOption[] options)
         {
-            int index = drawing.Count;
+            if (!GUI.enabled)
+            {
+                GUILayout.Button(label, MenuStyle.Button, options); // greyed out, and passed over
+                return;
+            }
             Color before = GUI.backgroundColor;
-            if (index == focus) GUI.backgroundColor = MenuStyle.Focus;
+            if (drawing.Count == focus) GUI.backgroundColor = MenuStyle.Focus;
             if (GUILayout.Button(label, MenuStyle.Button, options)) chosen = action;
             GUI.backgroundColor = before;
+            Track(key, action, Event.current.type == EventType.Repaint ? GUILayoutUtility.GetLastRect() : default);
+        }
 
-            Rect r = default;
+        /// <summary>A square of colour to pick, with a white edge if it is the one in use.</summary>
+        public void Swatch(string key, Color color, bool on, Action action)
+        {
+            Rect r = GUILayoutUtility.GetRect(SwatchWidth, SwatchHeight, GUILayout.Width(SwatchWidth));
             if (Event.current.type == EventType.Repaint)
             {
-                r = GUILayoutUtility.GetLastRect();
+                bool here = drawing.Count == focus;
+                Color before = GUI.color;
+                void Fill(float edge, Color with)
+                {
+                    GUI.color = with;
+                    GUI.DrawTexture(new Rect(r.x + edge, r.y + edge, r.width - 2f * edge, r.height - 2f * edge), Texture2D.whiteTexture);
+                }
+                Fill(0f, here ? MenuStyle.Focus : on ? Color.white : new Color(0f, 0f, 0f, 0.6f));
+                if (here && on) Fill(3f, Color.white);
+                Fill(here && on ? 7f : here || on ? 4f : 1f, color);
+                GUI.color = before;
+            }
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) chosen = action;
+            Track(key, action, r);
+        }
+
+        /// <summary>Notes where a button is, and moves the focus there if the mouse has.</summary>
+        void Track(string key, Action action, Rect r)
+        {
+            int index = drawing.Count;
+            if (Event.current.type == EventType.Repaint)
+            {
                 Vector2 at = Event.current.mousePosition;
                 bool scrolledAway = section == 1 && (at.y < scroll.y || at.y > scroll.y + viewHeight);
                 if (mouseMoved && !scrolledAway && r.Contains(at))
                 {
                     focus = index;
-                    focused = label;
+                    focused = key;
                 }
                 else if (reveal && index == focus)
                 {
@@ -126,7 +185,7 @@ namespace Downhill.Menus
                 }
             }
             drawing.Add(new MenuSpot(r.x, r.y + section * SectionHeight, r.width, r.height));
-            drawingLabels.Add(label);
+            drawingLabels.Add(key);
             drawingActions.Add(action);
         }
 

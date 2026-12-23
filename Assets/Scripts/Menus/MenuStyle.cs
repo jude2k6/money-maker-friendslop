@@ -3,12 +3,14 @@ using UnityEngine;
 namespace Downhill.Menus
 {
     /// <summary>
-    /// How the run's screens look. Everything about it is here, because the art direction isn't decided yet.
+    /// How the menus look. Everything about it is here, because the art direction isn't decided yet.
     /// Sizes are for a 1080p screen and scale with its height.
     /// </summary>
     public static class MenuStyle
     {
         public const float PanelWidth = 1040f, PanelHeight = 860f, HudWidth = 700f;
+        /// <summary>The paint screen, which leaves room to see the car.</summary>
+        public const float LowPanelHeight = 560f;
         const float SmallestScale = 0.6f; // any smaller can't be read
 
         static readonly Color PanelColor = new Color(0.1f, 0.11f, 0.13f, 0.96f), HudColor = new Color(0f, 0f, 0f, 0.55f);

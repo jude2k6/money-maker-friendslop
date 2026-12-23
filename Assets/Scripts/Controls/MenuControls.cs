@@ -10,6 +10,8 @@ namespace Downhill.Controls
         /// <summary>Held directions, -1 to 1. Down is positive, as on the screen.</summary>
         public int x, y;
         public bool submitPressed, cancelPressed;
+        /// <summary>Any of these controls is down.</summary>
+        public bool held;
     }
 
     /// <summary>
@@ -31,6 +33,7 @@ namespace Downhill.Controls
                 if (kb.downArrowKey.isPressed || kb.sKey.isPressed) m.y++;
                 m.submitPressed = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame;
                 m.cancelPressed = kb.escapeKey.wasPressedThisFrame;
+                m.held = kb.enterKey.isPressed || kb.numpadEnterKey.isPressed || kb.spaceKey.isPressed || kb.escapeKey.isPressed;
             }
             var pad = DriverControls.CurrentGamepad;
             if (pad != null)
@@ -41,7 +44,9 @@ namespace Downhill.Controls
                 if (m.y == 0) m.y = pad.dpad.up.isPressed || !sideways && stick.y > 0.5f ? -1 : pad.dpad.down.isPressed || !sideways && stick.y < -0.5f ? 1 : 0;
                 m.submitPressed |= pad.buttonSouth.wasPressedThisFrame;
                 m.cancelPressed |= pad.buttonEast.wasPressedThisFrame;
+                m.held |= pad.buttonSouth.isPressed || pad.buttonEast.isPressed;
             }
+            m.held |= m.x != 0 || m.y != 0;
 #endif
             return m;
         }

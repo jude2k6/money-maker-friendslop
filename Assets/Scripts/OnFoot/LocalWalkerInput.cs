@@ -75,17 +75,11 @@ namespace Downhill.OnFoot
         /// <summary>Holds the mouse for looking round, unless a menu needs it or Escape has let it go.</summary>
         bool UpdateMouse()
         {
-            if (DriverControls.EscapePressed && !ControlsOpen && !DriverControls.MenuOpen) mouseFreed = !mouseFreed;
-            bool hold = !mouseFreed && !ControlsOpen && !DriverControls.MenuOpen && !TuningPanel.IsOpen && Application.isFocused;
+            if (DriverControls.EscapePressed && !DriverControls.MenuOpen) mouseFreed = !mouseFreed;
+            bool hold = !mouseFreed && !DriverControls.MenuOpen && !TuningPanel.IsOpen && Application.isFocused;
             Cursor.lockState = hold ? CursorLockMode.Locked : CursorLockMode.None;
             return hold;
         }
-
-#if ENABLE_INPUT_SYSTEM
-        static bool ControlsOpen => ControlsScreen.IsOpen;
-#else
-        static bool ControlsOpen => false;
-#endif
 
         void LateUpdate()
         {

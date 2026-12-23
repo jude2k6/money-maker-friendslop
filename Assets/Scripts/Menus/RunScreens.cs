@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Networking;
 using Downhill.Rules.Economy;
@@ -26,6 +27,7 @@ namespace Downhill.Menus
         public NetworkRun run;
 
         readonly MenuGui gui = new MenuGui();
+        readonly MenuGate gate = new MenuGate();
         readonly List<Notice> notices = new List<Notice>();
         bool open, payoutUnread, pickingMode, sure;
         int tab;
@@ -75,7 +77,7 @@ namespace Downhill.Menus
 
         void OnDestroy()
         {
-            DriverControls.MenuOpen = false;
+            DriverControls.SetMenuOpen(this, false);
             if (run == null) return;
             run.Answered -= OnAnswer;
             run.PhaseChanged -= OnPhase;
@@ -124,10 +126,11 @@ namespace Downhill.Menus
             gui.Reset(poppedUp ? PopUpDeafSeconds : 0f);
         }
 
+        /// <summary>The Controls or paint screen is over ours, and has the controls.</summary>
 #if ENABLE_INPUT_SYSTEM
-        static bool ControlsOpen => ControlsScreen.IsOpen;
+        static bool Covered => ControlsScreen.IsOpen || PaintScreen.IsOpen;
 #else
-        static bool ControlsOpen => false;
+        static bool Covered => PaintScreen.IsOpen;
 #endif
 
         void Update()
@@ -138,17 +141,19 @@ namespace Downhill.Menus
             if (Team == null || !State.IsOver) pickingMode = false;
 
             bool blind = Blind;
-            if (!ControlsOpen && !blind)
+            if (Covered) gate.Shut(); // or the button that closes it would close ours too
+            else if (!blind)
             {
                 if (DriverControls.MenuPressed) SetOpen(!open);
                 else if (open) UseMenu();
             }
-            DriverControls.MenuOpen = open || blind;
+            DriverControls.SetMenuOpen(this, open || blind);
         }
 
         void UseMenu()
         {
             var input = MenuControls.Read();
+            if (!gate.IsOpen(input.held)) input = default;
             if (input.cancelPressed) { SetOpen(false); return; }
             gui.Update(input);
             if (!open || Current == shown) return;
@@ -173,8 +178,8 @@ namespace Downhill.Menus
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             float width = Screen.width / scale, height = Screen.height / scale;
             if (Blind) DrawBlind(width, height);
-            else if (open) DrawPage(width, height);
-            else DrawHud(width);
+            else if (!open) DrawHud(width);
+            else if (!Covered) DrawPage(width, height);
             GUI.matrix = before;
         }
 
@@ -232,6 +237,11 @@ namespace Downhill.Menus
             GUILayout.BeginHorizontal();
             if (run.IsServer) hostButtons?.Invoke();
             GUILayout.FlexibleSpace();
+            // A gamepad has no F11 or F12.
+            gui.Button("Paint and clothes", PaintScreen.Toggle, GUILayout.ExpandWidth(false));
+#if ENABLE_INPUT_SYSTEM
+            gui.Button("Controls", ControlsScreen.Toggle, GUILayout.ExpandWidth(false));
+#endif
             gui.Button("Close", () => SetOpen(false), GUILayout.ExpandWidth(false));
             GUILayout.EndHorizontal();
         }

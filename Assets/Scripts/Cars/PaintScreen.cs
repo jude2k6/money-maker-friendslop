@@ -1,15 +1,17 @@
 using Downhill.Animation;
+using Downhill.Controls;
+using Downhill.Menus;
 using UnityEngine;
 
 namespace Downhill.Cars
 {
     /// <summary>
-    /// Pick a colour and a finish for each panel of your car, and what you look like. Open with F12. Changes show at
-    /// once and are saved. Everything is free for now.
+    /// Pick a colour and a finish for each panel of your car, and what you look like. Open with F12, or from the
+    /// run's screens. Works by mouse, keyboard or gamepad. Changes show at once and are saved. Everything is free for now.
     /// </summary>
     public class PaintScreen : MonoBehaviour
     {
-        const int WindowId = 0x7061; // any id unique among OnGUI windows
+        const float LabelWidth = 105f, DefaultWidth = 115f, FinishWidth = 105f;
         static readonly string[] Names = { "Body", "Bonnet", "Roof", "Boot", "Left door", "Right door", "Left rear", "Right rear" };
 
         static readonly string[] Tabs = { "Car", "You" };
@@ -24,8 +26,11 @@ namespace Downhill.Cars
         };
 
         readonly System.Random random = new System.Random();
-        Rect window = new Rect(0, 0, 860, 460);
+        readonly MenuGui gui = new MenuGui();
+        readonly MenuGate gate = new MenuGate();
         bool visible;
+
+        public static bool IsOpen => instance != null && instance.visible;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -39,11 +44,26 @@ namespace Downhill.Cars
         public static void Toggle()
         {
             if (instance == null) Create();
-            instance.visible = !instance.visible;
-            // Low and centred, so you can see the car while you paint it.
-            instance.window.x = Mathf.Max(0f, (Screen.width - instance.window.width) * 0.5f);
-            instance.window.y = Mathf.Max(0f, Screen.height - instance.window.height - 10f);
+            instance.Show(!instance.visible);
         }
+
+        public static void Close()
+        {
+            if (IsOpen) instance.Show(false);
+        }
+
+        void Show(bool on)
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (on && ControlsScreen.IsOpen) ControlsScreen.Toggle(); // one at a time
+#endif
+            visible = on;
+            DriverControls.SetMenuOpen(this, on);
+            gui.Reset();
+            gate.Shut();
+        }
+
+        void OnDisable() => Show(false);
 
         void Update()
         {
@@ -51,124 +71,135 @@ namespace Downhill.Cars
             // Shift+F12 is a debug key (CarDebugHud).
             if (Input.GetKeyDown(KeyCode.F12) && !(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))) Toggle();
 #endif
+            if (!visible) return;
+            var input = MenuControls.Read();
+            if (!gate.IsOpen(input.held)) input = default;
+            if (input.cancelPressed) Show(false);
+            else gui.Update(input);
         }
 
-        void OnGUI()
+        // Low, so you can see the car while you paint it.
+        void OnGUI() => gui.Panel(visible, MenuStyle.LowPanelHeight, true, Draw);
+
+        /// <summary>The car of the player on this machine.</summary>
+        static CarPaint Mine
         {
-            if (visible) window = GUILayout.Window(WindowId, window, Draw, "Paint shop and wardrobe (F12)");
+            get
+            {
+                foreach (var car in CarController.All)
+                    if (car.TryGetComponent(out CarPaint p) && p.IsMine) return p;
+                return null;
+            }
         }
 
-        void Draw(int id)
+        void Draw()
         {
-            CarPaint paint = null;
-            foreach (var car in CarController.All)
-                if (car.TryGetComponent(out CarPaint p) && p.IsMine) paint = p;
+            CarPaint paint = Mine;
             if (paint == null)
             {
-                GUILayout.Label("Host or join a game first, so there's a car to paint.");
-                if (GUILayout.Button("Close")) visible = false;
+                gui.Text("Host or join a game first, so there's a car to paint.");
+                gui.Button("Close", Close, GUILayout.ExpandWidth(false));
                 return;
             }
 
-            tab = GUILayout.Toolbar(tab, Tabs);
-            GUILayout.Space(8);
-            if (tab == 0) DrawCar(paint);
-            else DrawPlayer(paint);
-            GUI.DragWindow(new Rect(0, 0, 10000, 20));
+            gui.Tabs(Tabs, tab, to => tab = to);
+            if (tab == 0) DrawCar(paint.Job);
+            else DrawPlayer(paint.Look);
         }
 
-        void DrawCar(CarPaint paint)
+        // What a button does runs later, so each starts from the paint as it is by then.
+        static void Paint(System.Func<PaintJob, PaintJob> change)
         {
-            PaintJob job = paint.Job;
+            var paint = Mine;
+            if (paint != null) paint.Repaint(change(paint.Job));
+        }
 
+        static void Dress(System.Func<PlayerLook, PlayerLook> change)
+        {
+            var paint = Mine;
+            if (paint != null) paint.Dress(change(paint.Look));
+        }
+
+        void DrawCar(PaintJob job)
+        {
+            gui.BeginBody();
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Whole car", GUILayout.Width(90));
-            int all = Swatches(-1);
-            bool refinish = GUILayout.Button(PaintJob.Finishes[(int)job.Finish(PaintPanel.Body)].name, GUILayout.Width(80));
-            GUILayout.EndHorizontal();
-            if (all >= 0)
-                for (int i = 0; i < PaintJob.PanelCount; i++) job[(PaintPanel)i] = all;
-            if (refinish)
+            gui.Text("Whole car", GUILayout.Width(LabelWidth));
+            Swatches("all", -1, PaintJob.Palette, pick => Paint(j =>
             {
-                var next = Next(job.Finish(PaintPanel.Body));
-                for (int i = 0; i < PaintJob.PanelCount; i++) job.SetFinish((PaintPanel)i, next);
-            }
-            GUILayout.Space(8);
+                for (int i = 0; i < PaintJob.PanelCount; i++) j[(PaintPanel)i] = pick;
+                return j;
+            }));
+            gui.Button("all/finish", PaintJob.Finishes[(int)job.Finish(PaintPanel.Body)].name, () => Paint(j =>
+            {
+                var next = Next(j.Finish(PaintPanel.Body));
+                for (int i = 0; i < PaintJob.PanelCount; i++) j.SetFinish((PaintPanel)i, next);
+                return j;
+            }), GUILayout.Width(FinishWidth));
+            GUILayout.EndHorizontal();
 
             for (int i = 0; i < PaintJob.PanelCount; i++)
             {
                 var panel = (PaintPanel)i;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(Names[i], GUILayout.Width(90));
-                int pick = Swatches(job[panel]);
-                if (GUILayout.Button(PaintJob.Finishes[(int)job.Finish(panel)].name, GUILayout.Width(80))) job.SetFinish(panel, Next(job.Finish(panel)));
+                gui.Text(Names[i], GUILayout.Width(LabelWidth));
+                Swatches(Names[i], job[panel], PaintJob.Palette, pick => Paint(j => { j[panel] = pick; return j; }));
+                gui.Button(Names[i] + "/finish", PaintJob.Finishes[(int)job.Finish(panel)].name,
+                    () => Paint(j => { j.SetFinish(panel, Next(j.Finish(panel))); return j; }), GUILayout.Width(FinishWidth));
                 GUILayout.EndHorizontal();
-                if (pick >= 0) job[panel] = pick;
             }
-
-            GUILayout.Space(8);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Random scrapyard")) job = PaintJob.Random(random);
-            if (GUILayout.Button("Close")) visible = false;
-            GUILayout.EndHorizontal();
-            if (!job.Equals(paint.Job)) paint.Repaint(job);
+            gui.EndBody();
+            DrawFooter("Random scrapyard", () => Paint(_ => PaintJob.Random(random)));
         }
 
         static PaintFinish Next(PaintFinish finish) => (PaintFinish)(((int)finish + 1) % PaintJob.FinishCount);
 
-        void DrawPlayer(CarPaint paint)
+        void DrawPlayer(PlayerLook look)
         {
-            PlayerLook look = paint.Look;
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Skin", GUILayout.Width(90));
-            int skin = Swatches(look[LookSlot.Skin], PlayerLook.SkinTones);
-            GUILayout.EndHorizontal();
-            if (skin >= 0) look[LookSlot.Skin] = skin;
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Headgear", GUILayout.Width(90));
-            look[LookSlot.Hat] = GUILayout.Toolbar(look[LookSlot.Hat], PlayerLook.HatNames);
-            GUILayout.EndHorizontal();
-
-            foreach (var (slot, label) in Clothes)
+            gui.BeginBody();
+            void Row(LookSlot slot, string label, (string name, int rgb)[] colors)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(label, GUILayout.Width(90));
-                int pick = Swatches(look[slot]);
+                gui.Text(label, GUILayout.Width(LabelWidth));
+                Swatches(label, look[slot], colors, pick => Dress(l => { l[slot] = pick; return l; }));
                 GUILayout.EndHorizontal();
-                if (pick >= 0) look[slot] = pick;
             }
-            GUILayout.Label("Your scarf stays your own colour, so the crew can tell who is who.");
+            Row(LookSlot.Skin, "Skin", PlayerLook.SkinTones);
 
-            GUILayout.Space(8);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Random jumble sale")) look = PlayerLook.Random(random);
-            if (GUILayout.Button("Close")) visible = false;
+            gui.Text("Headgear", GUILayout.Width(LabelWidth));
+            for (int i = 0; i < PlayerLook.HatNames.Length; i++)
+            {
+                int hat = i;
+                string name = PlayerLook.HatNames[i];
+                gui.Button("hat/" + name, look[LookSlot.Hat] == i ? $"[ {name} ]" : name, () => Dress(l => { l[LookSlot.Hat] = hat; return l; }), GUILayout.ExpandWidth(false));
+            }
             GUILayout.EndHorizontal();
-            if (!look.Equals(paint.Look)) paint.Dress(look);
+
+            foreach (var (slot, label) in Clothes) Row(slot, label, PaintJob.Palette);
+            gui.Text("Your scarf stays your own colour, so the crew can tell who is who.");
+            gui.EndBody();
+            DrawFooter("Random jumble sale", () => Dress(_ => PlayerLook.Random(random)));
         }
 
-        /// <summary>A row of colour buttons with the current one ticked. Returns the one clicked, or -1.</summary>
-        static int Swatches(int current, (string name, int rgb)[] colors = null)
+        void DrawFooter(string shuffle, System.Action onShuffle)
         {
-            colors = colors ?? PaintJob.Palette;
-            int clicked = -1;
-            if (GUILayout.Button(current == 0 ? "[Default]" : "Default", GUILayout.Width(72))) clicked = 0;
-            Color before = GUI.color;
+            GUILayout.BeginHorizontal();
+            gui.Button(shuffle, onShuffle, GUILayout.ExpandWidth(false));
+            GUILayout.FlexibleSpace();
+            gui.Button("Close", Close, GUILayout.ExpandWidth(false));
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>A row of colours with the current one marked. 0 is the default, and -1 marks none.</summary>
+        void Swatches(string key, int current, (string name, int rgb)[] colors, System.Action<int> pick)
+        {
+            gui.Button(key + "/0", current == 0 ? "[Default]" : "Default", () => pick(0), GUILayout.Width(DefaultWidth));
             for (int i = 0; i < colors.Length; i++)
             {
-                Rect r = GUILayoutUtility.GetRect(30, 24, GUILayout.Width(30));
-                bool on = current == i + 1;
-                GUI.color = on ? Color.white : new Color(0f, 0f, 0f, 0.6f);
-                GUI.DrawTexture(r, Texture2D.whiteTexture);
-                GUI.color = CarPaint.FromRgb(colors[i].rgb);
-                float edge = on ? 4f : 1f;
-                GUI.DrawTexture(new Rect(r.x + edge, r.y + edge, r.width - 2 * edge, r.height - 2 * edge), Texture2D.whiteTexture);
-                GUI.color = before;
-                if (GUI.Button(r, new GUIContent("", colors[i].name), GUIStyle.none)) clicked = i + 1;
+                int color = i + 1;
+                gui.Swatch(key + "/" + color, CarPaint.FromRgb(colors[i].rgb), current == color, () => pick(color));
             }
-            return clicked;
         }
     }
 }
