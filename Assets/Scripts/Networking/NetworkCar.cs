@@ -121,6 +121,7 @@ namespace Downhill.Networking
 
         public override void OnNetworkSpawn()
         {
+            if (IsServer) PlaceBody();
             // Fill in state before the spawn goes out, so joiners see damage that already exists
             // (for example the wreck's missing wheel) as already there, not happening now.
             if (IsServer) damage.Value = DamageSync.From(car.damage);
@@ -183,6 +184,23 @@ namespace Downhill.Networking
                 if (cam != null) cam.SetTarget(car.Body);
                 if (radio != null) radio.Transmit = SendVoice;
             }
+        }
+
+        /// <summary>
+        /// Netcode makes a player's car at the prefab's position, the world origin, and then moves its transform to
+        /// the spawn point. The origin is far under the trail, so make sure the physics body has moved too.
+        /// </summary>
+        void PlaceBody()
+        {
+            Vector3 bodyWas = car.Body.position;
+            car.Body.position = transform.position;
+            car.Body.rotation = transform.rotation;
+            Physics.SyncTransforms();
+            // From just under the car's own colliders.
+            bool ground = Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, out var hit, 20f, ~0, QueryTriggerInteraction.Ignore);
+            string report = $"{name} spawned at {transform.position}, body was at {bodyWas}, ground: {(ground ? $"{hit.collider.name} at {hit.point}" : "NONE")}";
+            if (ground) Debug.Log(report, this);
+            else Debug.LogError(report, this);
         }
 
         public override void OnNetworkDespawn()
