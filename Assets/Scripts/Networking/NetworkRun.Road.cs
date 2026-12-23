@@ -82,7 +82,7 @@ namespace Downhill.Networking
         Vector3? caughtAt; // where a runaway has just been caught, for SpawnCargo
         readonly Dictionary<CargoItem, Carried> carried = new Dictionary<CargoItem, Carried>();
         readonly HashSet<(int player, int thing)> missed = new HashSet<(int, int)>();
-        readonly Dictionary<Component, HitSensor.Hits> hits = new Dictionary<Component, HitSensor.Hits>(); // this tick's
+        readonly Dictionary<GameObject, HitSensor.Hits> hits = new Dictionary<GameObject, HitSensor.Hits>(); // this tick's
         static readonly Collider[] around = new Collider[48];
 
         void StartRoad()
@@ -144,12 +144,12 @@ namespace Downhill.Networking
 
         void Look(Component body)
         {
-            if (body == null) return;
+            if (body == null || hits.ContainsKey(body.gameObject)) return;
             if (!body.TryGetComponent(out HitSensor sensor)) sensor = body.gameObject.AddComponent<HitSensor>();
-            hits[body] = sensor.Take();
+            hits.Add(body.gameObject, sensor.Take());
         }
 
-        HitSensor.Hits HitsOn(Component body) => body != null && hits.TryGetValue(body, out var its) ? its : default;
+        HitSensor.Hits HitsOn(Component body) => body != null && hits.TryGetValue(body.gameObject, out var its) ? its : default;
 
         /// <summary>What has just hit this car, player, mount or item, and how hard. Unknown if nothing was seen to.</summary>
         Blame BlameFor(Component body, out float change)
@@ -158,11 +158,12 @@ namespace Downhill.Networking
             change = its.change;
             if (its.snagged && change < KnocksLoose) return new Blame(Cause.Branches);
             var what = CauseOf(its);
-            return body is Ridable mount && (what.cause == Cause.Ground || what.cause == Cause.Fall) ? new Blame(RideOf(mount)) : what;
+            return (what.cause == Cause.Ground || what.cause == Cause.Fall) && RideOf(body) is Cause ride ? new Blame(ride) : what;
         }
 
-        static Cause RideOf(Ridable mount) => mount is Animal animal
-            ? animal.Kind == AnimalKind.Goat ? Cause.GoatRide : animal.Kind == AnimalKind.Cow ? Cause.CowRide : Cause.PigRide : Cause.SledRide;
+        /// <summary>Being on this explains a bad landing. Null if it doesn't.</summary>
+        static Cause? RideOf(Component mount) => mount is Animal animal
+            ? animal.Kind == AnimalKind.Goat ? Cause.GoatRide : animal.Kind == AnimalKind.Cow ? Cause.CowRide : Cause.PigRide : mount is Sled ? Cause.SledRide : (Cause?)null;
 
         Blame CauseOf(HitSensor.Hits its)
         {
@@ -220,7 +221,7 @@ namespace Downhill.Networking
                 if (!carried.TryGetValue(item, out var was)) carried.Add(item, was = new Carried { condition = item.condition });
 
                 // They may just have been thrown off it.
-                if (was.alsoOn is Ridable && was.alsoOn != null && !hits.ContainsKey(was.alsoOn)) Look(was.alsoOn);
+                if (was.alsoOn is Ridable) Look(was.alsoOn);
 
                 Component on, alsoOn = null;
                 int holder, partner = CargoItem.Nobody;
@@ -395,13 +396,14 @@ namespace Downhill.Networking
                 return CargoItem.Nobody;
             }
             var walker = its.Walker;
-            if (walker == null || walker.Riding && walker.Mount is Animal) return CargoItem.Nobody; // a goat needs no thanks
+            if (walker == null || walker.Mount is Animal) return CargoItem.Nobody; // a goat needs no thanks
             foreach (var pair in driving)
             {
                 if (pair.Key == id || pair.Value.Velocity.magnitude < LiftSpeed) continue;
                 bool roped = walker.Rope.Car == pair.Value;
+                var moving = walker.Riding && walker.Mount.Body != null ? walker.Mount.Body : walker.Body;
                 if (roped || (pair.Value.Body.ClosestPointOnBounds(walker.transform.position) - walker.transform.position).magnitude < LiftReach
-                    && (walker.Body.linearVelocity - pair.Value.Velocity).magnitude < LiftReach) return NotArrived(pair.Key);
+                    && (moving.linearVelocity - pair.Value.Velocity).magnitude < LiftReach) return NotArrived(pair.Key);
             }
             return CargoItem.Nobody;
         }
