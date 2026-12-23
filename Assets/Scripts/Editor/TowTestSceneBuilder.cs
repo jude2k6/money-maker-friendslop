@@ -99,6 +99,7 @@ namespace Downhill.EditorTools
             for (int i = 0; i < spawns.Length; i++)
                 spawns[i] = TrailMarker(terrain, points, "Spawn" + i, 24f - i * 7f, i % 2 == 0 ? -2f : 2f);
             Transform wreckPoint = TrailMarker(terrain, points, "WreckPoint", 150f, 4f);
+            MountainSceneBuilder.AddForOnline(GameObject.Find("Sun").GetComponent<Light>());
 
             var netGo = new GameObject("NetworkManager");
             var net = netGo.AddComponent<NetworkManager>();
@@ -118,7 +119,7 @@ namespace Downhill.EditorTools
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 65f;
-            cam.farClipPlane = 800f;
+            cam.farClipPlane = 1500f;
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<FollowCamera>(); // targets the local car once it spawns
             camGo.transform.SetPositionAndRotation(spawns[0].position + new Vector3(0f, 6f, -10f), Quaternion.Euler(20f, 0f, 0f));
@@ -593,6 +594,7 @@ namespace Downhill.EditorTools
             var root = new GameObject("RunNet");
             root.AddComponent<NetworkObject>();
             root.AddComponent<NetworkRun>();
+            root.AddComponent<NetworkMountain>();
             return SavePrefab(root, path, network: true);
         }
 

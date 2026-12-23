@@ -2,6 +2,7 @@
 using System;
 using System.Linq;
 using System.Text.Json;
+using Downhill.Rules;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
 using Downhill.Rules.Run;
@@ -20,7 +21,7 @@ static class TeamRunTests
     static readonly JsonSerializerOptions Fields = new JsonSerializerOptions { IncludeFields = true, IgnoreReadOnlyProperties = true };
 
     static string Save(TeamRun run) =>
-        JsonSerializer.Serialize(new object[] { run.state, run.garage, run.garages, run.lastSettlement, run.loanersIssued }, Fields);
+        JsonSerializer.Serialize(new object[] { run.state, run.garage, run.garages, run.lastSettlement, run.loanersIssued, run.repairs }, Fields);
 
     static TeamRun NewRun(int players = 2) => new TeamRun(RunMode.Endless, 42, Enumerable.Range(0, players));
 
@@ -60,6 +61,10 @@ static class TeamRunTests
         failures = 0;
         Loaners();
         Requests();
+        SharedRepairs();
+        LeftBehind();
+        Carriers();
+        News();
         RandomPlay();
         Roster();
         return failures;
@@ -139,6 +144,152 @@ static class TeamRunTests
         Check(Ask(run, 0, RunRequestKind.Repair, target: 1) == GarageResult.InvalidRequest, "but not for a teammate still driving");
     }
 
+    static void SharedRepairs()
+    {
+        Console.WriteLine("Run and garage: sharing a repair");
+        const int brakes = 1 << (int)RepairPart.Brakes, axle = 1 << (int)RepairPart.Axle;
+        TeamRun Broken()
+        {
+            var r = NewRun(3);
+            r.garages[1].damage.brakeFade = 1f; // $80
+            r.garages[1].damage.axleBend = -1f; // $120
+            return r;
+        }
+        int Money(TeamRun r, int id) => r.state.FindPlayer(id).wallet.balance;
+        GarageResult Pledge(TeamRun r, int who, int amount, int parts = 0) => Ask(r, who, RunRequestKind.PledgeRepair, amount, parts, target: 1);
+
+        var run = Broken();
+        Check(Pledge(run, 0, 50) == GarageResult.Ok && run.MissingFrom(run.FindRepair(1)) == 150 && Money(run, 0) == 300 && run.garages[1].damage.brakeFade == 1f,
+            "a pledge costs nothing until the bill is covered");
+        Check(Pledge(run, 0, 60) == GarageResult.Ok && run.FindRepair(1).Pledged == 60, "a new pledge replaces the player's old one");
+        Pledge(run, 1, 100);
+        string was = Save(run);
+        Check(Pledge(run, 2, 50, brakes) == GarageResult.InvalidRequest && Save(run) == was, "the parts can't be changed under someone who has pledged");
+        Check(Pledge(run, 2, -5) != GarageResult.Ok && Ask(run, 2, RunRequestKind.PledgeRepair, 0, target: 1) != GarageResult.Ok
+              && Ask(run, 2, RunRequestKind.PledgeRepair, 10, target: 9) != GarageResult.Ok && Save(run) == was, "bad pledges change nothing");
+        Check(Pledge(run, 2, 250) == GarageResult.Ok && run.repairs.Count == 0 && run.garages[1].damage.brakeFade == 0f && run.garages[1].damage.axleBend == 0f,
+            "covering the bill does the repair");
+        Check(Money(run, 0) == 240 && Money(run, 1) == 200 && Money(run, 2) == 260, "everyone pays their pledge, and the last one only what was missing");
+
+        run = Broken();
+        Pledge(run, 0, 50);
+        Check(Pledge(run, 0, 0) == GarageResult.Ok && run.repairs.Count == 0, "backing out ends a repair nobody else is in on");
+        Pledge(run, 0, 50);
+        run.TryDisconnect(0);
+        Check(run.repairs.Count == 0, "someone who leaves takes their pledge with them");
+
+        run = Broken();
+        Pledge(run, 0, 150);
+        Ask(run, 0, RunRequestKind.Buy, (int)ModKind.RollCage);
+        Check(Money(run, 0) == 80 && run.repairs.Count == 0, "spending the money elsewhere drops the pledge");
+
+        run = Broken();
+        run.garages[2].damage.axleBend = 1f;
+        run.state.FindPlayer(0).wallet = new Wallet(100);
+        Pledge(run, 0, 70);
+        Check(Ask(run, 0, RunRequestKind.PledgeRepair, 70, target: 2) == GarageResult.CannotAfford, "the same money can't be promised twice");
+
+        run = Broken();
+        Pledge(run, 0, 90);
+        Check(Ask(run, 2, RunRequestKind.Repair, axle, target: 1) == GarageResult.Ok && run.repairs.Count == 0
+              && run.garages[1].damage.brakeFade == 0f && Money(run, 0) == 220 && Money(run, 2) == 180, "if someone pays for part of it, the pledges may cover the rest");
+
+        run = Broken();
+        Pledge(run, 0, 50);
+        run.TryStartMountain(DriveTimes);
+        Check(run.repairs.Count == 0, "driving off calls the repair off");
+
+        run = OnFirstStage(2);
+        run.TryTotalCar(0);
+        FinishMountain(run);
+        run.garages[0].damage.axleBend = 1f;
+        foreach (var p in run.state.players) p.wallet = new Wallet(1000);
+        Ask(run, 1, RunRequestKind.PledgeRepair, 200, target: 0);
+        Ask(run, 0, RunRequestKind.PledgeRepair, 1000, target: 0);
+        Check(!run.garages[0].hasLoaner && InStep(run) && Money(run, 1) == 800, "a shared repair returns the loaner too");
+    }
+
+    static void LeftBehind()
+    {
+        Console.WriteLine("Run and garage: walking in without the car");
+        var run = OnFirstStage();
+        run.garages[0].damage.brakeFade = 0.5f;
+        Check(run.TryArrive(0, leftCarBehind: true) && run.garages[0].hasLoaner && InStep(run) && !run.garages[0].damage.totalled && run.garages[0].damage.brakeFade == 0.5f,
+            "leaving a working car behind gets a loaner, and the car isn't totalled");
+        run.TryArrive(1);
+        run.TryLeaveCamp();
+        Check(run.TryArrive(0, leftCarBehind: true) && run.loanersIssued == 2 && InStep(run), "leaving a loaner behind gets another");
+        run = OnFirstStage();
+        run.TryTotalCar(0);
+        run.TryArrive(0, leftCarBehind: true);
+        Check(run.loanersIssued == 1 && InStep(run), "a wreck's driver still gets only one");
+
+        var config = new GarageConfig();
+        Check(GarageRules.HitTotals(config, 25f, 1f) && !GarageRules.HitTotals(config, 16f, 1f) && !GarageRules.HitTotals(config, 25f, 0.5f) && !GarageRules.HitTotals(config, float.NaN, 1f),
+            "only a huge hit totals a car, and a roll cage saves it");
+        Check(!GarageRules.WheelLossTotals(config, 1) && GarageRules.WheelLossTotals(config, 2), "a car can limp on three wheels, but not two");
+    }
+
+    static void Carriers()
+    {
+        Console.WriteLine("Run and garage: who has the cargo");
+        var run = NewRun();
+        run.TryStartMountain(DriveTimes);
+        var items = run.state.board.Where(c => !c.Type.twoCar).Take(2).ToArray();
+        Check(Ask(run, 0, RunRequestKind.TakeCargo, items[0].id) == GarageResult.Ok && items[0].carrierId == 0, "a player takes cargo from the board");
+        Check(Ask(run, 1, RunRequestKind.TakeCargo, items[0].id) == GarageResult.InvalidRequest, "nobody else can take it as well");
+        var log = new CargoItem { id = 900, typeId = "log", destinationStop = 1 };
+        run.state.board.Add(log);
+        Check(Ask(run, 0, RunRequestKind.TakeCargo, 900) == GarageResult.NeedsTwoCars && run.state.board.Contains(log), "two-car cargo stays on the board for now");
+        Ask(run, 1, RunRequestKind.TakeCargo, items[1].id);
+        Check(run.TrySetCarrier(items[0].id, 1) && items[0].carrierId == 1, "cargo can go straight from one player to another");
+        run.TryLeaveCamp();
+        run.TryTotalCar(1);
+        Check(items.All(c => c.carrierId == CargoItem.Nobody), "a wreck drops everything");
+        Check(run.TrySetCarrier(items[0].id, 1) && !run.TrySetCarrier(items[1].id, 1) && items[1].carrierId == CargoItem.Nobody, "and its driver can only carry one item on");
+        Check(!run.TrySetCarrier(12345, 0) && run.TrySetCarrier(items[0].id, 1), "unknown cargo is refused, and no change is fine");
+        while (!run.state.AtFinalStop) { ArriveAll(run); run.TryLeaveCamp(); }
+        var late = new CargoItem { id = 901, typeId = "crate", value = 200, destinationStop = 3 };
+        run.state.cargo.Add(late);
+        ArriveAll(run);
+        Check(run.state.phase == RunPhase.QuotaCheck && run.TrySetCarrier(901, 0) && run.state.TryDeliver(0, 901), "cargo dropped at the base can still be picked up and handed in");
+    }
+
+    static void News()
+    {
+        Console.WriteLine("Run and garage: news");
+        var run = OnFirstStage();
+        var watcher = new RunWatcher();
+        TeamRun Copy() => RunCodec.Read(RunCodec.Write(run));
+        run.TryArrive(1);
+        watcher.Look(Copy());
+        Check(!watcher.PhaseChanged && watcher.Arrived.Count == 0, "joining a run isn't news");
+        run.TryTotalCar(0);
+        watcher.Look(Copy());
+        Check(watcher.Totalled.SequenceEqual(new[] { 0 }) && !watcher.PhaseChanged, "a totalled car is");
+        run.state.cargo.Add(new CargoItem { id = 50, typeId = "crate", value = 200, destinationStop = 1, carrierId = 1 });
+        run.state.TryDeliver(1, 50);
+        run.TryArrive(0);
+        watcher.Look(Copy());
+        Check(watcher.PhaseChanged && watcher.Arrived.SequenceEqual(new[] { 0 }) && watcher.Totalled.Count == 0
+              && watcher.Delivered.Count == 1 && watcher.Delivered[0].amount == 200, "so are an arrival, a delivery and a new phase");
+        watcher.Look(Copy());
+        Check(!watcher.PhaseChanged && watcher.Arrived.Count == 0 && watcher.Delivered.Count == 0, "but only once");
+        FinishMountain(run);
+        watcher.Look(Copy());
+        Check(watcher.PhaseChanged && watcher.Delivered.Count == 0, "old deliveries aren't news back at the garage");
+        run.TryStartMountain(DriveTimes);
+        watcher.Look(Copy());
+        run.state.TryTakeFromBoard(0, run.state.board[0].id);
+        run.state.cargo[0].destinationStop = 0;
+        run.state.TryDeliver(0, run.state.cargo[0].id);
+        watcher.Look(Copy());
+        Check(watcher.Delivered.Count == 1, "and the first one on a new mountain is");
+        watcher.Look(null);
+        watcher.Look(NewRun());
+        Check(!watcher.PhaseChanged && watcher.Totalled.Count == 0, "a new run starts afresh");
+    }
+
     /// <summary>Players do anything at any time. The two halves must stay in step, and a client's copy must match.</summary>
     static void RandomPlay()
     {
@@ -158,7 +309,8 @@ static class TeamRunTests
                 {
                     case 0: run.TryStartMountain(DriveTimes); break;
                     case 1: run.TryLeaveCamp(); break;
-                    case 2: case 3: case 4: run.TryArrive(id); break;
+                    case 2: case 3: run.TryArrive(id); break;
+                    case 4: run.TryArrive(id, leftCarBehind: true); break;
                     case 5: run.TryTotalCar(id); break;
                     case 6: run.TryDisconnect(id); break;
                     case 7: run.TryConnect(id); break;
@@ -169,9 +321,11 @@ static class TeamRunTests
                     case 9: if (run.state.board.Count > 0) run.state.TryTakeFromBoard(id, run.state.board[0].id); break;
                     case 10: if (g != null) run.DamageInWorld(id).axleBend = 0.8f; break;
                     default:
-                        var kind = (RunRequestKind)random.Next(10);
+                        var kind = (RunRequestKind)random.Next(12);
                         if (run.state.phase == RunPhase.Garage && random.Next(2) == 0) kind = RunRequestKind.Repair; // or loaners rarely go back
                         int a = kind == RunRequestKind.Repair ? 0 : random.Next(12);
+                        if (kind == RunRequestKind.PledgeRepair) a = random.Next(200);
+                        if (kind == RunRequestKind.TakeCargo && run.state.board.Count > 0) a = run.state.board[0].id;
                         Ask(run, id, kind, a, random.Next(3), kind == RunRequestKind.Repair ? id : other);
                         break;
                 }

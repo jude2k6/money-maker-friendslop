@@ -10,8 +10,8 @@ namespace Downhill.Debugging
 {
     /// <summary>
     /// A plain window onto the run, for trying the rules online before the camps, garage and boards have scenes.
-    /// Everyone sees it all and can use the garage. The host also gets buttons for what the world will do later,
-    /// such as reaching a camp. Opened from the NetTest menu.
+    /// Everyone sees it all and can use the board and the garage. The host also gets buttons to move the run along,
+    /// and to skip what normally happens by driving, such as reaching a camp. Opened from the NetTest menu.
     /// </summary>
     public class RunPanel : MonoBehaviour
     {
@@ -69,20 +69,22 @@ namespace Downhill.Debugging
             }
             else if (team.state.phase == RunPhase.Garage)
             {
-                if (GUILayout.Button("Go to the top of the mountain")) run.StartMountain();
+                if (run.Preparing) GUILayout.Label("Building the mountain...");
+                else if (GUILayout.Button("Go to the top of the mountain")) run.StartMountain();
             }
             else if (team.state.phase == RunPhase.AtCamp)
             {
-                if (GUILayout.Button("Everyone takes cargo")) run.Change(() => TakeCargo(team));
-                if (GUILayout.Button("Set off")) run.Change(team.TryLeaveCamp);
+                if (GUILayout.Button("Debug: everyone takes cargo")) run.Change(() => TakeCargo(team));
+                if (GUILayout.Button("Set off")) run.LeaveCamp();
             }
             else if (team.state.phase == RunPhase.Driving)
             {
-                if (GUILayout.Button("Everyone arrives and delivers")) run.Change(() => ArriveAll(team));
+                if (GUILayout.Button("Debug: everyone arrives and delivers")) run.Change(() => ArriveAll(team));
+                if (team.state.AtFinalStop && team.state.players.Any(p => p.connected && p.arrived) && GUILayout.Button("Finish without the rest")) run.FinishWithoutStragglers();
             }
             else if (team.state.phase == RunPhase.QuotaCheck)
             {
-                if (GUILayout.Button("Check the quota")) run.Change(team.TrySettle);
+                if (GUILayout.Button("Check the quota")) run.Settle();
             }
             GUILayout.EndHorizontal();
         }
@@ -131,7 +133,7 @@ namespace Downhill.Debugging
             string cargo = string.Join(", ", team.state.cargo.Where(c => c.IsCarriedBy(p.id)).Select(c => $"{c.Type.name} {c.condition:P0}"));
             GUILayout.BeginHorizontal();
             GUILayout.Label($"{who}: ${p.wallet.balance}, {ride}, {(p.arrived ? "arrived" : "driving")}" + (cargo.Length > 0 ? ", carrying " + cargo : ""));
-            if (run.IsServer && team.state.phase == RunPhase.Driving && !p.arrived && GUILayout.Button("Total their car", GUILayout.Width(110)))
+            if (run.IsServer && team.state.phase == RunPhase.Driving && !p.arrived && GUILayout.Button("Debug: total their car", GUILayout.Width(150)))
                 run.Change(() => team.TryTotalCar(p.id));
             GUILayout.EndHorizontal();
         }
@@ -145,6 +147,10 @@ namespace Downhill.Debugging
                 if (missing > 0 && GUILayout.Button($"Chip in ${missing}")) Ask(RunRequestKind.ChipIn, missing);
             }
 
+            if (team.state.FindPlayer(me).arrived)
+                foreach (var item in team.state.board)
+                    if (!item.Type.twoCar && GUILayout.Button($"Take the {item.Type.name}: ${item.value} at stop {item.destinationStop}")) Ask(RunRequestKind.TakeCargo, item.id);
+
             var place = team.PlaceOf(me);
             if (place == GaragePlace.Mountain) return;
             GUILayout.Space(6);
@@ -153,6 +159,7 @@ namespace Downhill.Debugging
                 if (team.PlaceOf(p.id) != place) continue;
                 var quote = team.rules.QuoteRepair(team.garages[p.id], place);
                 if (quote.result == GarageResult.Ok && GUILayout.Button($"Repair player {p.id + 1}'s own car: ${quote.total}")) Ask(RunRequestKind.Repair, target: p.id);
+                if (quote.result == GarageResult.Ok) DrawSplit(team, me, p.id, quote.total);
                 if (quote.result == GarageResult.NothingToRepair && p.id == me && team.garages[me].hasLoaner && GUILayout.Button("Give the loaner back")) Ask(RunRequestKind.Repair, target: me);
             }
 
@@ -183,6 +190,20 @@ namespace Downhill.Debugging
             }
         }
 
-        void Ask(RunRequestKind kind, int a = 0, int target = 0) => run.Request(new RunRequest { kind = kind, a = a, target = target });
+        /// <summary>Sharing the bill for all of someone's repairs.</summary>
+        void DrawSplit(TeamRun team, int me, int owner, int total)
+        {
+            var job = team.FindRepair(owner);
+            int mine = job?.PledgedBy(me) ?? 0, parts = job?.parts ?? 0, missing = job == null ? total : team.MissingFrom(job);
+            GUILayout.BeginHorizontal();
+            if (job != null) GUILayout.Label("Pledged: " + string.Join(", ", job.pledges.Select(p => $"player {p.playerId + 1} ${p.amount}")) + $". ${missing} to go");
+            int half = Math.Max(1, missing / 2);
+            if (GUILayout.Button($"Pledge ${half}")) Ask(RunRequestKind.PledgeRepair, mine + half, owner, parts);
+            if (job != null && GUILayout.Button($"Pledge ${missing}")) Ask(RunRequestKind.PledgeRepair, mine + missing, owner, parts);
+            if (mine > 0 && GUILayout.Button("Back out")) Ask(RunRequestKind.PledgeRepair, 0, owner);
+            GUILayout.EndHorizontal();
+        }
+
+        void Ask(RunRequestKind kind, int a = 0, int target = 0, int b = 0) => run.Request(new RunRequest { kind = kind, a = a, target = target, b = b });
     }
 }

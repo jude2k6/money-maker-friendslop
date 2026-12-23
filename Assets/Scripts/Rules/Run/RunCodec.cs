@@ -48,6 +48,12 @@ namespace Downhill.Rules.Run
             w.Write(run.garage.cursedModAppeared);
             WriteList(w, run.garage.lostMods, m => WriteMod(w, m));
             w.Write(run.loanersIssued);
+            WriteList(w, run.repairs, j =>
+            {
+                w.Write(j.ownerId);
+                w.Write(j.parts);
+                WriteList(w, j.pledges, p => { w.Write(p.playerId); w.Write(p.amount); });
+            });
 
             w.Write(run.lastSettlement != null);
             if (run.lastSettlement != null) WriteSettlement(w, run.lastSettlement);
@@ -92,6 +98,11 @@ namespace Downhill.Rules.Run
             run.garage.cursedModAppeared = r.ReadBoolean();
             run.garage.lostMods = ReadList(r, () => ReadMod(r));
             run.loanersIssued = r.ReadInt32();
+            run.repairs.AddRange(ReadList(r, () => new RepairJob
+            {
+                ownerId = r.ReadInt32(), parts = r.ReadInt32(),
+                pledges = ReadList(r, () => new RepairPledge { playerId = r.ReadInt32(), amount = r.ReadInt32() }),
+            }));
             if (r.ReadBoolean()) run.lastSettlement = ReadSettlement(r);
             return run;
         }

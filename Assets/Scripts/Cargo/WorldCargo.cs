@@ -183,6 +183,11 @@ namespace Downhill.Cargo
             item.ApplyImpact(severity);
         }
 
-        public string Describe() => $"{Type.name} ({item.condition:P0})";
+        public string Describe()
+        {
+            string bound = item.destinationStop == 0 ? "" // not part of a run
+                : item.destinationStop == EconomyConfig.StagesPerMountain ? ", for the base" : $", for camp {item.destinationStop}";
+            return $"{Type.name} ({item.condition:P0}{bound})";
+        }
     }
 }

@@ -65,6 +65,11 @@ namespace Downhill.Rules.Garage
         /// <summary>On top of the part prices, to get a totalled car running again.</summary>
         public int totalledPrice = 200;
 
+        /// <summary>One hit that changes the car's speed by this much, m/s, totals it. CarDamage's worst hit is 16, and top speed is 30.</summary>
+        public float totalledByHit = 20f;
+        /// <summary>Losing a wheel totals the car if this many are now gone. The spec lets a car limp home on three.</summary>
+        public int totalledByWheelsLost = 2;
+
         /// <summary>
         /// Weights sit where the matching Mod*.fbx models do (Tools/blender/vehicles.py).
         /// Always applied in this order, so the slot a mod sits in never changes the result.

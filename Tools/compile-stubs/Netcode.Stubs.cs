@@ -163,6 +163,7 @@ namespace Unity.Netcode
         public bool StartServer() => false;
         public bool StartClient() => false;
         public bool StartHost() => false;
+        public void DisconnectClient(ulong clientId, string reason = null) { }
         public void Shutdown(bool discardMessageQueue = false) { }
     }
 }

@@ -34,6 +34,24 @@ namespace Downhill.Networking
             public override int GetHashCode() => HashCode.Combine(place, holder);
         }
 
+        /// <summary>Which of the run's items it is, or all 0 for one that isn't part of a run. Never changes.</summary>
+        public struct ItemSync : INetworkSerializable, IEquatable<ItemSync>
+        {
+            public int id, value, destination;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+            {
+                s.SerializeValue(ref id);
+                s.SerializeValue(ref value);
+                s.SerializeValue(ref destination);
+            }
+
+            public bool Equals(ItemSync o) => id == o.id && value == o.value && destination == o.destination;
+            public override bool Equals(object obj) => obj is ItemSync o && Equals(o);
+            public override int GetHashCode() => HashCode.Combine(id, value, destination);
+        }
+
+        readonly NetworkVariable<ItemSync> item = new NetworkVariable<ItemSync>();
         readonly NetworkVariable<HoldSync> hold = new NetworkVariable<HoldSync>();
         readonly NetworkVariable<float> condition = new NetworkVariable<float>(1f);
 
@@ -43,8 +61,16 @@ namespace Downhill.Networking
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer) { Publish(); return; } // before the spawn goes out, so joiners start with the truth
+            if (IsServer) // before the spawn goes out, so joiners start with the truth
+            {
+                item.Value = new ItemSync { id = cargo.item.id, value = cargo.item.value, destination = cargo.item.destinationStop };
+                Publish();
+                return;
+            }
             cargo.Simulate = false;
+            cargo.item.id = item.Value.id;
+            cargo.item.value = item.Value.value;
+            cargo.item.destinationStop = item.Value.destination;
             Show();
         }
 
