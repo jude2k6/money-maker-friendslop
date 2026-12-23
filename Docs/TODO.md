@@ -152,7 +152,8 @@ Last updated: 2026-12-23
 - [ ] Winch a stuck car off a ledge, on the host and on a client
 - [ ] Hear and see the rocket misfire, on both machines
 - [ ] Try Shift+F4, F5 and F6: can you still see through the cracks, and does the garage charge for the door and forget the mod?
-- [ ] Make a loose door or bonnet affect driving. It is only for looks so far
+- [x] Loose doors and bonnets affect driving (`PanelEffects`, `LoosePanels`; compiles, sums tested, not run yet, placeholder numbers)
+- [ ] Drive with an open door on each side and an open bonnet (Shift+F12), fast and through trees: can you feel each one and tell what it is, and does a hard snag tear the door off?
 - [x] Scavenging: pick up lost wheels, doors and mods, strip wrecks, fit or hand over spares (`LoosePart`, `TeamRun.Salvage`; compiles, rules tested, not run yet)
 - [ ] Try it with two players: take a part someone else lost, strip a wreck and a wrecked loaner, fit a wheel, and hand over a spare. Nothing may double or vanish, for someone who joined late too
 - [x] Animals in the world: where they appear, wandering, fleeing cars, being ridden (`MountainLife`, `AnimalMind`; compiles, tested, not run yet)
@@ -176,8 +177,12 @@ Last updated: 2026-12-23
 - [ ] Test on Wayland and X11, and on AMD and NVIDIA drivers
 - [ ] Steam integration with Linux support (lobbies, invites)
 - [x] End-of-run awards (`RunAwards`; compiles, tested, not run yet)
-- [ ] A best-crash replay
-- [ ] Gamepad and keyboard navigation of the Controls and paint screens, as the run's screens have
+- [x] A best-crash replay beside the awards (`Replay/`, `NetworkCrashReplay`; compiles, recording, scoring and packing tested, not run yet, placeholder numbers)
+- [ ] Run **Downhill > Build Test Scenes** first, as an old run prefab has no replay. Then end a run after a few crashes, with a client: does it start by itself on both, show the same crash, and leave the game as it was when skipped?
+- [ ] Look at the replay: ground and props in the right place, wheels on the ground, thrown parts, a loaner, a player who has left, the camera's view among trees, and the frame rate with two cameras drawing
+- [ ] Did it pick the crash the crew would have? If not, tune the points in `ReplayConfig`
+- [x] Gamepad and keyboard navigation of the Controls and paint screens, as the run's screens have (compiles, focus tested, not run yet)
+- [ ] Use both with only a gamepad and only a keyboard: open them from the run's screens, rebind A, B, Enter and an arrow key, cancel a rebind, and let one time out. Nothing may be pressed or closed by the button that was bound
 
 ## Decisions needed
 
