@@ -6,6 +6,7 @@ using Downhill.Controls;
 using Downhill.Haptics;
 using Downhill.Radio;
 using Downhill.Rules.Garage;
+using Downhill.Sound;
 using UnityEngine;
 
 namespace Downhill.Debugging
@@ -107,6 +108,12 @@ namespace Downhill.Debugging
             if (unbreakable != t.ropeUnbreakable) { t.ropeUnbreakable = unbreakable; changed = true; }
             if (!t.ropeUnbreakable) changed |= Slider("Snap force", ref t.ropeBreakForce, 20000f, 600000f);
             changed |= Slider("Attach range", ref t.attachRange, 1f, 10f);
+
+            Section("Sound (saved right away)");
+            float world = SoundSettings.World, engines = SoundSettings.Engines, horns = SoundSettings.Horns;
+            if (Slider("Volume of everything but voices", ref world, 0f, 1f)) SoundSettings.World = world;
+            if (Slider("Engines", ref engines, 0f, 1f)) SoundSettings.Engines = engines;
+            if (Slider("Horns", ref horns, 0f, 1f)) SoundSettings.Horns = horns;
 
             Section("CB radio");
             Slider("Volume", ref RadioSpeaker.Volume, 0f, 1f);

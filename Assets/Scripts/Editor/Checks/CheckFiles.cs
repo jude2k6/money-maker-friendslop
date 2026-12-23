@@ -167,6 +167,7 @@ namespace Downhill.EditorTools.Checks
             else wrong.Add("no CarController");
             Need(prefab.TryGetComponent(out CarCargo cargo) && cargo.slots.Length == CargoPlaces.Count, $"it doesn't have {CargoPlaces.Count} places for cargo");
             Need(prefab.TryGetComponent(out LoosePanels _), "no LoosePanels, so loose doors and bonnets do nothing");
+            Need(prefab.TryGetComponent(out CarHorn _) && prefab.TryGetComponent(out CarSound _), "no CarHorn or CarSound, so it is silent");
             Need(prefab.TryGetComponent(out CarDriver driver) && driver.driver != null, "nobody is in the driver's seat");
             return wrong;
         }

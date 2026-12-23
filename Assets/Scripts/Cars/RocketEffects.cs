@@ -1,3 +1,4 @@
+using Downhill.Sound;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -61,7 +62,7 @@ namespace Downhill.Cars
             if (nozzle == null) return;
             Make();
             flame.gameObject.SetActive(true);
-            shots.PlayOneShot(bangClip, volume);
+            shots.PlayOneShot(bangClip, volume * SoundStage.Others);
         }
 
         void LateUpdate()
@@ -82,7 +83,7 @@ namespace Downhill.Cars
             }
             Make();
             flame.gameObject.SetActive(true);
-            if (died) shots.PlayOneShot(coughClip, volume);
+            if (died) shots.PlayOneShot(coughClip, volume * SoundStage.Others);
 
             // In the world, not on the car, so it isn't copied when the rocket breaks off.
             float flicker = 0.85f + 0.3f * Mathf.PerlinNoise(Time.time * 14f, 0f), big = 1f + flare * (bangFlare - 1f);
@@ -93,7 +94,7 @@ namespace Downhill.Cars
             fire.enabled = length > 0.01f;
             fire.intensity = glow * Mathf.Max(power, flare) * flicker * big;
 
-            roar.volume = volume * 0.6f * power;
+            roar.volume = volume * 0.6f * power * SoundStage.Others;
             roar.pitch = 0.9f + 0.2f * Mathf.PerlinNoise(Time.time * 3f, 5f) + 0.3f * flare;
             if (!roar.isPlaying) roar.Play();
         }

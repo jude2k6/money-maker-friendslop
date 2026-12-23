@@ -1,4 +1,5 @@
 using Downhill.Rules.Mountain;
+using Downhill.Sound;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -147,9 +148,9 @@ namespace Downhill.World
 
             Fall(cam, eye, effect.Snow, night);
 
-            wind.volume = windVolume * effect.Wind * effect.Wind;
+            wind.volume = windVolume * effect.Wind * effect.Wind * SoundStage.Others;
             roarAt.position = transform.TransformPoint(new Vector3(Mathf.Clamp(eyeHere.x, 0f, width), eyeHere.y, Mathf.Min(eyeHere.z, z)));
-            roar.volume = roarVolume * view.Strength;
+            roar.volume = roarVolume * view.Strength * SoundStage.Others;
         }
 
         static void Tint(Transform thing, Material material, Color color, float alpha)

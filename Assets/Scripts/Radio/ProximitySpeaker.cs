@@ -31,6 +31,9 @@ namespace Downhill.Radio
             }
         }
 
+        /// <summary>Someone nearby is talking. Other sounds make way for them.</summary>
+        public static bool IsHeard => instance != null && instance.mixer.AnyPlaying;
+
         /// <summary>Stops playing someone who has gone, without making a speaker just to do it.</summary>
         public static void Forget(ulong sender)
         {
@@ -44,6 +47,7 @@ namespace Downhill.Radio
             AudioSettings.OnAudioConfigurationChanged += OnAudioChanged;
             var source = GetComponent<AudioSource>();
             source.spatialBlend = 0f;
+            source.priority = 0; // never the one Unity drops when too much is playing
             source.Play();
         }
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Downhill.Cars;
 using Downhill.OnFoot;
 using Downhill.Rules.Mountain;
+using Downhill.Sound;
 using UnityEngine;
 
 namespace Downhill.World
@@ -433,7 +434,7 @@ namespace Downhill.World
         public static void Play(AudioSource source, bool on, float volume)
         {
             if (source == null) return;
-            source.volume = volume;
+            source.volume = volume * SoundStage.Others;
             if (on && !source.isPlaying) source.Play();
             else if (!on && source.isPlaying) source.Stop();
         }
