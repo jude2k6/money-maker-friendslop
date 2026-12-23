@@ -99,9 +99,10 @@ Sources:
 
 ## CB radio
 
-- **Our own voice code, not Steam's or Photon's**, for the CB only. It needs no SDK and works on Linux and Mono. A CB should sound bad, so 8 kHz IMA ADPCM is enough. Proximity voice on foot needs better sound and is still to be decided.
+- **Our own voice code, not Steam's or Photon's**, for the CB and for voices on foot. It needs no SDK and works on Linux and Mono. A CB should sound bad, so 8 kHz IMA ADPCM is enough. Voices on foot use the same packets without the CB effects.
 - `RadioCodec`, `RadioTransmitter` and `RadioReceiver` are plain C# with tests. `MicrophoneInput` and `RadioSpeaker` connect them to Unity and have not been checked with a real microphone.
-- Packets are 163 bytes, 25 a second, sent unreliably: driver to host, then host to everyone else. The host checks the size, and only a car's owner can talk on its radio.
+- Packets are 163 bytes, 25 a second, sent unreliably: speaker to host, then host to each listener. The host checks the size, and only a car's owner can talk through it, in it or on foot.
+- **Who hears whom** is `VoiceRules.Route`: between two cars, the CB. If either is on foot, by distance: full volume to 3 m, silent at 30 m. The host sends one copy at most, and none to anyone 5 m or more out of earshot. Open mic (F10) never keys the CB.
 - Lenses glow through the `Headlight` and `Taillight` materials, which the model importer sets up so that builds keep the emissive shader.
 
 ## On foot
@@ -111,6 +112,7 @@ Sources:
 - **Host-authoritative like the cars**, so clients feel their ping when walking. Looking round is local and never lags. If walking feels bad over real lag, this is the first place to try client prediction.
 - **Ragdolls aren't synced.** Everyone is told when someone goes limp and how fast they were thrown, and each machine tumbles its own copy. The host's decides where they stand up, so on a client they may snap a little as they rise.
 - The model is taken out of the walker while limp, because moving a parent drags the tumbling bodies with it.
+- **Riding:** the animal's body carries the rider, whose own capsule is off. `NetworkWalker` syncs which animal, and each machine seats them on its own copy.
 - `CarController.Driverless` makes a car ignore all driver input. It is the one place that is checked.
 
 ## Cargo in the world
@@ -120,6 +122,8 @@ Sources:
 - Stowed cargo can't catch on branches or be hit directly: it takes the car's knocks, through `CarDamage.Impact`. Its weight reaches the car through `CarLoad`.
 - **The host owns all cargo**, even while a client carries it. Picking up is a button press on the player's `NetworkWalker`, and `NetworkCargo` syncs the holder and place together.
 - `CarCargo` remembers the car's speed from before each physics step, so cargo shaken off flies on at the speed the car had before it hit.
+- **Cargo places** are numbered the same on every build (`CargoPlaces`), because the number is synced. A long car and a cargo rack each open two more on the roof.
+- **In a run**, `NetworkRun.World` keeps world cargo and `RunState` the same: who holds an item is read from the world, and what follows is decided by the rules. Items in both share one `CargoItem`, so damage needs no copying.
 - Cargo for two cars (the log and sofa) can't be picked up yet.
 
 ## Models and paint
@@ -140,8 +144,12 @@ Sources:
 - **Always worked out from stock.** `CarFitter` never multiplies what is on the car, so builds can't compound. The F10 panel changes the stock numbers and the build goes back on top.
 - **A build is one 32-bit number** (`CarBuild`), where 0 is the stock car. Clients get it in the spawn message, so late joiners see it, and fit the same build for looks. Mods are stored by their place in `ModKind`, so only add to the end.
 - **Rolling over** depends on how far below the balance point the tyres pull. `rolloverResistance` moves that point. The stock car can't tip from cornering alone on flat ground (it would need about 3.7 g and the tyres give 1.1), but a short car with a lift kit can (about 1.0 g).
-- **Loose ground:** `MountainBuilder` sets `CarController.SurfaceUnder` to say which `Surface` a wheel is on. In the hand-made test scenes nothing sets it, so everything grips like the trail. On an icy mountain it also sets `CarController.Icy`, which makes every surface slippery, the trail most of all. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
-- **Copying damage loses nothing** if you copy into the existing `CarDamageSummary`, not a new one: the car doesn't know about the windshield or being totalled. The garage bills all loose panels as one line, and `loosePanels` remembers which they were.
+- **Loose ground:** `MountainBuilder` sets `CarController.SurfaceUnder` to say which `Surface` a wheel is on. It answers only for its own terrain, as the online scene has another where players wait. In the hand-made test scenes nothing sets it, so everything grips like the trail. On an icy mountain it also sets `CarController.Icy`, which makes every surface slippery, the trail most of all. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
+- **The body bends to fit the wheelbase** (`BodyStretch`), which needs readable meshes, so `ModelImportSettings` imports vehicles that way. Anything given in the stock car's space goes through `StretchMap`.
+- **A new car gets its old damage a moment after it spawns.** `CarDamageState.restores` goes up when that takes a wheel or door off it, and clients then hide the part instead of throwing it.
+- **Lost mods** leave the car at once. `CarFitter.TakeLostMods` hands them to the garage, which must happen before builds are put back on the cars.
+- **The winch** pulls with a force rather than a joint, and only on the host. Clients get the hook's position. Anything that teleports a car must release it.
+- **Copying damage loses nothing** if you copy into the existing `CarDamageSummary`, not a new one: the car doesn't know about being totalled. The garage bills all loose panels as one line, and `loosePanels` remembers which they were.
 
 ## Game rules
 
@@ -153,7 +161,7 @@ Sources:
 - **Changing the run on the host** goes through `NetworkRun.Change`, which reads the damage off the cars first and puts builds and damage back on them afterwards. Clients ask with `NetworkRun.Request`, and the host works out who is asking from the connection.
 - **Mountain numbers differ:** `RunState.mountain` starts at 0 and `MountainGenerator.Build` counts from 1.
 - **Par and storm times** are each stage's `DriveSeconds` times a multiplier in `EconomyConfig`. The host passes the drive times to `RunState.TryStartMountain`, so the economy rules don't depend on the generator.
-- **Host and clients build the mountain from the seed.** The generator avoids Sin and Pow, so 64-bit PC builds should match exactly. The checksum, terrain samples and prop list came out the same on .NET and on the editor's bundled Mono (two mountains, 2026-12-22). IL2CPP is untested, so compare `MountainLayout.Checksum()` when a client joins. One test pins a checksum; update it when the generator or its defaults change on purpose.
+- **Host and clients build the mountain from the seed.** The generator avoids Sin and Pow, so 64-bit PC builds should match exactly. The checksum, terrain samples and prop list came out the same on .NET and on the editor's bundled Mono (two mountains, 2026-12-22). IL2CPP is untested, so each client reports its `MountainLayout.Checksum()`, and the host disconnects one that differs, with an explanation. One test pins a checksum; update it when the generator or its defaults change on purpose.
 - **Stage size:** about 2,800-3,900 m of trail on an area 560 m wide and 1.8-3.0 km long.
 
 ## Mountain terrain
@@ -163,6 +171,9 @@ Sources:
 - **Seams:** Unity stores heights as whole steps, 0 to 32766. All stages share one step size (1-2 cm) and start on a multiple of it, so both sides of a seam are exactly equal.
 - **Shaders in builds:** the catalogue refers to a terrain material, so the terrain shader ships. Terrain is not drawn instanced, because five layers need a second hidden shader whose instanced version might be stripped. Scenery materials do have instancing on, for the trees.
 - **Far from the origin:** the bottom of a mountain is 7-8 km out, where positions are only accurate to about half a millimetre. If cars jitter there, move the world's origin.
+- **Online the mountain is at (2000, 0, -4000)**, away from the waiting slope. Layouts, `StopZone` and `MountainLife` work in the mountain's own space, so convert through the builder's transform (`NetworkMountain.ToMap`).
+- **Things that move** (`MountainLife`) start from the seed and run on the host, near players only. `NetworkMountainLife` sends them all in unreliable packets of under 1 KB, ten times a second, instead of a network object each.
+- **Ground cover** is Unity terrain detail from `GroundCover`, and the ground textures are painted by `GroundPaint` in the editor.
 - **Knocked-over signs** (`KnockOver`) aren't synced. Each machine drops them itself, and they never slow a car, so a late joiner sees them standing.
 
 ## Rendering
@@ -177,7 +188,6 @@ Sources:
 
 ## Not done yet
 
-- Cargo strapped between two cars, sleds, being dragged and voice on foot. The economy and garage rules run online, but camps, the cargo board and the garage have only a test panel, and the online game isn't played on a generated mountain yet.
-- Smashed windshield and lost mods from the damage table, and any driving effect from a loose door.
-- Stretching the car's body to fit its wheelbase (only the axles move), and what cargo slots, the cargo rack's snagging and the winch's self-recovery do.
+- Cargo strapped between two cars, sleds and being dragged. The run is played online on a generated mountain, but the cargo board and the garage have only a test panel.
+- Any driving effect from a loose door, finding lost mods again, and the cargo rack snagging on branches.
 - Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.

@@ -36,11 +36,11 @@ The game is host-authoritative. The host simulates every car, including both end
 | Accelerate / brake, then reverse | Right trigger / left trigger |
 | Steer (pitch and roll in the air) | Left stick or D-pad |
 | Handbrake | A |
-| Tie or untie the tow rope | X |
+| Tie or untie the tow rope, or use the winch | X |
 | Flip upright | Y |
 | Lights on or off | RB |
-| CB radio (hold to talk) | LB |
-| Get out of the car, or back in when close to it. On foot, also pick up, stow and put down cargo | B |
+| Talk (hold): the CB in the car, your own voice on foot | LB |
+| Get out of the car, or back in when close to it. On foot, also pick up, stow and put down cargo, and get on or off an animal | B |
 | On foot | Left stick walks, click it to sprint, right stick looks round, A jumps |
 
 Each player has their own machine: there is no split-screen. Use any gamepad, or either set of keys below.
@@ -55,24 +55,30 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 | --- | --- | --- |
 | Drive | WASD | Arrow keys |
 | Handbrake | Space | Right Ctrl |
-| Tie or untie the tow rope | E | Right Shift |
+| Tie or untie the tow rope, or use the winch | E | Right Shift |
 | Flip upright | R | Backspace |
 | Lights on or off | Q | / |
-| CB radio (hold to talk) | V | . |
-| Get out or in | F | Enter |
+| Talk (hold) | V | . |
+| Get out or in, handle cargo, ride an animal | F | Enter |
 | On foot | WASD, hold Left Shift to sprint, Space jumps, mouse looks round | Arrow keys, hold Right Alt to sprint, Right Ctrl jumps, mouse looks round |
 
 **On foot:** the camera swings back behind you if you don't look round for 3 seconds. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Sprinting has its own button and no limit, and heavy cargo slows it as much as running. On a gamepad, one click lasts until you stop. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can only get into your own car.
 
-**Cargo:** five items wait beside the trail just below the start: a crate, a box of china, a fridge, a wedding cake and a piano. On foot, the same button that gets you in the car (F, Enter or B) picks up the nearest one, and a prompt says what it will do. You carry one item at a time, the heavier the slower. It is solid, so it bumps into things and can be damaged, and drop it if you are knocked over. With your arms full, press it at your own car to stow the item: on the boot lid if you stand behind the car, or on the roof from anywhere else. Each holds one item. Away from the car, or if it is full, you put the item down. To unload, stand behind the car with empty arms. Hard knocks lower an item's condition, and a hard crash shakes it off the car, the roof first. You can't get in while carrying something.
+**Talking:** hold the talk button. Between cars it is the CB, at any distance. If either of you is on foot, you hear each other by distance instead, up to about 30 m. F10 has **Open mic**, so that you needn't hold the button on foot, and the voice volume. The CB always needs the button.
 
-Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel, F11 opens the Controls screen and F12 opens the paint shop. Shift+F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
+**Animals:** goats, cows and pigs live on generated mountains and run from cars. On foot, press the Use button beside one to ride it and again to get off. It goes roughly where you steer.
+
+**Winch:** with the winch fitted and no car in reach, the tow button throws a hook at a tree, a boulder or the ground ahead and reels you in. Press it again to let go.
+
+**Cargo:** five items wait beside the trail just below the start: a crate, a box of china, a fridge, a wedding cake and a piano. On foot, the same button that gets you in the car (F, Enter or B) picks up the nearest one, and a prompt says what it will do. You carry one item at a time, the heavier the slower. It is solid, so it bumps into things and can be damaged, and drop it if you are knocked over. With your arms full, press it at your own car to stow the item: on the boot lid if you stand behind the car, or on the roof from anywhere else. The boot holds one item and the roof one, plus two more with a long wheelbase and two more with a cargo rack. Away from the car, or if it is full, you put the item down. To unload, stand behind the car with empty arms. Hard knocks lower an item's condition, and a hard crash shakes it off the car, the roof first. You can't get in while carrying something.
+
+Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel, F11 opens the Controls screen and F12 opens the paint shop. Shift+F4 smashes the windshield, Shift+F5 tears off a door, Shift+F6 breaks off a mod and Shift+F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
 
 **Tuning:** press F10 in play mode, or in a Linux build, for sliders covering handling and the tow rope. Changes apply live to every car. **Save** writes `~/.config/unity3d/DefaultCompany/money-maker-friendslop/CarTuning.json`, and in the editor also `Assets/Settings/CarTuning.json`. The scene builder bakes that file into the car prefab, and so does **Downhill > Apply Saved Tuning To Car Prefab**.
 
-**Trying builds:** the top of the F10 panel fits a wheelbase and up to two mods to one car at a time. It isn't saved. Online, only the host can use it, on any player's car. The sliders always tune the stock car underneath, so saving never bakes mods in.
+**Trying builds:** the top of the F10 panel fits a wheelbase and up to two mods to one car at a time. It isn't saved. Online, only the host can use it, on any player's car. Buttons beside it smash the glass, tear off a door, lose a mod and repair. The sliders always tune the stock car underneath, so saving never bakes mods in.
 
-**Trying a run:** in NetTest, the **Run** button in the menu opens a test panel (rebuild the test scenes first). The host starts a Season or Endless run and steps it along with buttons that stand in for reaching camps and delivering cargo. Everyone sees the money, quota and cars, and can buy, fit, repair and take a loaner. A loaner is your own car, repaired and stock, for now. While a run is on, any change to it puts the garage's builds back on the cars, over anything picked in F10.
+**Trying a run:** in NetTest, the **Run** button in the menu opens a test panel. Run **Build Test Scenes** and then **Build Mountain Scene** first. The host starts a Season or Endless run, and **Go to the top of the mountain** builds one on every machine and takes everyone there. Take cargo from the board in the panel, and drive or walk into its camp to deliver it. The host sets off again from each camp, and has debug buttons to skip the driving. One huge hit or a second lost wheel totals a car. Everyone sees the money, quota and cars, and can buy, fit, take a loaner, repair, and pledge towards someone's repair. A loaner is your own car, repaired and stock, for now. While a run is on, any change to it puts the garage's builds back on the cars, over anything picked in F10.
 
 **What's on the mountain:** a brown trail that weaves down the slope. It's gentle at the top, steepest in the middle and flat at the bottom. Off-road is bumpy grass with groves of trees and boulders. There are two jumps on the trail, a ravine to the right of the trail through the middle section, and a pre-wrecked car on the trail about 150 m down, so there's something to tow.
 
@@ -82,17 +88,18 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 - `CarDamage`: turns collision impulses into damage based on which corner was hit. `damageMultiplier` and `axleResistance` are hooks for mods such as the stripped interior and reinforced axles.
 - `CarLoad`: adds up the weight and position of everything on the car (mods and strapped cargo) and moves its mass, balance point and inertia to match, so heavy loads make it sag, nosedive or tip. The sums are in `Rules/Core/LoadBalance.cs`. Mod weights are set in `GarageConfig`, stowed cargo comes from `CarCargo`, and F8 adds test loads. The overlay shows the front/rear and left/right split.
 - `CarFitter`: fits a `CarBuild` (wheelbase and mods) to the car. It keeps the stock numbers and works every build out from them, in the order prefab, then F10 tuning, then build. It also shows the mod models. While the game runs, change handling through `CarTuning.ApplyTo`, because the next fitting overwrites numbers written straight to the car.
-- `RocketMisfire`: makes the rocket booster cut out at random, then relight with a kick.
+- `RocketMisfire`: makes the rocket booster cut out at random, then relight with a kick. `RocketEffects` shows and sounds it.
+- `BodyStretch`: bends the body to fit the wheelbase. `Windshield` whitens the smashed glass and puts cracks over the driver's view. `Winch` is the winch mod.
 - `CarDamageCopy`: copies damage between the car and the garage's `CarDamageSummary`. `NetworkRun` calls it.
 - `CarAnimator`: turns the steering wheel, whips the aerial about and swings any doors, bonnet, boot or bumpers a crash has knocked loose. `CarPanelHits` decides which ones a hit springs. It is only for looks: each machine works out the swinging from how the car moves, and only which panels are loose is synced. Repairing shuts them.
 - `CarDriver`: sits a player in the car, in their own colour, with hands on the wheel and feet on the pedals. They get thrown about, reach for the hand mic to talk on the CB, and scream if the car is in the air for long.
 - `OnFoot/`: `CarBoarding` gets the driver out and back in. `PlayerWalker` is the player outside: a 75 kg capsule, so cars shove it, it can ride on a roof, and a hard knock or a long drop makes it a ragdoll until it gets up. `LocalWalkerInput` reads the controls and turns the camera. The sums are in `WalkMath`, with tests.
-- `Cargo/`: `WorldCargo` is an item in the world, loose, carried or stowed. `CarCargo` is the boot and roof of a car. `OnFoot/WalkerHands` decides what the Use button does, for both the prompt and the action. How much a knock hurts is in `Rules/Economy/CargoImpact.cs`, and carrying speeds are in `OnFoot/CarryMath.cs`, both with tests.
+- `Cargo/`: `WorldCargo` is an item in the world, loose, carried or stowed. `CarCargo` is the boot and roof of a car, with its places in `CargoPlaces`. `OnFoot/WalkerHands` decides what the Use button does, for both the prompt and the action. How much a knock hurts is in `Rules/Economy/CargoImpact.cs`, and carrying speeds are in `OnFoot/CarryMath.cs`, both with tests.
 - `NetworkCargo`: tells clients who holds an item and what condition it is in. The host spawns the cargo and simulates it.
 - `NetworkWalker`: does for a player on foot what `NetworkCar` does for a car. The host spawns it when they get out and removes it when they get in.
-- `NetworkRun`: the run online. The host owns the one real `TeamRun`, clients get a copy to read and send requests such as buying a mod. It also moves damage and builds between the cars and the garage. `RunPanel` is its test window.
+- `NetworkRun`: the run online. The host owns the one real `TeamRun`, clients get a copy to read and send requests such as buying a mod. It also moves damage and builds between the cars and the garage, and in `NetworkRun.World.cs` cargo, arrivals and wrecks between the world and the run. `NetworkMountain` builds the host's mountain on every machine, and `NetworkMountainLife` syncs what moves on it. `RunPanel` is its test window.
 - `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
-- `Radio/`: the CB. Hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In the solo scenes the button only clicks. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down.
+- `Radio/`: the CB, and voices on foot (`VoiceRules`, `ProximityVoice.cs`). In a car, hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In the solo scenes the button only clicks. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down. With open mic on, the microphone stays open and anything loud enough goes to the host, which passes it only to those close enough to hear.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
 - `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage, the build, lights, CB voice and the tow rope back to clients and tints each player's car a different colour.
 - `Controls/`: driving input. `DriverProfile` builds the Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, with a required flag next to each). `ControlBindings` holds the player's profile and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
@@ -103,9 +110,10 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 
 **Downhill > Build Mountain Scene** makes `Assets/Scenes/MountainTest.unity`: press Play and it builds a full three-stage mountain, then sets a junk car down at the start camp. Change **Seed** and **Mountain Number** on the `Mountain` object. It doesn't rebuild the junk car prefab if there already is one.
 
-Each mountain rolls one or more modifiers from its seed. Fog cuts how far you can see, ice makes every surface slippery and pale, and night dims the light and switches the test car's headlights on. Rockslides and the logging truck do nothing yet. To try some, tick them in **Extra Modifiers** on the `Mountain` object before pressing Play.
+Each mountain rolls one or more modifiers from its seed. Fog cuts how far you can see, ice makes every surface slippery and pale, and night dims the light and switches the test car's headlights on. Rockslides come down behind warning signs as someone drives up, and the logging truck drives up the trail towards you, sounding its horn. To try some, tick them in **Extra Modifiers** on the `Mountain` object before pressing Play.
 
 - `World/StageGround` and `World/StageProps` turn a `MountainLayout` into height and surface samples and a list of props. They are plain C# with tests (`Tools/run-tests.sh Mountain`).
+- `World/MountainLife` runs the animals (`AnimalMind`), rockslides and logging truck. `GroundPaint` paints the ground textures, and `GroundCover` (same file) decides what lies on them.
 - `World/MountainWeather` shows fog and night. `MountainBuilder` does ice, through `SurfaceGrip`.
 - `World/MountainBuilder` makes the terrains, colliders and props from those while the game runs. Models come from `Assets/Generated/MountainCatalogue.asset`, which the menu item fills in.
 

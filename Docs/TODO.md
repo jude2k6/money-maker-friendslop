@@ -35,7 +35,8 @@ Last updated: 2026-12-23
 - [ ] Steam: Steamworks.NET and a Steam transport for NGO, lobbies and invites, internet play without port forwarding (needs a decision on App ID: test with 480 or buy one)
 - [x] CB radio with push to talk (V, or LB), and lights on a switch (Q, or RB) (compiles, sound code tested, not run yet)
 - [ ] Try the CB with a real microphone (F10 > Hear myself), then between two machines
-- [ ] Proximity voice on foot
+- [x] Proximity voice on foot, by push to talk or open mic (`VoiceRules`; compiles, rules and mixing tested, not run yet)
+- [ ] Try voice with real microphones: car to car, car to foot and foot to foot, walking out of earshot, and getting out of the car while talking
 - [ ] Decide Mono or IL2CPP based on what Steam and voice need on Linux
 
 ## Core game
@@ -51,10 +52,13 @@ Last updated: 2026-12-23
 
 - [x] Host object that owns `RunState` and the garages, syncs them to clients and keeps loaner state the same in both (`NetworkRun` and `TeamRun`; rules and packing tested, not run in Unity yet)
 - [x] Player ids that survive a reconnect (`PlayerRoster`; tested, not run in Unity yet)
-- [ ] Rebuild the test scenes, host NetTest and play a run from the **Run** panel: buy and fit a mod, total a car, get a loaner, repair, meet the quota or be fired
-- [ ] The same with a client: they see it all, can buy and repair, and get their money, car and damage back after leaving and rejoining mid-run
-- [ ] Reaching a stop for real instead of from the panel, and what totals a car
-- [ ] Split one repair between several players (now whoever asks pays for the parts they pick)
+- [ ] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Old car prefabs lack the new parts and cargo places, and the mountain scene doesn't remake them
+- [ ] Host NetTest and play a run from the **Run** panel: buy and fit a mod, total a car, get a loaner, repair, meet the quota or be fired
+- [ ] The same with a client: they see it all, can buy and repair, and get their money, car and damage back after leaving and rejoining mid-run. Their lost wheels and doors must not fly off again (fixed, not run yet)
+- [x] Reaching a stop for real, by car or on foot, and what totals a car: one hit of 20 m/s or a second lost wheel (`StopZone`, `GarageRules`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Drive a run stop by stop: does each camp notice you, is it fair about what totals a car, and does someone who walks in get their loaner?
+- [x] Split one repair between several players, who pledge towards it (compiles, tested, not run yet)
+- [ ] Try a shared repair with two players, including one leaving after pledging
 - [x] Weight distribution: `CarLoad` and `LoadBalance` (compiles, sums tested, not run yet)
 - [ ] Playtest the F8 test loads: can you feel where the weight is?
 - [x] Pass stowed cargo to `CarLoad`
@@ -68,13 +72,15 @@ Last updated: 2026-12-23
 - [ ] Check the mountain in a Linux build (terrain shaders, fog and tree instancing not stripped), opened with **Mountain** in the NetTest menu
 - [ ] Drive to the bottom, 7-8 km from the origin, and check for jitter
 - [ ] Drive a car-killer route: do the ledges feel sharp enough?
-- [ ] Build the mountain from the host's seed in the online game, and compare `Checksum()` when a client joins
+- [x] Build the mountain from the host's seed in the online game, and compare `Checksum()` when a client joins (`NetworkMountain`, `MountainAgreement`; compiles, tested, not run yet)
+- [ ] Check it online: everyone lands at the top on the ground, a late joiner too, and the next mountain replaces the last
 - [x] Grass, trees and scree grip less than the trail (`SurfaceGrip`; placeholder numbers, not run yet)
 - [x] Make signs and trail markers fall over when hit (`KnockOver`; compiles, the fall is tested, not run yet)
 - [ ] Drive into signs from different sides: do they fall away from the car, and look right on a slope?
 - [x] Fog, ice and night (`MountainWeather`, `SurfaceGrip`; compiles, sums tested, not run yet, placeholder numbers)
 - [ ] Try them with **Extra Modifiers** on the Mountain object: can you see far enough, is ice drivable, are headlights enough at night?
-- [ ] Make the other modifiers do something: rockslides, logging truck
+- [x] Rockslides and the logging truck (`SlidingRocks`, `LoggingTruck`; compiles, sums tested, not run yet, placeholder numbers)
+- [ ] Try both: is there enough warning, does a car survive the rocks, and is being hit by the truck fair? Meeting it head-on at speed can total a car
 - [x] Set par and storm times from each generated stage's `DriveSeconds` (the host passes them to `TryStartMountain`; the multipliers in `EconomyConfig` are placeholders)
 
 ### Models (made in Blender, not seen in Unity yet)
@@ -114,7 +120,8 @@ Last updated: 2026-12-23
 - [ ] Try carrying the fridge and piano uphill, through trees and up to the car: do they catch or shove anything?
 - [ ] Try cargo in both scenes: put it down on slopes, stow and unload, drive loaded, crash it loose, get knocked over while carrying; then online with lag, someone joining while it's held, and a player leaving while holding it
 - [ ] Check in Unity that hands line up with carried items, and that a sprung boot lid doesn't swing through the item on it
-- [ ] Connect world cargo to `RunState` (ids, carrier, destination, delivery)
+- [x] Connect world cargo to `RunState`: ids, carrier, destination, delivery (`NetworkRun.World`; compiles, rules tested, not run yet)
+- [ ] Take cargo off the board and deliver it in a car and by hand. Total the car on the way, and leave the game while carrying some: nothing may vanish or pay twice
 - [ ] Stowed cargo catching on branches, for the cargo rack
 - [ ] Shared cargo strapped between two cars
 - [ ] On foot: improvised sleds, being dragged behind a car
@@ -123,13 +130,23 @@ Last updated: 2026-12-23
 - [ ] Quota check and payout screens
 - [ ] Base garage: scene and UI
 - [x] Mod effects: rollover, tow strength, rocket misfires, and a grip hook for loose ground (compiles, not run yet)
-- [ ] Wheelbase visuals: only the axles move, so wheels sit outside the arches on short and long cars
-- [ ] Extra cargo places for builds that carry more than two items, and winch self-recovery
-- [ ] Rocket misfire sound, flame and rumble
-- [ ] Remaining damage types (the models already have the separate parts): smashed windshield, doors torn right off, lost mods. A loose door or bonnet only affects looks so far
+- [x] Wheelbase visuals: the body bends to fit the axles (`BodyStretch`, `StretchMap`; compiles, sums tested, not run yet)
+- [x] Extra cargo places, up to six with a long car and a cargo rack, and winch self-recovery (`CargoPlaces`, `Winch`; compiles, sums tested, not run yet)
+- [x] Rocket misfire sound, flame and rumble (`RocketEffects`; compiles, sound tested, not run yet)
+- [x] Smashed windshield, doors torn right off, lost mods (compiles, rules tested, not run yet)
+- [ ] Look at the short and long cars: arches round the wheels, no gaps or twisted parts, driver in place
+- [ ] Fill all six cargo places and drive: do items overlap or sink into the roof?
+- [ ] Winch a stuck car off a ledge, on the host and on a client
+- [ ] Hear and see the rocket misfire, on both machines
+- [ ] Try Shift+F4, F5 and F6: can you still see through the cracks, and does the garage charge for the door and forget the mod?
+- [ ] Make a loose door or bonnet affect driving. It is only for looks so far
 - [ ] Scavenging parts from wrecks
-- [ ] Animals in the world: where they appear, wandering, fleeing cars, being ridden
-- [ ] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs
+- [x] Animals in the world: where they appear, wandering, fleeing cars, being ridden (`MountainLife`, `AnimalMind`; compiles, tested, not run yet)
+- [ ] Ride each animal, alone and as a client: steering, getting off, being thrown, and riding into a camp with cargo
+- [x] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs (`GroundPaint`, `GroundCover`; compiles, sums tested, not seen yet)
+- [ ] Check them at speed, in fog and in a Linux build, and the frame rate with all the ground cover
+- [ ] Clear away knocked-off wheels, doors and mods, which stay until the scene ends
+- [ ] Take fog and night away when the team is back at the waiting slope
 - [ ] Season and Endless: mode select, win and fired screens
 
 ## Linux and polish
@@ -150,10 +167,13 @@ Last updated: 2026-12-23
 - [ ] MVP scope
 - [ ] Working title
 - [ ] Art direction, camera and tone
+- [ ] Whether rolling just past a camp should count as arriving. It does up to 30 m, but cargo is only handed in inside the camp
+- [ ] Whether the run ends if the last player with a car disconnects (it goes on now)
 - [ ] What happens to a player who dies again on foot (right now they would hold up the whole team at camp)
 - [ ] What the storm does when it catches the team
 - [ ] Which shortcuts get signs (for now, the easier ones to spot: visibility 0.5 and up)
 - [ ] Whether crewmates can load and unload each other's cars (only the owner can now)
+- [ ] Whether a mod knocked off is lost for good. It is until parts can be scavenged
 - [ ] What happens to cargo lost off the mountain (it goes back to where it started for now)
 - [ ] Whether a straggler quitting should let the others keep the full crew bonus (right now it does)
 - [ ] The placeholder prices and quotas in `EconomyConfig` and `GarageConfig`
