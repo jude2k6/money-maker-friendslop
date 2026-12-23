@@ -22,7 +22,7 @@ namespace Downhill.Animation
     /// A pose for the player, and the sums that make them. Plain C#, so it is tested and can be drawn in Blender
     /// without Unity. Lengths are metres and match Tools/blender/characters.py.
     /// </summary>
-    public class PlayerPose
+    public partial class PlayerPose
     {
         public const float Thigh = 0.297f, Shin = 0.278f, UpperArm = 0.230f, Forearm = 0.270f; // forearm to the palm
         const float Leg = Thigh + Shin, Deg = 180f / (float)Math.PI;

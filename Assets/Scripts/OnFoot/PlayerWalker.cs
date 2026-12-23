@@ -60,12 +60,13 @@ namespace Downhill.OnFoot
         public Vector3 Facing { get; private set; } = Vector3.forward;
         /// <summary>For being dragged behind a car.</summary>
         public RopeGrab Rope { get; private set; }
+        public EmoteState Emotes { get; } = new EmoteState();
 
         CapsuleCollider capsule;
         PlayerRagdoll ragdoll;
         WalkInputState input;
         RaycastHit ground;
-        float limpTime, airTime, noGroundUntil;
+        float limpTime, airTime, noGroundUntil, offGround;
         CarPaint wardrobe;
 
         void Awake()
@@ -110,6 +111,8 @@ namespace Downhill.OnFoot
         void FixedUpdate()
         {
             if (!Simulate) return;
+            offGround = Grounded || Limp || Riding ? 0f : offGround + Time.fixedDeltaTime;
+            Emotes.Tick(Time.fixedDeltaTime, EmoteBlocks());
             bool jump = input.jumpPressed, use = input.usePressed;
             input.jumpPressed = input.usePressed = false;
             if (Limp) { Tumble(); return; }
@@ -124,6 +127,27 @@ namespace Downhill.OnFoot
 
             FindGround();
             Move(jump, Time.fixedDeltaTime);
+        }
+
+        /// <summary>Asks to emote. Only where they are simulated, which is where it is decided.</summary>
+        public void RequestEmote(Emote emote)
+        {
+            if (Simulate) Emotes.Request(emote, EmoteBlocks());
+        }
+
+        EmoteBlock EmoteBlocks()
+        {
+            var block = EmoteBlock.None;
+            if (Limp) block |= EmoteBlock.Limp;
+            if (Riding) block |= EmoteBlock.Riding;
+            if (Rope.IsHeld) block |= EmoteBlock.Dragged;
+            if (Hands.Held != null) block |= EmoteBlock.Carrying;
+            if (offGround > 0.2f) block |= EmoteBlock.Airborne; // not every bump
+            // Against what they stand on, so riding on a roof isn't moving.
+            bool sliding = !Body.isKinematic && Vector3.ProjectOnPlane(Body.linearVelocity - (Grounded ? GroundVelocity() : Vector3.zero), Vector3.up).sqrMagnitude > 1f;
+            if (sliding || input.moveX * input.moveX + input.moveZ * input.moveZ > 0.01f || input.jumpPressed || input.usePressed)
+                block |= EmoteBlock.Moving;
+            return block;
         }
 
         void FindGround()
@@ -186,6 +210,7 @@ namespace Downhill.OnFoot
         {
             if (!Simulate || Limp || collision.contactCount == 0) return;
             float change = collision.impulse.magnitude / Body.mass;
+            if (change > 1.5f) Emotes.Stop();
             // Before they can be knocked over, because dropped cargo is safe for a moment.
             if (Hands.Held != null && Hands.IsHeldShape(collision.GetContact(0).thisCollider)) Hands.Held.Knock(change);
             // Landing on a moving roof is a landing, not being run over.
@@ -198,6 +223,7 @@ namespace Downhill.OnFoot
         public void KnockDown(Vector3 velocity)
         {
             if (Limp || ragdoll == null) return;
+            Emotes.Stop();
             Rope.LetGo();
             if (Riding)
             {
@@ -368,6 +394,7 @@ namespace Downhill.OnFoot
             GetUp();
             LeaveMount();
             Rope.LetGo();
+            Emotes.Cancel();
             transform.position = Body.position = position;
             Body.linearVelocity = Vector3.zero;
         }
@@ -382,6 +409,8 @@ namespace Downhill.OnFoot
             airTime = Grounded ? 0f : airTime + Time.deltaTime;
             model.Falling = airTime > 0.4f;
             model.Carrying = Hands.Held != null;
+            model.Emote = Emotes.Current;
+            model.EmoteSerial = Emotes.Serial;
             // Standing on a moving car isn't running.
             var under = Grounded && ground.collider != null ? ground.collider.GetComponentInParent<CarController>() : null;
             model.groundVelocity = under != null ? under.Velocity : Vector3.zero;

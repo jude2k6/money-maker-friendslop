@@ -235,7 +235,12 @@ namespace Downhill.Networking
         public bool FinishWithoutStragglers() => Run != null && Change(Run.TryFinishWithoutStragglers);
 
         /// <summary>Checks the quota and pays everyone. TeamRun.lastSettlement then has the details.</summary>
-        public bool Settle() => Run != null && Change(Run.TrySettle);
+        public bool Settle()
+        {
+            if (Run == null || !Change(Run.TrySettle)) return false;
+            CelebratePayday();
+            return true;
+        }
 
         /// <summary>
         /// The only way to change the run on the host. Takes in the latest damage and who holds what first, and

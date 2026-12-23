@@ -36,6 +36,8 @@ namespace Downhill.Controls
         public string part;
         /// <summary>The effective path (the override if there is one, else the default).</summary>
         public string path;
+        /// <summary>The player chose this path, or cleared it.</summary>
+        public bool overridden;
 
         public static BindingPath Plain(string action, DeviceFamily family, string path) =>
             new BindingPath { action = action, family = family, composite = -1, part = "", path = path };
@@ -67,6 +69,19 @@ namespace Downhill.Controls
         /// </summary>
         public static bool IsUnbound(string path) =>
             string.IsNullOrWhiteSpace(path) || path.Trim().Equals("<none>", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Whether the player has moved some other action onto this binding's path, on the same device. A default
+        /// added since they saved would then make one control do two things.
+        /// </summary>
+        public static bool IsTaken(BindingPath binding, IEnumerable<BindingPath> bindings)
+        {
+            if (IsUnbound(binding.path)) return false;
+            foreach (var b in bindings)
+                if (b.overridden && b.action != binding.action && b.family == binding.family &&
+                    string.Equals(b.path, binding.path, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
 
         /// <summary>
         /// Every required action that has no working binding in one of the given families.

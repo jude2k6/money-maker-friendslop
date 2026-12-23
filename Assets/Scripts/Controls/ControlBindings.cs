@@ -148,6 +148,7 @@ namespace Downhill.Controls
 
             if (!data.TryGetValue(driver.id, out string json)) return;
             ApplyJson(driver, json);
+            driver.YieldToSaved();
             RepairMissing(driver, path);
             savedJson = driver.asset.SaveBindingOverridesAsJson();
         }

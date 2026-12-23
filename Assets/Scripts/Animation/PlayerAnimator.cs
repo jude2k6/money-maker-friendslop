@@ -1,5 +1,6 @@
 using System;
 using Downhill.Cars;
+using Downhill.OnFoot;
 using UnityEngine;
 
 namespace Downhill.Animation
@@ -31,6 +32,9 @@ namespace Downhill.Animation
         /// <summary>In the air, or wishing the car wasn't.</summary>
         public bool Falling { get; set; }
         public bool Talking { get; set; }
+        /// <summary>What they are doing to be seen, only on foot, and a number that changes when it starts again.</summary>
+        public Emote Emote { get; set; }
+        public int EmoteSerial { get; set; }
 
         /// <summary>Sitting with the hips on this transform. Null when on foot.</summary>
         public Transform Seat { get; set; }
@@ -41,7 +45,10 @@ namespace Downhill.Animation
         /// <summary>How fast whatever they stand on is moving, so riding on a roof doesn't look like running.</summary>
         [NonSerialized] public Vector3 groundVelocity;
 
-        readonly PlayerPose pose = new PlayerPose(), target = new PlayerPose();
+        readonly PlayerPose pose = new PlayerPose(), target = new PlayerPose(), emoting = new PlayerPose();
+        Emote shown; // the one being blended in, or out
+        int shownSerial;
+        float emoteTime, emoteWeight;
         readonly ModelJoint[] joints = new ModelJoint[Slots.Length];
         Transform hips, chest;
         Vector3 lastPosition, hipsRest;
@@ -67,6 +74,7 @@ namespace Downhill.Animation
         {
             lastPosition = transform.position;
             speed = 0f;
+            emoteWeight = 0f; // after being knocked over
         }
 
         void LateUpdate()
@@ -95,10 +103,31 @@ namespace Downhill.Animation
             else if (pace > 0.15f) target.Walk(phase, pace);
             else target.Stand(clock);
             if (Carrying && !Falling) target.Carry();
+            float emote = BlendEmote(dt);
+            if (emote > 0f)
+            {
+                emoting.Stand(clock);
+                emoting.Perform(shown, emoteTime);
+                target.MoveTowards(emoting, emote);
+            }
             if (Talking) target.Talk(clock);
             // Quick enough that planted feet barely slide, slow enough to blend one move into the next.
-            pose.MoveTowards(target, 1f - Mathf.Exp(-(Falling ? 10f : 25f) * dt));
+            pose.MoveTowards(target, 1f - Mathf.Exp(-(Falling ? 10f : emote > 0f && pace < 0.15f ? 18f : 25f) * dt));
             Apply();
+        }
+
+        /// <summary>How much of the pose is the emote's, from 0 to 1.</summary>
+        float BlendEmote(float dt)
+        {
+            if (Emote != Emote.None && (Emote != shown || EmoteSerial != shownSerial))
+            {
+                (shown, shownSerial, emoteTime) = (Emote, EmoteSerial, 0f);
+            }
+            if (Falling || Carrying) return emoteWeight = 0f;
+            emoteTime += dt;
+            bool on = Emote != Emote.None && emoteTime < EmoteRules.Seconds(shown) - EmoteRules.FadeSeconds;
+            emoteWeight = Mathf.MoveTowards(emoteWeight, on ? 1f : 0f, dt / EmoteRules.FadeSeconds);
+            return Mathf.SmoothStep(0f, 1f, emoteWeight);
         }
 
         void Sit(float dt)
@@ -106,6 +135,7 @@ namespace Downhill.Animation
             transform.rotation = Seat.rotation;
             transform.position = Seat.position - transform.rotation * Vector3.Scale(hipsRest, transform.localScale);
             lastPosition = transform.position;
+            emoteWeight = 0f;
 
             target.Clear();
             target[PlayerJoint.ChestPitch] = 4f + leanForward + Mathf.Sin(clock * 1.6f);

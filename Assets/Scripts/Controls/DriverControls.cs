@@ -14,6 +14,8 @@ namespace Downhill.Controls
         /// <summary>Looking round: the mouse in pixels, and the right stick from -1 to 1.</summary>
         public float lookX, lookY, stickX, stickY;
         public bool sprint, jumpPressed, usePressed;
+        /// <summary>The emote wheel's button.</summary>
+        public bool emotePressed, emoteHeld;
     }
 
     /// <summary>
@@ -88,6 +90,16 @@ namespace Downhill.Controls
 
         public static bool EscapePressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
+        /// <summary>The number key pressed this frame, from 1 to the most given, or 0. Fixed keys, for picking from a list.</summary>
+        public static int NumberPressed(int most)
+        {
+            var k = Keyboard.current;
+            if (k != null)
+                for (int i = 1; i <= Mathf.Min(most, 9); i++)
+                    if (k[Key.Digit1 + (i - 1)].wasPressedThisFrame) return i;
+            return 0;
+        }
+
         /// <summary>What to press to get in or out, on the keyboard and gamepad.</summary>
         public static string UseHelp()
         {
@@ -115,6 +127,7 @@ namespace Downhill.Controls
 #else
         public static bool TalkHeld => false;
         public static bool EscapePressed => false;
+        public static int NumberPressed(int most) => 0;
         public static string UseHelp() => "";
         public static bool MenuPressed => false;
         public static string MenuHelp() => "";
