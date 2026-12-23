@@ -41,13 +41,13 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Menus/MenuFocus.cs"
 )
 # Unity-free, and built on Rules/Mountain, so they are tested with it.
-WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps,WeatherMath,TruckRoute,SlideClock,AnimalMind,LifeCodec,LifeSounds,GroundPaint,SledSpots}.cs "$ROOT/Assets/Scripts/OnFoot/SledMath.cs")
+WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps,WeatherMath,TruckRoute,SlideClock,AnimalMind,LifeCodec,LifeSounds,StormMath,StormSound,GroundPaint,SledSpots}.cs "$ROOT/Assets/Scripts/OnFoot/SledMath.cs")
 REPLAY=("$ROOT"/Assets/Scripts/Replay/{CrashClip,CrashRecorder,ReplayCodec,ReplayView,ReplayGround}.cs)
 TESTS=("$ROOT"/Tools/tests/*.cs)
 if [[ $# -gt 0 ]]; then
   mapfile -t SOURCES < <(find "$ROOT/Assets/Scripts/Rules/Core" "$ROOT/Assets/Scripts/Rules/$1" -name '*.cs')
   TESTS=("$ROOT"/Tools/tests/{Main,CoreTests}.cs "$ROOT/Tools/tests/$1Tests.cs")
-  if [[ "$1" == Mountain ]]; then SOURCES+=("${WORLD[@]}"); TESTS+=("$ROOT"/Tools/tests/{World,Life}Tests.cs); fi
+  if [[ "$1" == Mountain ]]; then SOURCES+=("${WORLD[@]}"); TESTS+=("$ROOT"/Tools/tests/{World,Life,Storm}Tests.cs); fi
 else
   mapfile -t -O "${#SOURCES[@]}" SOURCES < <(find "$ROOT/Assets/Scripts/Rules" -name '*.cs')
   SOURCES+=("$ROOT"/Assets/Scripts/Radio/{RadioCodec,RadioTransmitter,RadioReceiver,VoiceBuffer,ProximityVoice,ProximityMixer}.cs "${WORLD[@]}" "${REPLAY[@]}")

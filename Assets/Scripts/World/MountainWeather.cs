@@ -5,9 +5,11 @@ using UnityEngine.Rendering;
 namespace Downhill.World
 {
     /// <summary>
-    /// Shows a mountain's fog and night: the fog, sun, ambient light and sky. Ice is about grip and the ground,
-    /// so MountainBuilder does that. The numbers are placeholders, never seen in play.
+    /// Shows a mountain's fog, night and storm: the fog, sun, ambient light and sky. Ice is about grip and the ground,
+    /// so MountainBuilder does that. The storm comes on top of the others, and this is the only thing that sets any of
+    /// these, so that they always end together. The numbers are placeholders, never seen in play.
     /// </summary>
+    [DefaultExecutionOrder(100)] // after the cameras have moved
     [RequireComponent(typeof(MountainBuilder))]
     public class MountainWeather : MonoBehaviour
     {
@@ -22,19 +24,24 @@ namespace Downhill.World
         public Color nightAmbient = new Color(0.07f, 0.08f, 0.13f);
 
         MountainBuilder mountain;
+        MountainStorm storm;
         Color sunColor;
-        float sunIntensity;
+        float sunIntensity, ambientIntensity;
         Color ambient;
         AmbientMode ambientMode;
         MountainModifiers shown;
+        StormEffect stormShown;
 
         void Awake()
         {
             mountain = GetComponent<MountainBuilder>();
+            // Here rather than in the scene, as MountainBuilder does with MountainLife.
+            if (!TryGetComponent(out storm)) storm = gameObject.AddComponent<MountainStorm>();
             if (sun != null) { sunColor = sun.color; sunIntensity = sun.intensity; }
             ambient = RenderSettings.ambientLight;
             ambientMode = RenderSettings.ambientMode;
-            Show(MountainModifiers.None);
+            ambientIntensity = RenderSettings.ambientIntensity;
+            Show(null, MountainModifiers.None, default);
         }
 
         /// <summary>
@@ -46,29 +53,36 @@ namespace Downhill.World
             var cam = Camera.main;
             bool there = cam != null && mountain.StagesReady > 0 && mountain.Covers(cam.transform.position);
             var now = there ? mountain.Modifiers : MountainModifiers.None;
-            if (now != shown) Show(now);
+            var effect = storm.Step(cam, there);
+            if (now != shown || effect.Sky != stormShown.Sky || effect.Fog != stormShown.Fog) Show(cam, now, effect);
+            if (storm.Here) storm.Paint(cam, effect, RenderSettings.fogColor, (now & MountainModifiers.Night) != 0);
         }
 
-        void Show(MountainModifiers modifiers)
+        void Show(Camera cam, MountainModifiers modifiers, in StormEffect effect)
         {
             shown = modifiers;
+            stormShown = effect;
             bool fog = (modifiers & MountainModifiers.Fog) != 0, night = (modifiers & MountainModifiers.Night) != 0;
 
-            RenderSettings.fog = fog;
+            RenderSettings.fog = fog || effect.Fog > 0f;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = WeatherMath.FogDensity(Mathf.Max(1f, fogSight));
-            RenderSettings.fogColor = night ? nightColor : fogColor;
+            RenderSettings.fogDensity = WeatherMath.WithStorm(fog ? WeatherMath.FogDensity(Mathf.Max(1f, fogSight)) : 0f, effect.Fog, storm.config);
+            Color color = night ? nightColor : fogColor;
+            // On a clear day there is no other fog for the storm's to blend with, only the sky, which its own sky covers.
+            if (effect.Sky > 0f) color = Color.Lerp(color, night ? storm.nightSky : storm.daySky, fog || night ? effect.Sky : 1f);
+            RenderSettings.fogColor = color;
 
             RenderSettings.ambientMode = night ? AmbientMode.Flat : ambientMode;
-            RenderSettings.ambientLight = night ? nightAmbient : ambient;
+            RenderSettings.ambientLight = night ? nightAmbient : ambient; // a night is dark enough without the storm
+            RenderSettings.ambientIntensity = night ? ambientIntensity : ambientIntensity * Mathf.Lerp(1f, storm.ambient, effect.Sky);
             if (sun != null)
             {
                 sun.color = night ? moonColor : sunColor;
-                sun.intensity = night ? moonIntensity : sunIntensity;
+                sun.intensity = (night ? moonIntensity : sunIntensity) * Mathf.Lerp(1f, storm.sunlight, effect.Sky);
             }
 
             // Fog doesn't cover the sky, so without this the mountain would fade out against a clear blue one.
-            var cam = Camera.main;
+            if (cam == null) cam = Camera.main;
             if (cam == null) return;
             cam.clearFlags = fog || night ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
             cam.backgroundColor = RenderSettings.fogColor;

@@ -13,7 +13,8 @@ namespace Downhill.EditorTools
     {
         const string PipelinePath = "Assets/Settings/URP.asset", RendererPath = "Assets/Settings/URP_Renderer.asset";
         const string PostProcessPath = "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
-        public const string LitShader = "Universal Render Pipeline/Lit", TerrainShader = "Universal Render Pipeline/Terrain/Lit";
+        public const string LitShader = "Universal Render Pipeline/Lit", TerrainShader = "Universal Render Pipeline/Terrain/Lit",
+            ParticleShader = "Universal Render Pipeline/Particles/Unlit";
 
         [InitializeOnLoadMethod]
         static void OnLoad() => EditorApplication.delayCall += () =>

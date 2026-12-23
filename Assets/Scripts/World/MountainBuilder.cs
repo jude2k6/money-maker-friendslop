@@ -90,6 +90,8 @@ namespace Downhill.World
         }
 
         static readonly MountainConfig DefaultConfig = new MountainConfig();
+        /// <summary>How wide mountains are, before one is planned.</summary>
+        internal double DefaultWidth => DefaultConfig.width;
 
         /// <summary>Whether the stage at this place has been built. Only means anything where Covers is true.</summary>
         public bool HasGroundAt(Vector3 world) =>
