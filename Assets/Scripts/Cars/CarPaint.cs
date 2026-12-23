@@ -76,7 +76,7 @@ namespace Downhill.Cars
                 {
                     if (mats[i] == null || !PaintJob.TryPanel(mats[i].name, out var panel)) continue;
                     r.GetPropertyBlock(block, i);
-                    block.SetColor("_Color", ColorOf(panel));
+                    block.SetColor("_BaseColor", ColorOf(panel));
                     r.SetPropertyBlock(block, i);
                 }
             }

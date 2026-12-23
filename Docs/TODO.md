@@ -8,6 +8,8 @@ Last updated: 2026-12-22
 
 - [ ] Activate the Unity license
 - [ ] Open the project and fix anything Unity reports on import
+- [x] Move from the deprecated built-in pipeline to URP, in linear colour (`RenderPipelineSetup`; compiles, not seen in Unity yet)
+- [ ] Check the URP look: nothing pink, see-through glass, paint colours, lamps, headlight and campfire brightness
 - [ ] Run **Downhill > Build Test Scenes** and press Play in both TowTest and NetTest
 - [ ] Run `Tools/build-linux.sh` and launch the build on Linux
 - [x] Commit the work so far

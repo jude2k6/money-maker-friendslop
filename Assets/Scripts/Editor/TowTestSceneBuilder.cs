@@ -45,6 +45,7 @@ namespace Downhill.EditorTools
         public static void Build()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            RenderPipelineSetup.Ensure();
 
             EnsureFolder("Assets", "Generated");
             EnsureFolder("Assets", "Scenes");
@@ -78,6 +79,7 @@ namespace Downhill.EditorTools
             go.name = "TestMountain";
             go.GetComponent<TerrainCollider>().sharedMaterial = mats.ground;
             var terrain = go.GetComponent<Terrain>();
+            terrain.materialTemplate = mats.terrain;
             BuildProps(terrain, mats);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
@@ -357,6 +359,7 @@ namespace Downhill.EditorTools
         {
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             if (existing != null) return existing;
+            RenderPipelineSetup.Ensure();
             EnsureFolder("Assets", "Generated");
             EnsureFolder("Assets", "Prefabs");
             var mats = new Materials();
@@ -697,6 +700,7 @@ namespace Downhill.EditorTools
             public readonly Material bark = Mat("Bark", new Color(0.35f, 0.24f, 0.15f));
             public readonly Material rock = Mat("Rock", new Color(0.5f, 0.5f, 0.52f));
             public readonly Material wood = Mat("RampWood", new Color(0.7f, 0.55f, 0.3f));
+            public readonly Material terrain = ReplaceAsset(new Material(RenderPipelineSetup.Find(RenderPipelineSetup.TerrainShader)), $"{GenFolder}/TestTerrain.mat");
             public readonly PhysicsMaterial carBody = PhysMat("CarBody", 0.25f, 0.1f);
             public readonly PhysicsMaterial ground = PhysMat("Ground", 0.6f, 0f);
             // Slippery against everything, so they don't stick to walls. PlayerWalker does its own gripping.
@@ -705,10 +709,7 @@ namespace Downhill.EditorTools
 
         static Material Mat(string name, Color color)
         {
-            if (GraphicsSettings.currentRenderPipeline != null)
-                Debug.LogWarning("TowTestSceneBuilder makes built-in Standard materials; they will render pink under a scriptable render pipeline.");
-            Shader shader = Shader.Find("Standard");
-            var m = new Material(shader) { name = name, color = color };
+            var m = new Material(RenderPipelineSetup.Find(RenderPipelineSetup.LitShader)) { name = name, color = color };
             return ReplaceAsset(m, $"{GenFolder}/{name}.mat");
         }
 

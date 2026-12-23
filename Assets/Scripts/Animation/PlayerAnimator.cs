@@ -154,7 +154,7 @@ namespace Downhill.Animation
                 {
                     if (mats[i] == null || !mats[i].name.StartsWith("Outfit")) continue;
                     r.GetPropertyBlock(block, i);
-                    block.SetColor("_Color", color);
+                    block.SetColor("_BaseColor", color);
                     r.SetPropertyBlock(block, i);
                 }
             }

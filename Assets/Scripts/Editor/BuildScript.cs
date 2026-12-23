@@ -34,6 +34,7 @@ namespace Downhill.EditorTools
 
         static void Build(bool development, string outDir, bool exitOnFinish)
         {
+            RenderPipelineSetup.Ensure();
             ApplyLinuxPlayerSettings();
 
             string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();

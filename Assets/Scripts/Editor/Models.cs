@@ -45,6 +45,7 @@ namespace Downhill.EditorTools
         public static void BuildGallery()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            RenderPipelineSetup.Ensure();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             float z = 0f;
             foreach (string category in AssetDatabase.GetSubFolders(Folder))
@@ -134,12 +135,14 @@ namespace Downhill.EditorTools
             importer.animationType = ModelImporterAnimationType.None;
             importer.importCameras = false;
             importer.importLights = false;
+            importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; // the way that gives URP materials
         }
 
         // Switched on here, though black, so builds keep the glowing version of the shader. See Glow.
         void OnPostprocessMaterial(Material material)
         {
             if (!assetPath.StartsWith(Models.Folder + "/")) return;
+            if (!material.HasProperty("_BaseColor")) return; // imported before URP was on. RenderPipelineSetup imports it again
             // A mountain has thousands of the same few trees, drawn together in batches. Builds only keep the
             // shader that does this if a material asks for it.
             if (assetPath.StartsWith(Models.Folder + "/Scenery/")) material.enableInstancing = true;
@@ -150,18 +153,22 @@ namespace Downhill.EditorTools
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         }
 
-        /// <summary>What the Standard shader's inspector does when you pick Transparent.</summary>
+        /// <summary>What URP's Lit inspector does when you pick Transparent.</summary>
         static void MakeSeeThrough(Material material)
         {
-            Color c = material.color;
+            Color c = material.GetColor("_BaseColor");
             c.a = 0.35f;
-            material.color = c;
+            material.SetColor("_BaseColor", c);
             material.SetOverrideTag("RenderType", "Transparent");
-            material.SetFloat("_Mode", 3f);
-            material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
-            material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            material.SetInt("_ZWrite", 0);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            // Premultiplied, so reflections stay bright however clear the glass is.
+            foreach (string from in new[] { "_SrcBlend", "_SrcBlendAlpha" }) material.SetFloat(from, (float)UnityEngine.Rendering.BlendMode.One);
+            foreach (string to in new[] { "_DstBlend", "_DstBlendAlpha" }) material.SetFloat(to, (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.SetShaderPassEnabled("DepthOnly", false);
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
 

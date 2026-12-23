@@ -2,7 +2,7 @@
 
 A co-op downhill delivery game (working title TBD). The design is in [Docs/DesignSpec.md](Docs/DesignSpec.md), technical decisions and research are in [Docs/TechNotes.md](Docs/TechNotes.md), and the task list is [Docs/TODO.md](Docs/TODO.md).
 
-Unity 6.7 (6000.7.1f1), built-in render pipeline, Input System plus the legacy Input Manager (Active Input Handling: Both), Netcode for GameObjects 3.2.1. Linux is the main platform.
+Unity 6.7 (6000.7.1f1), Universal Render Pipeline (set up automatically the first time the project is opened), Input System plus the legacy Input Manager (Active Input Handling: Both), Netcode for GameObjects 3.2.1. Linux is the main platform.
 
 ## Linux
 

@@ -5,7 +5,7 @@ namespace Downhill.Animation
     /// <summary>Flickers the Campfire model's flames, lights up what is around it, and turns someone's dinner. Only for looks.</summary>
     public class CampfireAnimator : MonoBehaviour
     {
-        public float brightness = 1.6f, range = 9f;
+        public float brightness = 4f, range = 9f;
 
         readonly ModelJoint[] flames = new ModelJoint[3];
         ModelJoint stick;

@@ -11,7 +11,8 @@ namespace Downhill.Cars
     {
         public float range = 50f;
         public float beamAngle = 65f;
-        public float intensity = 2.5f;
+        [Tooltip("URP lamps fade with the square of the distance, so this is about 0.5 at 15 m.")]
+        public float intensity = 120f;
         [Tooltip("How far the beams point down, in degrees.")]
         public float dip = 6f;
 

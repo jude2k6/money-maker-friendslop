@@ -39,6 +39,7 @@ namespace Downhill.EditorTools
         public static void Build()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            RenderPipelineSetup.Ensure();
             TowTestSceneBuilder.EnsureFolder("Assets", "Generated");
             TowTestSceneBuilder.EnsureFolder("Assets", "Scenes");
             FillCatalogue();
@@ -95,7 +96,9 @@ namespace Downhill.EditorTools
         {
             var catalogue = LoadOrMake(CataloguePath, () => ScriptableObject.CreateInstance<MountainCatalogue>());
             catalogue.props = PropModels.Select(p => new MountainCatalogue.Entry { kind = p.kind, models = p.models.Select(Model).Where(m => m != null).ToArray() }).ToArray();
-            catalogue.terrainMaterial = LoadOrMake($"{Folder}/MountainTerrain.mat", () => new Material(Shader.Find("Nature/Terrain/Standard")));
+            catalogue.terrainMaterial = LoadOrMake($"{Folder}/MountainTerrain.mat", () => new Material(RenderPipelineSetup.Find(RenderPipelineSetup.TerrainShader)));
+            catalogue.terrainMaterial.shader = RenderPipelineSetup.Find(RenderPipelineSetup.TerrainShader); // one made before the switch to URP
+            EditorUtility.SetDirty(catalogue.terrainMaterial);
             catalogue.groundPhysics = LoadOrMake($"{Folder}/MountainGround.asset", () => new PhysicsMaterial { dynamicFriction = 0.6f, staticFriction = 0.6f, bounciness = 0f });
             catalogue.layers = new[] // in the order of Rules.Mountain.Surface
             {
