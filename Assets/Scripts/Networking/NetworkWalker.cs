@@ -164,21 +164,21 @@ namespace Downhill.Networking
             if (IsServer) { walker.SetInput(s); return; }
 
             if (s.jumpPressed || s.usePressed) SubmitButtonsRpc(s.jumpPressed, s.usePressed);
-            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ || s.sprint != lastSent.sprint;
+            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ || s.sprint != lastSent.sprint || s.facing != lastSent.facing;
             if (!changed && Time.unscaledTime - lastSendTime < inputResendInterval) return;
-            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ, s.sprint);
+            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ, s.sprint, s.facing);
             lastSent = s;
             lastSendTime = Time.unscaledTime;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
-        void SubmitMoveRpc(ushort sequence, float x, float z, bool sprint)
+        void SubmitMoveRpc(ushort sequence, float x, float z, bool sprint, byte facing)
         {
             // Drop packets older than the newest one seen (with wrap-around).
             if (receivedAny && (short)(sequence - lastReceivedSequence) <= 0) return;
             receivedAny = true;
             lastReceivedSequence = sequence;
-            lastSent = new WalkInputState { moveX = x, moveZ = z, sprint = sprint };
+            lastSent = new WalkInputState { moveX = x, moveZ = z, sprint = sprint, facing = facing };
             walker.SetInput(lastSent);
         }
 

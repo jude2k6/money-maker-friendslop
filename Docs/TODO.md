@@ -222,6 +222,12 @@ Last updated: 2026-12-23
 - [x] Picture quality presets: Low, Medium, High and Steam Deck (`QualityRules`, `GraphicsQuality`; compiles, rules tested, not run yet, placeholder numbers)
 - [ ] Look at each preset in a Linux build: shadows still drawn, trees not popping up in clear weather, the same view in fog on all of them, and the frame rate on a Steam Deck
 - [ ] Check that playing in the editor with a lower preset leaves the files in `Assets/Settings` as they were
+- [x] See-through glass: the import step that clears it was never called with URP (`ModelImportSettings`; compiles, not seen in Unity yet)
+- [ ] After models reimport, look through every windscreen and window from inside and outside, whole and smashed, on all four bodies, in the editor and a Linux build (E)
+- [ ] The same fix switches on glowing lamps, the rocket's flame and batched scenery: check their brightness and the frame rate
+- [x] First person, on C, quote or D-pad down, with a field of view setting (`FirstPerson`, `ViewMath`; compiles, sums and sight lines tested, not run yet, placeholder numbers)
+- [ ] Try first person as driver and passenger in every body, on a roof, on foot and on each ride, as host and client: height, clipping, comfort, your own head hidden but its shadow there, and others still seeing it
+- [ ] In first person, check carrying, prompts and picking things up, the emote wheel, tumbling, teleports, menus, the replay, and getting in and out. Then check that third person is as it was
 
 ## Decisions needed
 

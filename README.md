@@ -47,6 +47,8 @@ The game is host-authoritative. The host simulates every car, including both end
 | On foot | Left stick walks, click it to sprint, right stick looks round, A jumps |
 | Emote on foot | Hold D-pad up, point with the right stick, let go |
 | Horn | Click the right stick |
+| First or third person | D-pad down |
+| Look round while driving in first person | Right stick |
 | As a passenger | Lean with the left stick or D-pad, A to grab the wheel that way, B to get off |
 
 Each player has their own machine: there is no split-screen. Use any gamepad, or either set of keys below.
@@ -70,9 +72,13 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 | On foot | WASD, hold Left Shift to sprint, Space jumps, mouse looks round | Arrow keys, hold Right Alt to sprint, Right Ctrl jumps, mouse looks round |
 | Emote on foot | Hold G, point with the mouse and let go, or press 1-5 | Hold , (comma) and do the same |
 | Horn | H | ; |
+| First or third person | C | ' (quote) |
+| Look round while driving in first person | Mouse | Mouse |
 | As a passenger | A/D to lean, Space to grab the wheel that way, F to get off | Left/right to lean, Right Ctrl to grab the wheel, Enter to get off |
 
 **On foot:** the camera swings back behind you if you don't look round for 3 seconds. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Sprinting has its own button and no limit, and heavy cargo slows it as much as running. On a gamepad, one click lasts until you stop. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can drive any car that nobody is driving. The owner can take theirs back once it is slower than 18 km/h, which puts the borrower out.
+
+**First person:** the view button switches between seeing from behind and through your own eyes, in a car, on a roof, on foot or riding. The game remembers it. It shows you from outside while you emote or tumble. While driving, look round with the mouse or right stick. The view goes back to straight ahead 3 seconds after you stop looking round, and Escape lets the mouse go. The field of view is in **Settings**.
 
 **Riding along:** press the Use button at a car someone is driving to sit beside them, or on the roof if that is free. Your weight counts, so leaning tips the car. From the passenger's seat you can tug the wheel once every five seconds, and slide over to it if there is no driver. Hard hits throw you off the roof. The milk float has no passenger's seat.
 
@@ -92,7 +98,7 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 
 **Winch:** with the winch fitted and no car in reach, the tow button throws a hook at a tree, a boulder or the ground ahead and reels you in. Press it again to let go.
 
-**Settings:** the net menu and the run's screens have picture quality (Low, Medium, High or Steam Deck) and names over teammates.
+**Settings:** the net menu and the run's screens have picture quality (Low, Medium, High or Steam Deck), names over teammates, the view, and the field of view in first person.
 
 **Extra money:** in a run, big jumps, near misses and getting a stranded teammate down the mountain pay a little to you alone. Cargo pays 10% more if a teammate's car stayed close for most of the way.
 

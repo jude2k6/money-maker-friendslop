@@ -196,6 +196,15 @@ namespace Downhill.Animation
             }
         }
 
+        /// <summary>Leaves only the shadow of the head and hat, for a camera that is inside it.</summary>
+        public void HideHead(bool hide)
+        {
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+                if (t.name == "Head")
+                    foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+                        r.shadowCastingMode = hide ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
+        }
+
         /// <summary>Shows one of the model's hats and hides the rest.</summary>
         public static void ShowHat(Transform model, int hat)
         {

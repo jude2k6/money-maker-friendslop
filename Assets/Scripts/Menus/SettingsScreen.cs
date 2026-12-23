@@ -1,4 +1,5 @@
 using System;
+using Downhill.CameraRig;
 using Downhill.Controls;
 using Downhill.Settings;
 using UnityEngine;
@@ -6,12 +7,12 @@ using UnityEngine;
 namespace Downhill.Menus
 {
     /// <summary>
-    /// Picture quality and teammate tags. Opened from the run's screens or the net menu. Works by mouse, keyboard
+    /// Picture quality, teammate tags and the view. Opened from the run's screens or the net menu. Works by mouse, keyboard
     /// or gamepad. Changes take effect at once and are saved.
     /// </summary>
     public class SettingsScreen : MonoBehaviour
     {
-        const float Height = 460f;
+        const float Height = 680f;
 
         static SettingsScreen instance;
 
@@ -81,6 +82,13 @@ namespace Downhill.Menus
             bool tags = GameSettings.TeammateTags;
             gui.Button("tags", tags ? "On" : "Off", () => GameSettings.TeammateTags = !tags, GUILayout.ExpandWidth(false));
             gui.Text("Names and distances over your crew, with a note when one is on foot or in trouble.");
+            gui.Heading("View");
+            bool first = GameSettings.FirstPerson;
+            gui.Tabs(new[] { "Third person", "First person" }, first ? 1 : 0, to => GameSettings.FirstPerson = to == 1);
+            gui.Text($"{DriverControls.ViewHelp()} switches it at any time.");
+            gui.Heading("Field of view in first person");
+            gui.Tabs(Array.ConvertAll(ViewMath.FieldsOfView, f => f.ToString()), ViewMath.NearestField(GameSettings.FirstPersonField),
+                to => GameSettings.FirstPersonField = ViewMath.FieldsOfView[to]);
             gui.EndBody();
             gui.Button("Close", Close, GUILayout.ExpandWidth(false));
         }

@@ -23,9 +23,9 @@ namespace Downhill.Controls
     /// All of it goes through the Input System actions in <see cref="DriverProfile"/>, so every
     /// driving control can be rebound in the Controls screen (F11). Defaults:
     /// <list type="bullet">
-    /// <item>Keyboard: WASD, Space handbrake, E tow, R flip, Q lights, V talk, F get out, H horn; or arrows, Right Ctrl, Right Shift, Backspace, slash, full stop, Enter, semicolon.</item>
+    /// <item>Keyboard: WASD, Space handbrake, E tow, R flip, Q lights, V talk, F get out, H horn, C view; or arrows, Right Ctrl, Right Shift, Backspace, slash, full stop, Enter, semicolon, quote.</item>
     /// <item>Gamepad (Xbox names; PlayStation and Switch pads use the same positions): RT accelerate,
-    /// LT brake then reverse, left stick or D-pad steer, A handbrake, X tow rope, Y flip upright, RB lights, LB talk, B get out, press the right stick for the horn.</item>
+    /// LT brake then reverse, left stick or D-pad steer, A handbrake, X tow rope, Y flip upright, RB lights, LB talk, B get out, press the right stick for the horn, D-pad down for the view.</item>
     /// </list>
     /// </summary>
     public static class DriverControls
@@ -84,7 +84,27 @@ namespace Downhill.Controls
 #endif
         }
 
+        /// <summary>Only looking round, for a driver in first person. Steering is on the other stick.</summary>
+        public static OnFootControls ReadLook(bool useMouse)
+        {
 #if ENABLE_INPUT_SYSTEM
+            if (MenuOpen) return default;
+            return ControlBindings.Driver.ReadLook(CurrentGamepad, useMouse);
+#else
+            return default;
+#endif
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        /// <summary>The button that switches between first and third person.</summary>
+        public static bool ViewPressed => !MenuOpen && ControlBindings.Driver.ViewPressed(CurrentGamepad);
+
+        public static string ViewHelp()
+        {
+            var p = ControlBindings.Driver;
+            return $"{p.Display(p.view, DeviceFamily.Keyboard)} or {p.Display(p.view, DeviceFamily.Gamepad)}";
+        }
+
         /// <summary>The talk button, which also works on foot.</summary>
         public static bool TalkHeld => ControlBindings.Driver.TalkHeld(CurrentGamepad);
 
@@ -146,6 +166,8 @@ namespace Downhill.Controls
         public static string HornHelp() => "";
         public static bool MenuPressed => false;
         public static string MenuHelp() => "";
+        public static bool ViewPressed => false;
+        public static string ViewHelp() => "";
         public static string KeyboardHelp() => "driving needs the Input System package";
         public static string GamepadHelp() => "";
 #endif

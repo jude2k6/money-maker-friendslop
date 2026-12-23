@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Downhill.Cars
 {
     /// <summary>
-    /// Shows a smashed windshield: the glass on the model turns white, and whoever is driving gets cracks across
+    /// Shows a smashed windshield: the glass on the model turns milky, and whoever is driving gets cracks across
     /// part of their view. Follows CarDamageState.windshield, so syncing and repairs need nothing more.
     /// </summary>
     [RequireComponent(typeof(CarController))]
@@ -13,8 +13,8 @@ namespace Downhill.Cars
     {
         [Tooltip("How solid the cracks over the driver's view are. 0 leaves the view clear.")]
         [Range(0f, 1f)] public float viewBlocked = 1f;
-        [Tooltip("Colour of badly smashed glass. Its alpha is how much it hides.")]
-        public Color smashedGlass = new Color(0.88f, 0.92f, 0.95f, 0.85f);
+        [Tooltip("Colour of badly smashed glass. Its alpha is how much it hides, which must leave a driver looking out through it a view.")]
+        public Color smashedGlass = new Color(0.88f, 0.92f, 0.95f, 0.4f);
 
         const int Width = 480, Height = 270;
 
@@ -63,7 +63,9 @@ namespace Downhill.Cars
             float severity = Mathf.Clamp01(car.damage.windshield);
             if (severity < 0.01f || viewBlocked <= 0f || Event.current.type != EventType.Repaint) return;
             if (CrashTheatre.OnScreen != null) return; // another view, which isn't through this glass
-            if (car.Driverless || FollowCamera.Following(car.Body) == null) return;
+            if (car.Driverless) return;
+            var view = FollowCamera.Following(car.Body);
+            if (view == null || view.LooksAside) return;
             if (Mathf.Abs(severity - drawn) > 0.01f) Draw(severity);
             GUI.depth = 100; // behind every panel
             GUI.color = new Color(1f, 1f, 1f, viewBlocked);

@@ -33,8 +33,8 @@ namespace Downhill.EditorTools
         const string GenFolder = "Assets/Generated";
         const string ScenePath = "Assets/Scenes/TowTest.unity";
         const string NetScenePath = "Assets/Scenes/NetTest.unity";
-        const string PrefabPath = "Assets/Prefabs/JunkCar.prefab";
-        const string NetPrefabPath = "Assets/Prefabs/JunkCarNet.prefab";
+        internal const string PrefabPath = "Assets/Prefabs/JunkCar.prefab";
+        internal const string NetPrefabPath = "Assets/Prefabs/JunkCarNet.prefab";
         const string WalkerPath = "Assets/Prefabs/PlayerOnFoot.prefab", NetWalkerPath = "Assets/Prefabs/PlayerOnFootNet.prefab";
 
         // Mountain shape, in metres.
@@ -824,7 +824,7 @@ namespace Downhill.EditorTools
         class Materials
         {
             public readonly Material paint = Mat(CarPaint.MaterialName, new Color(0.75f, 0.15f, 0.12f));
-            public readonly Material glass = Mat("Glass", new Color(0.6f, 0.75f, 0.8f));
+            public readonly Material glass = Mat("Glass", new Color(0.6f, 0.75f, 0.8f), seeThrough: true);
             public readonly Material tire = Mat("Tire", new Color(0.08f, 0.08f, 0.08f));
             public readonly Material rope = Mat("Rope", new Color(0.9f, 0.75f, 0.2f));
             public readonly Material bark = Mat("Bark", new Color(0.35f, 0.24f, 0.15f));
@@ -837,9 +837,10 @@ namespace Downhill.EditorTools
             public readonly PhysicsMaterial player = PhysMat("Player", 0f, 0f, PhysicsMaterialCombine.Minimum);
         }
 
-        static Material Mat(string name, Color color)
+        static Material Mat(string name, Color color, bool seeThrough = false)
         {
             var m = new Material(RenderPipelineSetup.Find(RenderPipelineSetup.LitShader)) { name = name, color = color };
+            if (seeThrough) ModelImportSettings.MakeSeeThrough(m);
             return ReplaceAsset(m, $"{GenFolder}/{name}.mat");
         }
 

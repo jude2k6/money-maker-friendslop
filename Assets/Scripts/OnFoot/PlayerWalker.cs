@@ -204,8 +204,10 @@ namespace Downhill.OnFoot
             }
             Body.linearVelocity = velocity;
 
-            if (wanted.sqrMagnitude > 0.01f)
-                Body.MoveRotation(Quaternion.RotateTowards(Body.rotation, Quaternion.LookRotation(wanted), turnSpeed * dt));
+            // In first person they face the way they look, as that is what they reach for.
+            bool faces = WalkMath.TryFacing(input.facing, out float yaw);
+            if (faces || wanted.sqrMagnitude > 0.01f)
+                Body.MoveRotation(Quaternion.RotateTowards(Body.rotation, faces ? Quaternion.Euler(0f, yaw, 0f) : Quaternion.LookRotation(wanted), turnSpeed * dt));
         }
 
         void OnCollisionEnter(Collision collision)

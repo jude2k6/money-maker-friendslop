@@ -2,6 +2,7 @@ using System.IO;
 using Downhill.Animation;
 using Downhill.Cars;
 using UnityEditor;
+using UnityEditor.AssetImporters;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
@@ -129,7 +130,9 @@ namespace Downhill.EditorTools
     class ModelImportSettings : AssetPostprocessor
     {
         // Raise this when the settings change, or models that are already imported keep the old ones.
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
+        // After URP's own (-980), which picks the shader and makes everything solid.
+        public override int GetPostprocessOrder() => 0;
 
         void OnPreprocessModel()
         {
@@ -144,25 +147,27 @@ namespace Downhill.EditorTools
         }
 
         // Switched on here, though black, so builds keep the glowing version of the shader. See Glow.
-        void OnPostprocessMaterial(Material material)
+        // Not OnPostprocessMaterial, which Unity only calls for the older way of importing materials (ImportStandard).
+        void OnPreprocessMaterialDescription(MaterialDescription description, Material material, AnimationClip[] clips)
         {
             if (!assetPath.StartsWith(Models.Folder + "/")) return;
             if (!material.HasProperty("_BaseColor")) return; // imported before URP was on. RenderPipelineSetup imports it again
+            string name = description.materialName;
             // A mountain has thousands of the same few trees, drawn together in batches. Builds only keep the
             // shader that does this if a material asks for it.
             if (assetPath.StartsWith(Models.Folder + "/Scenery/")) material.enableInstancing = true;
-            if (material.name.StartsWith("Glass")) MakeSeeThrough(material);
-            if (!material.name.StartsWith(Glow.Headlight) && !material.name.StartsWith(Glow.Taillight)) return;
+            if (name.StartsWith("Glass")) MakeSeeThrough(material);
+            if (!name.StartsWith(Glow.Headlight) && !name.StartsWith(Glow.Taillight)) return;
             material.EnableKeyword("_EMISSION");
             material.SetColor("_EmissionColor", Color.black);
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         }
 
         /// <summary>What URP's Lit inspector does when you pick Transparent.</summary>
-        static void MakeSeeThrough(Material material)
+        internal static void MakeSeeThrough(Material material)
         {
             Color c = material.GetColor("_BaseColor");
-            c.a = 0.35f;
+            c.a = 0.2f; // a driver in first person looks out through it
             material.SetColor("_BaseColor", c);
             material.SetOverrideTag("RenderType", "Transparent");
             material.SetFloat("_Surface", 1f);
@@ -174,6 +179,7 @@ namespace Downhill.EditorTools
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.EnableKeyword("_ALPHAPREMULTIPLY_ON");
             material.SetShaderPassEnabled("DepthOnly", false);
+            material.SetShaderPassEnabled("ShadowCaster", false); // or it would be dark behind the glass
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
 

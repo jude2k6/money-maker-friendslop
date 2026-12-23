@@ -1,0 +1,101 @@
+using Downhill.Animation;
+using Downhill.Controls;
+using Downhill.Debugging;
+using Downhill.Settings;
+using UnityEngine;
+
+namespace Downhill.CameraRig
+{
+    /// <summary>
+    /// The view through the player's own eyes. FollowCamera uses it while they drive and LocalWalkerInput for
+    /// everything else, so this holds what the two share: the switch, the lens, the hidden head, and the mouse.
+    /// </summary>
+    public static class FirstPerson
+    {
+        static PlayerAnimator headless;
+        static bool lensOn;
+        static float usualField, usualNear;
+        static int toggled = -1;
+        static bool mouseHeld, mouseFreed;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            headless = null;
+            lensOn = mouseHeld = mouseFreed = false;
+            toggled = -1;
+        }
+
+        /// <summary>Reads the button, and says whether the player wants this view. Call from Update.</summary>
+        public static bool Wanted()
+        {
+            // Both cameras may ask in the frame they change over.
+            if (DriverControls.ViewPressed && toggled != Time.frameCount)
+            {
+                toggled = Time.frameCount;
+                GameSettings.FirstPerson = !GameSettings.FirstPerson;
+            }
+            return GameSettings.FirstPerson;
+        }
+
+        /// <summary>Looks through this player's eyes, whose head is then only drawn as a shadow, or through nobody's with null.</summary>
+        public static void Show(Camera camera, PlayerAnimator who)
+        {
+            if (who != headless)
+            {
+                if (headless != null) headless.HideHead(false);
+                if (who != null) who.HideHead(true);
+                headless = who;
+            }
+            if (camera == null) return;
+            bool on = who != null;
+            if (on && !lensOn) (usualField, usualNear) = (camera.fieldOfView, camera.nearClipPlane);
+            if (on) (camera.fieldOfView, camera.nearClipPlane) = (GameSettings.FirstPersonField, ViewMath.NearClip);
+            else if (lensOn) (camera.fieldOfView, camera.nearClipPlane) = (usualField, usualNear);
+            lensOn = on;
+        }
+
+        /// <summary>Holds the mouse for looking round, unless a menu needs it or Escape has let it go. True while it does.</summary>
+        public static bool HoldMouse()
+        {
+            if (DriverControls.EscapePressed && !DriverControls.MenuOpen) mouseFreed = !mouseFreed;
+            mouseHeld = true;
+            bool hold = !mouseFreed && !DriverControls.MenuOpen && !TuningPanel.IsOpen && Application.isFocused;
+            Cursor.lockState = hold ? CursorLockMode.Locked : CursorLockMode.None;
+            return hold;
+        }
+
+        public static void ReleaseMouse()
+        {
+            if (!mouseHeld) return;
+            mouseHeld = mouseFreed = false;
+            Cursor.lockState = CursorLockMode.None;
+        }
+    }
+
+    /// <summary>The eyes of someone sitting in or on a car. They move and roll with it, less the shake of its suspension.</summary>
+    public sealed class SeatedEyes
+    {
+        const float MostTilt = 4f, MostBounce = 0.04f, Quickness = 7f; // degrees, metres
+        readonly SteadyHeight height = new SteadyHeight();
+        Vector3 up;
+
+        public void Reset()
+        {
+            height.Reset();
+            up = Vector3.zero;
+        }
+
+        /// <param name="lift">Added to the height of the model's eyes over its hips, metres.</param>
+        public void Place(Transform view, Transform car, Vector3 hips, float lift, float yaw, float pitch)
+        {
+            // The turn is the car's own, or the cabin would swim about. Only its nodding and rocking are eased.
+            Vector3 real = car.up;
+            up = up == Vector3.zero ? real : Vector3.Slerp(up, real, 1f - Mathf.Exp(-Quickness * Time.deltaTime));
+            up = Vector3.RotateTowards(real, up, MostTilt * Mathf.Deg2Rad, 0f);
+            Vector3 eyes = hips + car.up * (ViewMath.EyesAboveHips + lift) + car.forward * ViewMath.EyesAhead;
+            eyes.y = height.Tick(eyes.y, MostBounce, Time.deltaTime);
+            view.SetPositionAndRotation(eyes, Quaternion.FromToRotation(real, up) * car.rotation * Quaternion.Euler(pitch, yaw, 0f));
+        }
+    }
+}

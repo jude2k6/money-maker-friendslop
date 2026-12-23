@@ -38,6 +38,8 @@ namespace Downhill.Cars
         public float backLine;
         /// <summary>From the middle of the steering wheel to the driver's hands.</summary>
         public float grip;
+        /// <summary>How much higher than the model's eyes the first person view is, to see the road over the bonnet or under the windscreen's frame.</summary>
+        public float eyeLift;
         /// <summary>There is a seat beside the driver's, just as far from the middle.</summary>
         public bool passengerSeat;
         /// <summary>Panels the model has, which can come loose. The loaners are all in one piece.</summary>
@@ -46,7 +48,7 @@ namespace Downhill.Cars
         /// <summary>The junk car. The only body that comes in other wheelbases, which StretchMap sees to.</summary>
         public static readonly BodyShape Own = new BodyShape
         {
-            model = "JunkCar", axle = 1.3f, frontHitch = 2.05f, rearHitch = -2.05f, seat = -0.1f, backLine = -1.2f, grip = 0.17f, panels = CarPanels.All, passengerSeat = true,
+            model = "JunkCar", axle = 1.3f, frontHitch = 2.05f, rearHitch = -2.05f, seat = -0.1f, backLine = -1.2f, grip = 0.17f, eyeLift = 0.07f, panels = CarPanels.All, passengerSeat = true,
             boxes = new[] { new Box("Body", 0.65f, 0f, 1.8f, 0.7f, 3.9f), new Box("Cabin", 1.32f, -0.3f, 1.6f, 0.7f, 1.9f) },
         };
 
@@ -64,12 +66,12 @@ namespace Downhill.Cars
             },
             new BodyShape
             {
-                model = "GolfCart", axle = 0.9f, frontHitch = 1.5f, rearHitch = -1.5f, seat = -0.3f, backLine = -0.9f, grip = 0.15f, passengerSeat = true,
+                model = "GolfCart", axle = 0.9f, frontHitch = 1.5f, rearHitch = -1.5f, seat = -0.3f, backLine = -0.9f, grip = 0.15f, eyeLift = -0.1f, passengerSeat = true,
                 boxes = new[] { new Box("Body", 0.6f, 0f, 1.3f, 0.6f, 2.8f), new Box("Cabin", 1.5f, -0.2f, 1.3f, 1.24f, 1.4f) },
             },
             new BodyShape
             {
-                model = "Hearse", axle = 1.75f, frontHitch = 2.65f, rearHitch = -2.7f, seat = 0.4f, backLine = -1.9f, grip = 0.14f, passengerSeat = true,
+                model = "Hearse", axle = 1.75f, frontHitch = 2.65f, rearHitch = -2.7f, seat = 0.4f, backLine = -1.9f, grip = 0.14f, eyeLift = 0.07f, passengerSeat = true,
                 boxes = new[] { new Box("Body", 0.65f, -0.04f, 1.8f, 0.7f, 5.1f), new Box("Cabin", 1.36f, -0.75f, 1.6f, 0.76f, 3.3f) },
             },
         };

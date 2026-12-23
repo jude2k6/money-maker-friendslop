@@ -13,6 +13,8 @@ namespace Downhill.OnFoot
         public float moveX, moveZ;
         /// <summary>Held.</summary>
         public bool sprint;
+        /// <summary>Which way to face even when standing still, from WalkMath.PackFacing. 0 is whichever way they go.</summary>
+        public byte facing;
         /// <summary>One-shot.</summary>
         public bool jumpPressed;
         /// <summary>One-shot: get in the car, or pick up, stow or put down cargo. See WalkerHands.</summary>
@@ -31,6 +33,20 @@ namespace Downhill.OnFoot
             x = right * cos + forward * sin;
             z = forward * cos - right * sin;
             Limit(ref x, ref z);
+        }
+
+        /// <summary>A direction to face in one byte, to the nearest 2 degrees, and never 0.</summary>
+        public static byte PackFacing(float yaw)
+        {
+            int step = (int)Math.Round((yaw - 360f * Math.Floor(yaw / 360f)) / 2f);
+            return (byte)(step % 180 + 1);
+        }
+
+        /// <summary>False if there isn't one. Any byte from the network is safe.</summary>
+        public static bool TryFacing(byte packed, out float yaw)
+        {
+            yaw = (packed - 1) * 2f;
+            return packed > 0 && packed <= 180;
         }
 
         /// <summary>Caps a direction at 1 long, and turns nonsense from the network into standing still.</summary>

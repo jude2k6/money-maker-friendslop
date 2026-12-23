@@ -31,6 +31,9 @@ namespace Downhill.Cars
             set { occupied = value; Show(); }
         }
 
+        /// <summary>Where the hips of whoever is driving are, or null if nobody can be seen to.</summary>
+        public Transform Hips => occupied && canSit ? driver.Seat : null;
+
         void Awake()
         {
             car = GetComponent<CarController>();

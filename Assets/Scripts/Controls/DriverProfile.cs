@@ -34,14 +34,14 @@ namespace Downhill.Controls
     {
         /// <summary>Short tag used in the stable binding IDs. Never change it, or saved rebinds stop matching.</summary>
         public string tag;
-        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip, lights, talk, use, sprint, emote, horn;
+        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip, lights, talk, use, sprint, emote, horn, view;
 
         public static readonly KeyboardDefaults Wasd = new KeyboardDefaults
         {
             tag = "wasd", throttle = "<Keyboard>/w", brake = "<Keyboard>/s", steerLeft = "<Keyboard>/a", steerRight = "<Keyboard>/d",
             handbrake = "<Keyboard>/space", tow = "<Keyboard>/e", flip = "<Keyboard>/r",
             lights = "<Keyboard>/q", talk = "<Keyboard>/v", use = "<Keyboard>/f", sprint = "<Keyboard>/leftShift",
-            emote = "<Keyboard>/g", horn = "<Keyboard>/h",
+            emote = "<Keyboard>/g", horn = "<Keyboard>/h", view = "<Keyboard>/c",
         };
 
         public static readonly KeyboardDefaults Arrows = new KeyboardDefaults
@@ -49,7 +49,7 @@ namespace Downhill.Controls
             tag = "arrows", throttle = "<Keyboard>/upArrow", brake = "<Keyboard>/downArrow", steerLeft = "<Keyboard>/leftArrow",
             steerRight = "<Keyboard>/rightArrow", handbrake = "<Keyboard>/rightCtrl", tow = "<Keyboard>/rightShift", flip = "<Keyboard>/backspace",
             lights = "<Keyboard>/slash", talk = "<Keyboard>/period", use = "<Keyboard>/enter", sprint = "<Keyboard>/rightAlt",
-            emote = "<Keyboard>/comma", horn = "<Keyboard>/semicolon",
+            emote = "<Keyboard>/comma", horn = "<Keyboard>/semicolon", view = "<Keyboard>/quote",
         };
     }
 
@@ -88,10 +88,11 @@ namespace Downhill.Controls
             new DriveActionDef("Menu", "Garage, cargo board and crew", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Emote", "Emote on foot (hold and point)", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Horn", "Horn", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("View", "First / third person", required: false, InputActionType.Button, "Button"),
         };
 
         /// <summary>Actions added after people had saved controls, whose default may be a key they gave to something else.</summary>
-        public static readonly string[] AddedLater = { "Emote", "Horn" };
+        public static readonly string[] AddedLater = { "Emote", "Horn", "View" };
 
         public static IEnumerable<ActionRule> Rules
         {
@@ -104,7 +105,7 @@ namespace Downhill.Controls
         public readonly string id;
         public readonly InputActionAsset asset;
         public readonly InputActionMap map;
-        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use, sprint, menu, emote, horn;
+        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use, sprint, menu, emote, horn, view;
 
         /// <summary>True while an interactive rebind on this profile is listening, so reads don't re-enable it.</summary>
         public bool rebinding;
@@ -143,6 +144,7 @@ namespace Downhill.Controls
             menu = Add("Menu");
             emote = Add("Emote");
             horn = Add("Horn");
+            view = Add("View");
 
             foreach (var k in keyboards)
             {
@@ -161,6 +163,7 @@ namespace Downhill.Controls
                 Bind(sprint, kb, k.sprint, KeyboardGroup);
                 Bind(emote, kb, k.emote, KeyboardGroup);
                 Bind(horn, kb, k.horn, KeyboardGroup);
+                Bind(view, kb, k.view, KeyboardGroup);
             }
 
             Bind(menu, "kb", "<Keyboard>/tab", KeyboardGroup); // not driving, so one key does for both sets
@@ -181,6 +184,7 @@ namespace Downhill.Controls
             Bind(menu, "pad", "<Gamepad>/select", GamepadGroup);
             Bind(emote, "pad", "<Gamepad>/dpad/up", GamepadGroup);
             Bind(horn, "pad", "<Gamepad>/rightStickPress", GamepadGroup);
+            Bind(view, "pad", "<Gamepad>/dpad/down", GamepadGroup);
         }
 
         static void Bind(InputAction action, string slot, string path, string group, string processors = null)
@@ -253,6 +257,14 @@ namespace Downhill.Controls
             return menu.WasPressedThisFrame();
         }
 
+        public bool ViewPressed(Gamepad pad)
+        {
+            UseDevices(pad);
+            if (rebinding) return false;
+            if (!asset.enabled) asset.Enable();
+            return view.WasPressedThisFrame();
+        }
+
         public bool TalkHeld(Gamepad pad)
         {
             UseDevices(pad);
@@ -282,22 +294,37 @@ namespace Downhill.Controls
             };
             if (pad != null)
             {
-                Vector2 walk = pad.leftStick.ReadValue(), look = pad.rightStick.ReadValue();
+                Vector2 walk = pad.leftStick.ReadValue();
                 if (walk != Vector2.zero) { s.right = walk.x; s.forward = walk.y; } // the deadzone is already taken off
-                s.stickX = look.x;
-                s.stickY = look.y;
             }
             // Holding the stick in while steering with it is awkward, so on a gamepad one click lasts until they stop.
             if (sprint.WasPressedThisFrame() && sprint.activeControl?.device is Gamepad) padSprint = true;
             if (s.right * s.right + s.forward * s.forward < 0.04f) padSprint = false;
             s.sprint = padSprint || sprint.IsPressed();
-            if (useMouse && Mouse.current != null)
-            {
-                Vector2 moved = Mouse.current.delta.ReadValue();
-                s.lookX = moved.x;
-                s.lookY = moved.y;
-            }
+            Look(pad, useMouse, ref s);
             return s;
+        }
+
+        /// <summary>The mouse and the right stick, and nothing that steers.</summary>
+        public OnFootControls ReadLook(Gamepad pad, bool useMouse)
+        {
+            var s = new OnFootControls();
+            if (!rebinding) Look(pad, useMouse, ref s);
+            return s;
+        }
+
+        static void Look(Gamepad pad, bool useMouse, ref OnFootControls s)
+        {
+            if (pad != null)
+            {
+                Vector2 look = pad.rightStick.ReadValue();
+                s.stickX = look.x;
+                s.stickY = look.y;
+            }
+            if (!useMouse || Mouse.current == null) return;
+            Vector2 moved = Mouse.current.delta.ReadValue();
+            s.lookX = moved.x;
+            s.lookY = moved.y;
         }
 
         public static DeviceFamily FamilyOf(InputBinding b) =>
@@ -382,7 +409,7 @@ namespace Downhill.Controls
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
             $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright, " +
-            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot";
+            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot, {Display(view, family)} first or third person";
     }
 }
 #endif

@@ -8,6 +8,7 @@ A co-op friendslop driving game: a cheap delivery crew hauls cargo down deadly m
 
 - **Genre:** co-op physics party game (friendslop), with light rivalry between teammates
 - **Players:** 2–4 online, one per machine (no split-screen), CB radio in cars and proximity voice on foot
+- **View:** third person, or first person at the press of a button, in cars and on foot
 - **Session:** two modes, Season and Endless (see Modes)
 - **Working title:** TBD
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Downhill.Cars;
+using Downhill.Rules.Garage;
 using Downhill.Rules.Mountain;
 using Downhill.World;
 using UnityEditor;
@@ -61,9 +62,11 @@ namespace Downhill.EditorTools.Checks
                 float alpha = m.GetColor("_BaseColor").a;
                 if (m.renderQueue < (int)RenderQueue.Transparent || m.GetFloat("_Surface") != 1f || m.GetFloat("_ZWrite") != 0f || !m.IsKeywordEnabled(Transparent) || !m.IsKeywordEnabled(Premultiplied)
                     || m.GetFloat("_DstBlend") != (float)BlendMode.OneMinusSrcAlpha) solid.Add(Name(m) + " is set up as solid");
+                else if (m.GetShaderPassEnabled("ShadowCaster")) solid.Add(Name(m) + " casts a solid shadow, so it is dark behind it");
                 else if (alpha < 0.05f || alpha > 0.9f) solid.Add($"{Name(m)} is {alpha:P0} solid");
             }
-            report.Judge("Glass is set up to be see-through", glass.Count, solid, Reimport);
+            report.Judge("Glass is set up to be see-through", glass.Count, solid, Reimport + ". For ones in Assets/Generated, " + CheckFiles.BuildScenes);
+            Windscreens(report);
 
             var lamps = models.Where(m => m.name.StartsWith(Glow.Headlight) || m.name.StartsWith(Glow.Taillight)).ToList();
             report.Judge("Lamp lenses are set up to glow", lamps.Count,
@@ -80,6 +83,50 @@ namespace Downhill.EditorTools.Checks
             if (PlayerSettings.colorSpace != ColorSpace.Linear) wrong.Add("colours aren't linear, so they come out too dark");
             if (GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset urp) wrong.AddRange(RendererProblems(urp));
             report.Judge("URP is on, in linear colour, with Forward+ for all the headlights", 1, wrong, "See RenderPipelineSetup, Assets/Settings and Project Settings > Quality");
+        }
+
+        /// <summary>The pane itself: there on every body, drawn on both sides, still glass on the built cars, and never a white-out.</summary>
+        static void Windscreens(CheckReport report)
+        {
+            var bodies = Enum.GetValues(typeof(LoanerBody)).Cast<LoanerBody>().Select(BodyShape.Of).Prepend(BodyShape.Own).ToList();
+            var wrong = new List<string>();
+            foreach (var body in bodies)
+            {
+                var root = AssetDatabase.LoadAssetAtPath<GameObject>($"{Models.Folder}/Vehicles/{body.model}.fbx");
+                if (root == null) { wrong.Add($"there is no {body.model}"); continue; }
+                if (PaneProblem(root) is string problem) wrong.Add($"{body.model}'s {problem}");
+            }
+            foreach (string path in new[] { TowTestSceneBuilder.PrefabPath, TowTestSceneBuilder.NetPrefabPath })
+            {
+                var car = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (car == null) continue; // CheckFiles says so
+                string name = Path.GetFileNameWithoutExtension(path);
+                int panes = car.GetComponentsInChildren<Renderer>(true).Count(r => r.name == "Windshield" && r.sharedMaterials.Any(IsClear));
+                if (panes != bodies.Count) wrong.Add($"{name} has {panes} clear windscreens, not {bodies.Count}");
+                if (car.TryGetComponent(out Windshield smashed) && smashed.smashedGlass.a > 0.5f) wrong.Add($"{name}'s smashed glass is {smashed.smashedGlass.a:P0} solid, too much to drive behind");
+            }
+            report.Judge("Every windscreen is clear from inside and out, even smashed", bodies.Count, wrong, Reimport + ", then " + CheckFiles.BuildScenes);
+        }
+
+        static bool IsClear(Material m) => m != null && m.name.StartsWith("Glass") && m.renderQueue >= (int)RenderQueue.Transparent && m.IsKeywordEnabled(Transparent);
+
+        static string PaneProblem(GameObject root)
+        {
+            var pane = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.name == "Windshield");
+            if (pane == null || pane.sharedMesh == null || !pane.TryGetComponent(out Renderer look)) return "windscreen is missing";
+            int glass = Array.FindIndex(look.sharedMaterials, IsClear);
+            if (glass < 0 || glass >= pane.sharedMesh.subMeshCount) return "windscreen isn't clear";
+            if (!pane.sharedMesh.isReadable) return "windscreen can't be read";
+            var corners = pane.sharedMesh.vertices;
+            var order = pane.sharedMesh.GetTriangles(glass);
+            bool ahead = false, behind = false;
+            for (int i = 0; i + 2 < order.Length; i += 3)
+            {
+                Vector3 way = pane.transform.TransformDirection(Vector3.Cross(corners[order[i + 1]] - corners[order[i]], corners[order[i + 2]] - corners[order[i]]).normalized);
+                ahead |= way.z > 0.2f;
+                behind |= way.z < -0.2f;
+            }
+            return ahead && behind ? null : "windscreen can only be seen from " + (ahead ? "outside" : "inside");
         }
 
         static IEnumerable<string> RendererProblems(UniversalRenderPipelineAsset urp)

@@ -141,6 +141,14 @@ Sources:
 - **Grabbing the wheel** adds to the driver's steering for a moment (`CarController.SteerNudge`). The host times it, so pressing faster does nothing.
 - `CarController.Driverless` makes a car ignore all driver input. It is the one place that is checked.
 
+## First person
+
+- **Two cameras' worth of code, one camera.** `FollowCamera` looks out while the player drives and `LocalWalkerInput` the rest of the time. `FirstPerson` holds what they share. The choice and field of view are in `GameSettings`.
+- **Only this machine knows.** The head is switched to shadows only on this machine's copy of the player. The replay makes its own copies, so it shows heads.
+- **In a car the eyes are fixed to the seat**, not the animated head. The view turns with the car exactly, and its nodding and bouncing are eased within 4 degrees and 4 cm (`SeatedEyes`, `SteadyHeight`). `BodyShape.eyeLift` raises or lowers them so the road shows. `ViewTests` checks that against the model files.
+- **On foot the body faces where they look**, sent to the host as one byte (`WalkInputState.facing`), because reaching for things goes by which way the body faces. In third person it is 0 and nothing changes.
+- The view rises to see over tall cargo they carry.
+
 ## Cargo in the world
 
 - **Held cargo isn't parented to its holder.** Netcode only lets a network object be the child of another network object, and a Rigidbody under a Rigidbody misbehaves. Instead its own collider and physics go off and every machine places it on its own copy of the holder each frame. That also hides lag between the two.
@@ -228,6 +236,8 @@ Sources:
 
 - **Set up by code.** `RenderPipelineSetup` runs when the editor loads. If URP isn't the active pipeline it makes `Assets/Settings/URP.asset` and `URP_Renderer.asset`, assigns them and imports the models again. After that it does nothing, so the settings can be edited in the inspector.
 - **Models must be imported while URP is active**, because that is when they get their shader. If models are pink, reimport `Assets/Art/Models`.
+- **Materials are changed in `OnPreprocessMaterialDescription`**, after URP's own. Unity only calls `OnPostprocessMaterial` for the older `ImportStandard` mode, so from the move to URP until 2026-12-23 glass came out solid, lamps couldn't glow and scenery wasn't batched.
+- **Glass** is a thin box, so it is drawn from both sides. It casts no shadow, and smashed glass only changes its colour, up to 40% solid.
 - **Linear colour**, because the Blender palette is exported as linear values. In gamma they come out too dark.
 - **Forward+**, because plain Forward limits the lamps on each object, and four cars have eight headlights shining on the same terrain.
 - **Lamps fade with the square of the distance** in URP, so their intensities are much higher than they were (headlights 120, campfire 4). These are estimates.
