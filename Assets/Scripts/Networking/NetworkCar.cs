@@ -315,7 +315,7 @@ namespace Downhill.Networking
         }
 
         /// <summary>The car this player is driving, or null while they are on foot.</summary>
-        CarController Driven => boarding == null ? car : boarding.Driving != null ? boarding.Driving.Car : null;
+        public CarController Driven => boarding == null ? car : boarding.Driving != null ? boarding.Driving.Car : null;
 
         /// <summary>Has the camera watch the car we are driving. On foot it stays, and LocalWalkerInput borrows it.</summary>
         void FollowDriven()
@@ -494,19 +494,21 @@ namespace Downhill.Networking
         void HearVoiceRpc(ushort sequence, byte route, bool onCb, byte[] packet, RpcParams rpc)
         {
             if (radio == null) return;
+            float gain = NetworkRun.VoiceGain(OwnerClientId); // muted or turned down on this machine
+            if (gain <= 0f) return;
             if (route == (byte)VoiceRoute.Radio)
             {
-                radio.Receive(OwnerClientId, sequence, packet);
+                radio.Receive(OwnerClientId, sequence, packet, gain);
                 return;
             }
             lastNearby = Time.unscaledTime;
             PlaceVoice();
-            ProximitySpeaker.Instance.mixer.Push(OwnerClientId, sequence, packet);
+            ProximitySpeaker.Instance.mixer.Push(OwnerClientId, sequence, packet, gain);
             radio.Overhear(onCb);
         }
 
         /// <summary>This player's mouth: theirs on foot, or else the seat of the car they are in.</summary>
-        Vector3 VoicePoint
+        public Vector3 VoicePoint
         {
             get
             {

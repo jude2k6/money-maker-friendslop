@@ -17,6 +17,7 @@ namespace UnityEngine.Rendering.Universal
         public float shadowDistance { get; set; }
         public int shadowCascadeCount { get; set; }
         public int msaaSampleCount { get; set; }
+        public float renderScale { get; set; }
         protected override RenderPipeline CreatePipeline() => null;
     }
 }

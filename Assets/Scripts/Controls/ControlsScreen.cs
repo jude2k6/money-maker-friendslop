@@ -59,6 +59,7 @@ namespace Downhill.Controls
         void Open()
         {
             PaintScreen.Close(); // one at a time
+            SettingsScreen.Close();
             visible = true;
             gui.Reset();
             gate.Shut();

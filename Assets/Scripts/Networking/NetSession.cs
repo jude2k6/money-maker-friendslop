@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using Downhill.Cars;
 using Downhill.Debugging;
+using Downhill.Menus;
 using Downhill.Rules.Run;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -147,6 +148,12 @@ namespace Downhill.Networking
             // Anything but a sensible token is a stranger, who can't get a seat back later.
             byte[] payload = request.Payload;
             string token = payload != null && payload.Length > 0 && payload.Length <= 64 ? Encoding.UTF8.GetString(payload) : Guid.NewGuid().ToString("N");
+            if (roster.Banned(token))
+            {
+                response.Approved = false;
+                response.Reason = PlayerRoster.Removed;
+                return;
+            }
             if (run != null && run.Run != null && !run.Run.HasRoomFor(roster.IdFor(token)))
             {
                 response.Approved = false;
@@ -252,6 +259,7 @@ namespace Downhill.Networking
 #if ENABLE_INPUT_SYSTEM
                 if (GUILayout.Button("Controls")) Downhill.Controls.ControlsScreen.Toggle();
 #endif
+                if (GUILayout.Button("Settings")) SettingsScreen.Toggle();
                 GUILayout.EndHorizontal();
             }
             else
@@ -261,6 +269,7 @@ namespace Downhill.Networking
                 GUILayout.Label($"{role}  players {net.ConnectedClientsIds.Count}/{MaxPlayers}{rtt}");
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Leave")) Leave();
+                if (GUILayout.Button("Settings")) SettingsScreen.Toggle();
                 var panel = FindAnyObjectByType<RunPanel>();
                 if (panel != null && GUILayout.Button("Run")) panel.visible = !panel.visible;
                 GUILayout.EndHorizontal();

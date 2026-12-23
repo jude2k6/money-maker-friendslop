@@ -99,6 +99,7 @@ namespace Downhill.Menus
 
         void OnPhase(RunPhase phase)
         {
+            RecordDaily(phase);
             if (phase == RunPhase.Garage) payoutUnread = true; // the only way there mid-run is from the quota check
             replayUntil = phase == RunPhase.Won || phase == RunPhase.Fired ? Time.unscaledTime + ReplayWait : 0f;
             if (phase == RunPhase.Driving) SetOpen(false);
@@ -123,6 +124,7 @@ namespace Downhill.Menus
             open = on;
             answer = default;
             sure = false;
+            kickAsking = PlayerRoster.Nobody;
             if (!on) pickingMode = false;
             shown = Current;
             tab = 0;
@@ -131,9 +133,9 @@ namespace Downhill.Menus
 
         /// <summary>The Controls or paint screen is over ours, and has the controls.</summary>
 #if ENABLE_INPUT_SYSTEM
-        static bool Covered => ControlsScreen.IsOpen || PaintScreen.IsOpen;
+        static bool Covered => ControlsScreen.IsOpen || PaintScreen.IsOpen || SettingsScreen.IsOpen;
 #else
-        static bool Covered => PaintScreen.IsOpen;
+        static bool Covered => PaintScreen.IsOpen || SettingsScreen.IsOpen;
 #endif
 
         void Update()
@@ -165,6 +167,7 @@ namespace Downhill.Menus
             shown = Current;
             tab = 0;
             sure = false;
+            kickAsking = PlayerRoster.Nobody;
             gui.Reset(PopUpDeafSeconds);
         }
 
@@ -230,7 +233,7 @@ namespace Downhill.Menus
                 case Page.Payout: return "Payday";
                 case Page.Camp: return State.stop == 0 ? "The start line" : $"Camp {State.stop}";
                 case Page.Quota: return "Quota check";
-                case Page.Over: return State.phase == RunPhase.Won ? "Season complete!" : "You're fired!";
+                case Page.Over: return State.phase != RunPhase.Won ? "You're fired!" : State.mode == RunMode.Daily ? "Mountain of the day done!" : "Season complete!";
                 default: return $"On the way to {RunText.Stop(State.stop)}";
             }
         }
@@ -247,6 +250,7 @@ namespace Downhill.Menus
 #if ENABLE_INPUT_SYSTEM
             gui.Button("Controls", ControlsScreen.Toggle, GUILayout.ExpandWidth(false));
 #endif
+            gui.Button("Settings", SettingsScreen.Toggle, GUILayout.ExpandWidth(false));
             gui.Button("Close", () => SetOpen(false), GUILayout.ExpandWidth(false));
             GUILayout.EndHorizontal();
         }

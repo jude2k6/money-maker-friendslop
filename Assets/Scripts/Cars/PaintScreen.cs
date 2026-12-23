@@ -57,6 +57,7 @@ namespace Downhill.Cars
 #if ENABLE_INPUT_SYSTEM
             if (on && ControlsScreen.IsOpen) ControlsScreen.Toggle(); // one at a time
 #endif
+            if (on) SettingsScreen.Close();
             visible = on;
             DriverControls.SetMenuOpen(this, on);
             gui.Reset();

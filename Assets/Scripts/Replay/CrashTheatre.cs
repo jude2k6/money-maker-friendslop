@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Downhill.Cars;
 using Downhill.Rules.Mountain;
+using Downhill.Settings;
 using Downhill.World;
 using UnityEngine;
 
@@ -34,7 +35,8 @@ namespace Downhill.Replay
         CrashClip clip;
         ReplayConfig config;
         ReplayGround ground;
-        Camera view;
+        Camera view, rested;
+        int restedDraws; // the rested camera's culling mask
         float building, watched, angle, lastFrame;
         Vector3 lookAt;
 
@@ -53,6 +55,8 @@ namespace Downhill.Replay
         void OnDisable()
         {
             if (OnScreen == this) OnScreen = null;
+            if (rested != null) rested.cullingMask = restedDraws;
+            rested = null;
         }
 
         void OnDestroy()
@@ -108,6 +112,14 @@ namespace Downhill.Replay
             view.fieldOfView = 50f;
             view.depth = (usual != null ? usual.depth : 0f) + 10f; // drawn over it
             view.transform.SetParent(transform, false);
+            GraphicsQuality.Cull(view);
+            // This one covers it, so drawing both is wasted work.
+            if (usual != null && GraphicsQuality.Look.restMainCamera)
+            {
+                rested = usual;
+                restedDraws = usual.cullingMask;
+                usual.cullingMask = 0;
+            }
             lastFrame = 0f;
             PoseAll(0f, snap: true);
             Playing = true;
