@@ -158,6 +158,14 @@ namespace Downhill.Rules.Mountain
             return new GradeProfile(z, grade);
         }
 
+        /// <summary>What Build would give this mountain, without the work of building it.</summary>
+        public static MountainModifiers ModifiersFor(ulong seed, int mountainNumber, MountainConfig config = null)
+        {
+            config = config ?? new MountainConfig();
+            ulong mountainSeed = SeededRandom.Stream(seed, mountainNumber).NextULong();
+            return RollModifiers(SeededRandom.Stream(mountainSeed, ModifierStream), config, config.Difficulty(mountainNumber));
+        }
+
         static MountainModifiers RollModifiers(SeededRandom rng, MountainConfig config, double difficulty)
         {
             var left = new List<MountainModifiers>

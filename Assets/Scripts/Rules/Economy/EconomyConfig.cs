@@ -49,7 +49,7 @@ namespace Downhill.Rules.Economy
         public int Quota(int mountain) =>
             (int)Math.Min(int.MaxValue, firstQuota + (long)quotaRisePerMountain * mountain);
 
-        public float CampSeconds(RunMode mode, int mountain) => mode == RunMode.Season
+        public float CampSeconds(RunMode mode, int mountain) => mode != RunMode.Endless
             ? seasonCampSeconds
             : Math.Max(endlessMinCampSeconds, endlessCampSeconds - endlessCampSecondsLostPerMountain * mountain);
 

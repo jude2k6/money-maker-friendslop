@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
+using Downhill.Rules.Mountain;
 
 namespace Downhill.Rules.Run
 {
@@ -87,6 +89,28 @@ namespace Downhill.Rules.Run
                 case RepairPart.Door: return "Doors and panels";
                 case RepairPart.Totalled: return "Getting a wreck running";
                 default: throw new ArgumentOutOfRangeException(nameof(part));
+            }
+        }
+
+        /// <summary>A mountain's modifiers, named.</summary>
+        public static string Modifiers(MountainModifiers modifiers)
+        {
+            var names = new List<string>();
+            foreach (MountainModifiers m in Enum.GetValues(typeof(MountainModifiers)))
+                if (m != MountainModifiers.None && (modifiers & m) != 0) names.Add(Modifier(m));
+            return names.Count == 0 ? "nothing special" : string.Join(", ", names);
+        }
+
+        static string Modifier(MountainModifiers modifier)
+        {
+            switch (modifier)
+            {
+                case MountainModifiers.Fog: return "fog";
+                case MountainModifiers.Ice: return "ice";
+                case MountainModifiers.Night: return "night";
+                case MountainModifiers.Rockslides: return "rockslides";
+                case MountainModifiers.LoggingTruck: return "a logging truck";
+                default: throw new ArgumentOutOfRangeException(nameof(modifier));
             }
         }
 
