@@ -474,7 +474,7 @@ static class TeamRunTests
             {
                 int id = random.Next(5), other = random.Next(5);
                 bool had = run.garages.TryGetValue(id, out var g) && g.hasLoaner;
-                switch (random.Next(14))
+                switch (random.Next(15))
                 {
                     case 0: run.TryStartMountain(DriveTimes); break;
                     case 1: run.TryLeaveCamp(); break;
@@ -491,6 +491,15 @@ static class TeamRunTests
                     case 10: if (g != null) (run.DamageInWorld(id).axleBend, run.DamageInWorld(id).tornPanels) = (0.8f, 1); break;
                     case 11: if (g != null) { run.TryStrip(id, other); run.TryFitSpare(id); } break;
                     case 12: if (run.state.cargo.Count > 0) run.TrySetCarriers(run.state.cargo[0].id, id, other - 1); break;
+                    case 13:
+                        foreach (var item in run.state.cargo)
+                        {
+                            item.condition = (float)random.NextDouble();
+                            if (item.IsCarriedBy(id) && random.Next(2) == 0) { run.state.TryDeliver(id, item.id); break; }
+                            run.state.TryBolt(item.id);
+                            if (random.Next(2) == 0) run.state.TryCatch(other, item.id);
+                        }
+                        break;
                     default:
                         var kind = (RunRequestKind)random.Next(13);
                         if (run.state.phase == RunPhase.Garage && random.Next(2) == 0) kind = RunRequestKind.Repair; // or loaners rarely go back

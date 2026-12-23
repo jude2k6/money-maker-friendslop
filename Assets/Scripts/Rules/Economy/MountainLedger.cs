@@ -9,7 +9,10 @@ namespace Downhill.Rules.Economy
     {
         public int cargoId;
         public int playerId;
+        /// <summary>Escort pay included.</summary>
         public int amount;
+        /// <summary>How much of the amount is escort pay.</summary>
+        public int escort;
     }
 
     [Serializable]
@@ -25,6 +28,8 @@ namespace Downhill.Rules.Economy
     public class Settlement
     {
         public int cargoTotal;
+        /// <summary>The part of cargoTotal that is escort pay.</summary>
+        public int escortPay;
         public int timeBonus;
         public bool fullCrew;
         public int chippedIn;
@@ -49,16 +54,20 @@ namespace Downhill.Rules.Economy
         public int chippedIn;
 
         /// <summary>Credits a delivery. A two-car item is split evenly, with an odd dollar going to the carrier.</summary>
-        public void RecordDelivery(CargoItem item)
+        /// <param name="escort">Escort pay on top, split the same way.</param>
+        public void RecordDelivery(CargoItem item, int escort = 0)
         {
-            int payout = item.Payout;
-            int partnerCut = item.partnerId == CargoItem.Nobody ? 0 : payout / 2;
-            deliveries.Add(new Delivery { cargoId = item.id, playerId = item.carrierId, amount = payout - partnerCut });
-            if (item.partnerId != CargoItem.Nobody)
-                deliveries.Add(new Delivery { cargoId = item.id, playerId = item.partnerId, amount = partnerCut });
+            int payout = item.Payout + escort;
+            bool shared = item.partnerId != CargoItem.Nobody;
+            int partnerCut = shared ? payout / 2 : 0, partnerEscort = shared ? escort / 2 : 0;
+            deliveries.Add(new Delivery { cargoId = item.id, playerId = item.carrierId, amount = payout - partnerCut, escort = escort - partnerEscort });
+            if (shared)
+                deliveries.Add(new Delivery { cargoId = item.id, playerId = item.partnerId, amount = partnerCut, escort = partnerEscort });
         }
 
         public int DeliveredBy(int playerId) => Clamp(deliveries.Where(d => d.playerId == playerId).Sum(d => (long)d.amount));
+
+        public int EscortTotal => Clamp(deliveries.Sum(d => (long)d.escort));
 
         public int CargoTotal => Clamp(deliveries.Sum(d => (long)d.amount));
 
@@ -83,6 +92,7 @@ namespace Downhill.Rules.Economy
             var result = new Settlement
             {
                 cargoTotal = CargoTotal,
+                escortPay = EscortTotal,
                 timeBonus = timeBonus,
                 fullCrew = fullCrew,
                 chippedIn = chippedIn,

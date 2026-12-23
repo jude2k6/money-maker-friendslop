@@ -16,8 +16,10 @@ namespace Downhill.Rules.Economy
         public readonly bool longHaul;
         /// <summary>Too big for one car: strapped between two, and both drivers share the credit.</summary>
         public readonly bool twoCar;
+        /// <summary>An animal in a crate. If the crate breaks, it runs off.</summary>
+        public readonly bool live;
 
-        public CargoType(string id, string name, int value, float fragility, float weightKg, bool longHaul = false, bool twoCar = false)
+        public CargoType(string id, string name, int value, float fragility, float weightKg, bool longHaul = false, bool twoCar = false, bool live = false)
         {
             this.id = id;
             this.name = name;
@@ -26,6 +28,7 @@ namespace Downhill.Rules.Economy
             this.weightKg = weightKg;
             this.longHaul = longHaul;
             this.twoCar = twoCar;
+            this.live = live;
         }
     }
 
@@ -42,6 +45,7 @@ namespace Downhill.Rules.Economy
             new CargoType("sofa", "Sofa", 450, 0.6f, 90f, twoCar: true),
             new CargoType("piano", "Piano", 480, 0.7f, 250f, longHaul: true),
             new CargoType("wedding_cake", "Wedding cake", 550, 1.5f, 30f, longHaul: true),
+            new CargoType("pig", "Crated pig", 300, 0.6f, 80f, live: true),
         };
 
         public static CargoType Get(string id)
@@ -68,12 +72,27 @@ namespace Downhill.Rules.Economy
         public int carrierId = Nobody;
         /// <summary>The second driver of a two-car item.</summary>
         public int partnerId = Nobody;
+        /// <summary>Live cargo whose crate has broken. It stays that way once caught, and can't break out twice.</summary>
+        public bool uncrated;
+        /// <summary>Live cargo running about loose. Nobody can carry it or hand it in until it is caught.</summary>
+        public bool onTheRun;
+        /// <summary>What is paid of its worth: less for a runaway that had to be caught.</summary>
+        public int payPercent = 100;
+        /// <summary>Time on the road since it was taken, and how much of it a teammate was near its carrier. Only the host counts.</summary>
+        public float roadSeconds, escortSeconds;
 
         public CargoType Type => CargoCatalogue.Get(typeId);
         // Rounded, because 0.7f is slightly under 0.7 and $200 at 70% must pay $140.
-        public int Payout => (int)Math.Round((double)value * condition, MidpointRounding.AwayFromZero);
+        public int Payout => (int)Math.Round((double)value * condition * (payPercent / 100.0), MidpointRounding.AwayFromZero);
 
         public bool IsCarriedBy(int playerId) => playerId != Nobody && (carrierId == playerId || partnerId == playerId);
+
+        /// <summary>Share of the way so far, 0 to 1, that it was escorted.</summary>
+        public float EscortShare => roadSeconds > 0f ? Math.Min(1f, escortSeconds / roadSeconds) : 0f;
+
+        /// <summary>What escort pay adds to it if it is handed in now.</summary>
+        public int EscortPay(EconomyConfig config) => roadSeconds > 0f && EscortShare * 100f >= config.escortSharePercent
+            ? (int)Math.Round((double)Payout * config.escortPercent / 100, MidpointRounding.AwayFromZero) : 0;
 
         /// <summary>Severity 0 is no hit and 1 is a hard crash. It can go above 1.</summary>
         public void ApplyImpact(float severity)

@@ -113,6 +113,40 @@ namespace Downhill.Rules.Economy
             if (phase == RunPhase.Driving || (phase == RunPhase.AtCamp && stop > 0)) stageSeconds += seconds;
         }
 
+        /// <summary>
+        /// Counts how long each item on the road has had an escort: a teammate, on the road too and not carrying it
+        /// themselves, close to its carrier. An item nobody carries is still on its way, without one.
+        /// </summary>
+        /// <param name="metresBetween">How far apart two players are.</param>
+        public void TickEscorts(float seconds, Func<int, int, float> metresBetween)
+        {
+            if (phase != RunPhase.Driving || !(seconds > 0f)) return;
+            foreach (var item in cargo)
+            {
+                var carrier = FindPlayer(item.carrierId);
+                if (carrier != null && carrier.arrived) continue; // it is there
+                item.roadSeconds += seconds;
+                if (carrier != null && EscortOf(item, metresBetween) != CargoItem.Nobody) item.escortSeconds += seconds;
+            }
+        }
+
+        /// <summary>The nearest teammate who counts as this item's escort right now, or Nobody.</summary>
+        public int EscortOf(CargoItem item, Func<int, int, float> metresBetween)
+        {
+            int nearest = CargoItem.Nobody;
+            float best = config.escortMetres;
+            if (item.carrierId == CargoItem.Nobody) return nearest;
+            foreach (var p in players)
+            {
+                if (!p.connected || p.arrived || item.IsCarriedBy(p.id)) continue;
+                float metres = metresBetween(item.carrierId, p.id);
+                if (!(metres <= best)) continue;
+                best = metres;
+                nearest = p.id;
+            }
+            return nearest;
+        }
+
         // ---- Joining and leaving
 
         /// <summary>Brings back a dropped player at any time. New players can only join at the garage.</summary>
@@ -280,7 +314,7 @@ namespace Downhill.Rules.Economy
         {
             var player = PlayerOnMountain(playerId);
             var item = FindCargo(cargoId);
-            if (player == null || item == null || item.carrierId != CargoItem.Nobody) return false;
+            if (player == null || item == null || item.carrierId != CargoItem.Nobody || item.onTheRun) return false;
             if (player.ride == Ride.OnFoot && (item.Type.twoCar || cargo.Any(c => c.IsCarriedBy(playerId)))) return false;
             item.carrierId = playerId;
             return true;
@@ -307,6 +341,33 @@ namespace Downhill.Rules.Economy
         }
 
         /// <summary>
+        /// The crate of live cargo gives way, once it is battered enough: whoever had it has it no longer, and it runs.
+        /// The crate took the blow, so the animal is in the state the crate was about to break at.
+        /// </summary>
+        public bool TryBolt(int cargoId)
+        {
+            var item = FindCargo(cargoId);
+            if (item == null || !item.Type.live || item.uncrated || item.condition > config.crateBreaksAt) return false;
+            if (phase != RunPhase.Driving && phase != RunPhase.AtCamp && phase != RunPhase.QuotaCheck) return false;
+            Drop(item);
+            item.uncrated = item.onTheRun = true;
+            item.condition = config.crateBreaksAt;
+            item.payPercent = config.caughtPercent;
+            return true;
+        }
+
+        /// <summary>Someone has caught a runaway and carries it, as they would anything loose. It pays less than it would have.</summary>
+        public bool TryCatch(int playerId, int cargoId)
+        {
+            var item = FindCargo(cargoId);
+            if (item == null || !item.onTheRun) return false;
+            item.onTheRun = false;
+            if (TryPickUp(playerId, cargoId)) return true;
+            item.onTheRun = true;
+            return false;
+        }
+
+        /// <summary>
         /// Hands in cargo at the stop it is bound for. Anywhere else it pays nothing and stays with its carrier. A
         /// two-car item has to still be on both cars.
         /// </summary>
@@ -315,7 +376,7 @@ namespace Downhill.Rules.Economy
             var item = FindCargo(cargoId);
             if (PlayerAtStop(playerId) == null || item == null || !item.IsCarriedBy(playerId) || item.destinationStop != stop) return false;
             if (item.Type.twoCar && item.partnerId == CargoItem.Nobody) return false;
-            ledger.RecordDelivery(item);
+            ledger.RecordDelivery(item, item.EscortPay(config));
             cargo.Remove(item);
             return true;
         }

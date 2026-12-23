@@ -35,6 +35,19 @@ namespace Downhill.Rules.Economy
         /// <summary>Added to long-haul value for each stage travelled after the first.</summary>
         public int longHaulPercentPerExtraStage = 25;
 
+        // Escort pay: extra for cargo whose carrier had a teammate close by for most of the way
+        public int escortPercent = 10;
+        /// <summary>How close the teammate has to be, metres.</summary>
+        public float escortMetres = 60f;
+        /// <summary>Share of the drive they have to be that close for.</summary>
+        public int escortSharePercent = 60;
+
+        // Live cargo
+        /// <summary>A crate this battered breaks, and what was in it runs off.</summary>
+        public float crateBreaksAt = 0.5f;
+        /// <summary>What a runaway still pays once it has been caught, on top of the condition it is in.</summary>
+        public int caughtPercent = 70;
+
         // Clocks from the team setting off, as multiples of the time each stage takes at an average speed
         public float parPerDriveSecond = 1f;
         public float stormPerDriveSecond = 1.375f;

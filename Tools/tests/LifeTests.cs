@@ -292,7 +292,9 @@ static class LifeTests
 
     static void Sounds()
     {
-        foreach (var (name, s) in new[] { ("horn", LifeSounds.Horn()), ("rumble", LifeSounds.Rumble()) })
+        foreach (var (name, s) in new[] { ("horn", LifeSounds.Horn()), ("rumble", LifeSounds.Rumble()), ("squeal", LifeSounds.Squeal()) })
             Check(s.All(v => Math.Abs(v) <= 1f) && s.Max() > 0.4f && Math.Abs(s[0] - s[^1]) < 0.35f, $"the {name} is loud enough, isn't clipped and loops");
+        float Loud(float condition) => LifeSounds.SquealVolume(condition, 0.5f);
+        Check(Loud(1f) > 0f && Loud(1f) < 0.1f && Loud(0.75f) > Loud(0.9f) && Loud(0.5f) == 1f && Loud(0f) == 1f, "a pig squeals louder the worse its crate is");
     }
 }

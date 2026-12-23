@@ -180,6 +180,31 @@ def crate():
     return [p, lid]
 
 
+def pig_crate():
+    """Open slats with nothing in it. The game stands a pig in there sideways, at 85% (LiveCargo), so its nose is at +x."""
+    w, h, d = 1.44, .96, .70
+    p = Part("PigCrate")
+    p.box((0, .05, 0), (w, .06, d), "DarkWood", wobble=.006)
+    p.box((0, .10, 0), (w - .14, .05, d - .12), "Rope", wobble=.03)  # straw
+    for x in (-1, 1):
+        for z in (-1, 1):
+            p.box((x * (w / 2 - .04), h / 2, z * (d / 2 - .03)), (.08, h, .06), "DarkWood", wobble=.005)
+    for z, tilts in ((1, (1, -2, 2)), (-1, (-1, 2, -1))):
+        for y, tilt in zip((.20, .50, .82), tilts):
+            p.box((0, y, z * (d / 2 + .005)), (w, .09, .03), "Wood", rot=(0, 0, tilt), wobble=.005)
+    for x in (-1, 1):
+        for y, tilt in zip((.20, .50, .82), (2, -3, 1)):
+            p.box((x * (w / 2 + .005), y, 0), (.03, .09, d), "Wood", rot=(tilt, 0, 0), wobble=.005)
+    p.box((-.40, .50, d / 2 + .03), (.34, .24, .02), "Cream", rot=(0, 0, -6))
+    fragile_mark(p, (-.40, .50, d / 2 + .045), .20)
+    lid = Part("Lid", (0, h, -d / 2), p, turn("x", -50, 0))
+    for i, skew in enumerate((3, -2, 4, -3)):
+        lid.box((-.54 + i * .36, h + .015, 0), (.13, .035, d + .04), "Wood", rot=(0, skew, 0), wobble=.005)
+    for z in (-.22, .22):
+        lid.box((0, h + .045, z), (w * .95, .03, .07), "Wood", wobble=.005)
+    return [p, lid]
+
+
 def fridge():
     p = Part("Fridge")
     with placed(p, at=(0, .06, -.34), rot=(90, 0, 0)):  # the cabinet, opening forwards; tub "depth" is height
@@ -689,6 +714,7 @@ def pig():
 
 kit.main({
     "Crate": ("Cargo", crate),
+    "PigCrate": ("Cargo", pig_crate),
     "Fridge": ("Cargo", fridge),
     "China": ("Cargo", china),
     "Log": ("Cargo", log),

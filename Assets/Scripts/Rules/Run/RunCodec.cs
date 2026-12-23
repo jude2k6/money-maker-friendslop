@@ -8,8 +8,9 @@ namespace Downhill.Rules.Run
 {
     /// <summary>
     /// Packs a run into bytes for the host to send, and back into a copy that clients can ask anything the host
-    /// can. Leaves out the configs, which every copy of the game has, and stageSeconds, which would make the
-    /// bytes differ all the time and is sent by itself. A new field in any of these classes must be added here.
+    /// can. Leaves out the configs, which every copy of the game has, and stageSeconds and how long cargo has been
+    /// escorted, which would make the bytes differ all the time and are sent by themselves.
+    /// A new field in any of these classes must be added here.
     /// </summary>
     public static class RunCodec
     {
@@ -40,7 +41,7 @@ namespace Downhill.Rules.Run
             w.Write(s.nextCargoId);
 
             w.Write(s.ledger.quota);
-            WriteList(w, s.ledger.deliveries, d => { w.Write(d.cargoId); w.Write(d.playerId); w.Write(d.amount); });
+            WriteList(w, s.ledger.deliveries, d => { w.Write(d.cargoId); w.Write(d.playerId); w.Write(d.amount); w.Write(d.escort); });
             w.Write(s.ledger.timeBonus);
             w.Write(s.ledger.fullCrew);
             w.Write(s.ledger.chippedIn);
@@ -91,7 +92,7 @@ namespace Downhill.Rules.Run
             s.nextCargoId = r.ReadInt32();
 
             s.ledger.quota = r.ReadInt32();
-            s.ledger.deliveries = ReadList(r, () => new Delivery { cargoId = r.ReadInt32(), playerId = r.ReadInt32(), amount = r.ReadInt32() });
+            s.ledger.deliveries = ReadList(r, () => new Delivery { cargoId = r.ReadInt32(), playerId = r.ReadInt32(), amount = r.ReadInt32(), escort = r.ReadInt32() });
             s.ledger.timeBonus = r.ReadInt32();
             s.ledger.fullCrew = r.ReadBoolean();
             s.ledger.chippedIn = r.ReadInt32();
@@ -194,12 +195,16 @@ namespace Downhill.Rules.Run
             w.Write(c.destinationStop);
             w.Write(c.carrierId);
             w.Write(c.partnerId);
+            w.Write(c.uncrated);
+            w.Write(c.onTheRun);
+            w.Write((byte)c.payPercent);
         }
 
         static CargoItem ReadCargo(BinaryReader r) => new CargoItem
         {
             id = r.ReadInt32(), typeId = r.ReadString(), value = r.ReadInt32(), condition = r.ReadSingle(),
             destinationStop = r.ReadInt32(), carrierId = r.ReadInt32(), partnerId = r.ReadInt32(),
+            uncrated = r.ReadBoolean(), onTheRun = r.ReadBoolean(), payPercent = r.ReadByte(),
         };
 
         static void WriteSettlement(BinaryWriter w, Settlement s)
@@ -213,6 +218,7 @@ namespace Downhill.Rules.Run
             w.Write(s.quotaMet);
             w.Write(s.surplus);
             WriteList(w, s.pay, p => { w.Write(p.playerId); w.Write(p.delivered); w.Write(p.paid); });
+            w.Write(s.escortPay);
         }
 
         static Settlement ReadSettlement(BinaryReader r) => new Settlement
@@ -220,6 +226,7 @@ namespace Downhill.Rules.Run
             cargoTotal = r.ReadInt32(), timeBonus = r.ReadInt32(), fullCrew = r.ReadBoolean(), chippedIn = r.ReadInt32(),
             teamTotal = r.ReadInt32(), quota = r.ReadInt32(), quotaMet = r.ReadBoolean(), surplus = r.ReadInt32(),
             pay = ReadList(r, () => new PlayerPay { playerId = r.ReadInt32(), delivered = r.ReadInt32(), paid = r.ReadInt32() }),
+            escortPay = r.ReadInt32(),
         };
 
         static void WriteList<T>(BinaryWriter w, IReadOnlyCollection<T> items, Action<T> write)

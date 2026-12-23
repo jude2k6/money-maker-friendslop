@@ -78,6 +78,8 @@ static class EconomyTests
         Moving();
         CarsAndLoaners();
         CargoInARun();
+        Escorts();
+        LiveCargo();
         Disconnects();
         Storm();
         QuotaChecks();
@@ -284,6 +286,85 @@ static class EconomyTests
         int total = run.ledger.TeamTotal(run.config);
         Check(run.TryAwardStyle(0, StyleMove.Rescue) && run.FindPlayer(0).wallet.balance == balance + 25 && run.ledger.TeamTotal(run.config) == total,
             "a style bonus goes to the wallet and not the quota");
+    }
+
+    /// <summary>A run on its first stage, with player 0 carrying this for the first camp.</summary>
+    static (RunState run, CargoItem item) Carrying(string type, int players = 3)
+    {
+        var run = new RunState();
+        for (int i = 0; i < players; i++) run.TryConnect(i);
+        run.TryStartMountain(new[] { 60.0, 60.0, 60.0 });
+        var item = new CargoItem { id = 500, typeId = type, value = 300, destinationStop = 1 };
+        run.board.Add(item);
+        run.TryTakeFromBoard(0, 500);
+        run.TryLeaveCamp();
+        return (run, item);
+    }
+
+    static void Escorts()
+    {
+        Console.WriteLine("Escort pay");
+        int Paid(int players, Func<int, float> metresAt, Action<RunState, int> each = null)
+        {
+            var (run, item) = Carrying("piano", players);
+            for (int t = 0; t < 100; t++)
+            {
+                each?.Invoke(run, t);
+                run.TickEscorts(1f, (a, b) => metresAt(t));
+            }
+            run.TryArrive(0);
+            run.TickEscorts(1000f, (a, b) => 1000f); // it is there, so this doesn't count
+            run.TryDeliver(0, 500);
+            Check(run.ledger.deliveries.Sum(d => d.amount - d.escort) == 300, "the cargo itself pays the same");
+            return run.ledger.EscortTotal;
+        }
+        Check(Paid(2, t => 30f) == 30, "a teammate close by all the way is worth 10%");
+        Check(Paid(2, t => t < 60 ? 30f : 500f) == 30 && Paid(2, t => t < 59 ? 30f : 500f) == 0, "it takes most of the way");
+        Check(Paid(2, t => 61f) == 0 && Paid(2, t => float.NaN) == 0, "too far off is no escort");
+        Check(Paid(1, t => 0f) == 0, "alone there is none");
+        Check(Paid(2, t => 5f, (run, t) => { if (t == 10) run.TryArrive(1); }) == 0, "someone waiting in camp escorts nobody");
+        Check(Paid(2, t => 5f, (run, t) => { if (t == 10) run.TryDisconnect(1); }) == 0, "nor does someone who has left");
+        Check(Paid(2, t => 5f, (run, t) => { if (t == 10) run.TryDrop(0, 500); if (t == 80) run.TryPickUp(0, 500); }) == 0, "nor does lying in a ditch count as an escort");
+
+        var (shared, sofa) = Carrying("sofa", 2);
+        shared.TryJoinTwoCarCargo(1, 500);
+        shared.TickEscorts(10f, (a, b) => 1f);
+        Check(sofa.escortSeconds == 0f && shared.EscortOf(sofa, (a, b) => 1f) == CargoItem.Nobody, "the other half of the sofa isn't its escort");
+
+        var ledger = new MountainLedger();
+        ledger.RecordDelivery(new CargoItem { value = 301, carrierId = 0, partnerId = 1 }, 31);
+        Check(ledger.CargoTotal == 332 && ledger.EscortTotal == 31 && ledger.Settle(new[] { 0, 1 }, new EconomyConfig()).escortPay == 31, "escort pay is split and counted with the cargo");
+    }
+
+    static void LiveCargo()
+    {
+        Console.WriteLine("Live cargo");
+        var (run, pig) = Carrying("pig");
+        pig.condition = 0.6f;
+        Check(!run.TryBolt(500) && pig.carrierId == 0, "a battered crate holds");
+        pig.condition = 0.1f;
+        Check(run.TryBolt(500) && pig.onTheRun && pig.carrierId == CargoItem.Nobody && pig.condition == 0.5f, "a broken one doesn't, and the crate took the worst of it");
+        Check(!run.TryBolt(500) && !run.TryPickUp(1, 500) && !run.TryDeliver(0, 500), "loose, it can't bolt again, be picked up or be handed in");
+        Check(!run.TryCatch(9, 500) && pig.onTheRun && run.TryCatch(1, 500) && !pig.onTheRun && pig.carrierId == 1, "but a teammate can catch it");
+        Check(!run.TryCatch(2, 500) && run.cargo.Count(c => c.id == 500) == 1, "only once, and there is still only one");
+        pig.condition = 0.2f;
+        Check(!run.TryBolt(500), "it has no crate left to break");
+        pig.condition = 0.5f;
+        run.TryArrive(1);
+        Check(run.TryDeliver(1, 500) && !run.TryDeliver(1, 500) && run.ledger.CargoTotal == 105, "it pays once, and less than it would have");
+
+        (run, pig) = Carrying("pig");
+        pig.condition = 0.4f;
+        run.TryBolt(500);
+        run.TryTotalCar(1);
+        run.cargo.Add(new CargoItem { id = 501, typeId = "crate", value = 100, destinationStop = 2, carrierId = 1 });
+        Check(!run.TryCatch(1, 500) && pig.onTheRun, "arms that are full can't catch it");
+        ArriveAll(run);
+        Check(run.phase == RunPhase.AtCamp && run.TryLeaveCamp() && run.FindCargo(500) == null, "the team can leave without it, and it is gone");
+
+        (run, pig) = Carrying("crate");
+        pig.condition = 0.1f;
+        Check(!run.TryBolt(500), "nothing else runs off");
     }
 
     static void Disconnects()
