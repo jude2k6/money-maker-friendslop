@@ -49,8 +49,12 @@ Last updated: 2026-12-23
 
 ### Connecting the rules to the game (best started once the prototype has run in Unity)
 
-- [ ] Host object that owns `RunState` and the garages, syncs them to clients and keeps loaner state the same in both
-- [ ] Player ids that survive a reconnect
+- [x] Host object that owns `RunState` and the garages, syncs them to clients and keeps loaner state the same in both (`NetworkRun` and `TeamRun`; rules and packing tested, not run in Unity yet)
+- [x] Player ids that survive a reconnect (`PlayerRoster`; tested, not run in Unity yet)
+- [ ] Rebuild the test scenes, host NetTest and play a run from the **Run** panel: buy and fit a mod, total a car, get a loaner, repair, meet the quota or be fired
+- [ ] The same with a client: they see it all, can buy and repair, and get their money, car and damage back after leaving and rejoining mid-run
+- [ ] Reaching a stop for real instead of from the panel, and what totals a car
+- [ ] Split one repair between several players (now whoever asks pays for the parts they pick)
 - [x] Weight distribution: `CarLoad` and `LoadBalance` (compiles, sums tested, not run yet)
 - [ ] Playtest the F8 test loads: can you feel where the weight is?
 - [x] Pass stowed cargo to `CarLoad`
@@ -58,7 +62,7 @@ Last updated: 2026-12-23
 - [x] Apply the other `CarBuildStats` to the car, and copy damage between `CarDamageState` and `CarDamageSummary` (compiles, sums tested, not run yet)
 - [ ] Rebuild the test scenes and try every build from F10: models in place, springs following the wheels, a short car with a lift kit flipping, rocket misfires
 - [ ] Check builds online: a client sees the host change them, and so does someone who joins later
-- [ ] Call `CarDamageCopy` and set `CarFitter.Build` from the host object that owns the garages
+- [x] Call `CarDamageCopy` and set `CarFitter.Build` from the host object that owns the garages (compiles, not run yet)
 - [x] Build Unity terrain and props from `MountainLayout`, one terrain per stage (compiles, sampling and placement tested, not run yet)
 - [ ] Run **Downhill > Build Mountain Scene** and press Play: check seams, ramps, sign directions, surface colours, load time, and frame rate with all the trees
 - [ ] Check the mountain in a Linux build (terrain shaders, fog and tree instancing not stripped), opened with **Mountain** in the NetTest menu

@@ -57,7 +57,7 @@ namespace Downhill.EditorTools
             GameObject netWalker = BuildWalkerPrefab(mats, NetWalkerPath, network: true);
             GameObject netPrefab = BuildCarPrefab(mats, NetPrefabPath, netWalker, network: true);
 
-            BuildNetScene(mountain, mats, netPrefab, netWalker, BuildCargoPrefabs(mats, network: true));
+            BuildNetScene(mountain, mats, netPrefab, netWalker, BuildCargoPrefabs(mats, network: true), BuildRunPrefab());
             BuildLocalScene(mountain, mats, localPrefab, BuildCargoPrefabs(mats, network: false));
 
             // NetTest first: it's what the Linux build opens into.
@@ -89,7 +89,7 @@ namespace Downhill.EditorTools
             return terrain;
         }
 
-        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab, GameObject netWalker, GameObject[] cargo)
+        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab, GameObject netWalker, GameObject[] cargo, GameObject run)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Terrain terrain = BuildEnvironment(mountain, mats);
@@ -112,6 +112,7 @@ namespace Downhill.EditorTools
             session.wreckPoint = wreckPoint;
             session.walkerPrefab = netWalker;
             session.cargoPrefabs = cargo;
+            session.runPrefab = run;
             session.cargoPoints = CargoMarkers(terrain, points);
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -584,6 +585,15 @@ namespace Downhill.EditorTools
                 points[i].position += Vector3.down * 1.05f; // markers are at car height, and a drop from there would chip the china
             }
             return points;
+        }
+
+        static GameObject BuildRunPrefab()
+        {
+            const string path = "Assets/Prefabs/RunNet.prefab";
+            var root = new GameObject("RunNet");
+            root.AddComponent<NetworkObject>();
+            root.AddComponent<NetworkRun>();
+            return SavePrefab(root, path, network: true);
         }
 
         /// <summary>The host simulates it. Clients get its position through NetworkTransform, and NetworkRigidbody makes their copy kinematic.</summary>

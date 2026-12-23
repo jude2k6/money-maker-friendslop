@@ -34,6 +34,19 @@ namespace Unity.Netcode
         public bool IsWriter => false;
         public void SerializeValue(ref byte value) { }
         public void SerializeValue<T>(ref T value, FastBufferWriter.ForPrimitives unused = default) where T : unmanaged, IComparable, IConvertible, IComparable<T>, IEquatable<T> { }
+        public void SerializeValue<T>(ref T[] value, FastBufferWriter.ForPrimitives unused = default) where T : unmanaged, IComparable, IConvertible, IComparable<T>, IEquatable<T> { }
+    }
+
+    public abstract class BaseRpcTarget { }
+    public enum RpcTargetUse { Temp, Persistent }
+    public class RpcTarget { public BaseRpcTarget Single(ulong clientId, RpcTargetUse use) => null; }
+    public struct RpcSendParams { public BaseRpcTarget Target; }
+    public struct RpcReceiveParams { public ulong SenderClientId; }
+    public struct RpcParams
+    {
+        public RpcSendParams Send;
+        public RpcReceiveParams Receive;
+        public static implicit operator RpcParams(BaseRpcTarget target) => default;
     }
 
     public interface INetworkSerializable { void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter; }
@@ -84,6 +97,7 @@ namespace Unity.Netcode
         public bool IsHost { get; private set; }
         public bool IsSpawned { get; internal set; }
         public NetworkObject NetworkObject => null;
+        public RpcTarget RpcTarget { get; private set; }
         public ulong OwnerClientId { get; internal set; }
         public virtual void OnNetworkSpawn() { }
         public virtual void OnNetworkDespawn() { }
@@ -104,6 +118,7 @@ namespace Unity.Netcode
         public NetworkPrefabs Prefabs = new NetworkPrefabs();
         public uint TickRate = 30;
         public bool ConnectionApproval = false;
+        public byte[] ConnectionData = new byte[0];
         public bool EnableSceneManagement = true;
     }
 

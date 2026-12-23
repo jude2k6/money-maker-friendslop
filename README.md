@@ -72,6 +72,8 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 
 **Trying builds:** the top of the F10 panel fits a wheelbase and up to two mods to one car at a time. It isn't saved. Online, only the host can use it, on any player's car. The sliders always tune the stock car underneath, so saving never bakes mods in.
 
+**Trying a run:** in NetTest, the **Run** button in the menu opens a test panel (rebuild the test scenes first). The host starts a Season or Endless run and steps it along with buttons that stand in for reaching camps and delivering cargo. Everyone sees the money, quota and cars, and can buy, fit, repair and take a loaner. A loaner is your own car, repaired and stock, for now. While a run is on, any change to it puts the garage's builds back on the cars, over anything picked in F10.
+
 **What's on the mountain:** a brown trail that weaves down the slope. It's gentle at the top, steepest in the middle and flat at the bottom. Off-road is bumpy grass with groves of trees and boulders. There are two jumps on the trail, a ravine to the right of the trail through the middle section, and a pre-wrecked car on the trail about 150 m down, so there's something to tow.
 
 **How it works**
@@ -81,13 +83,14 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 - `CarLoad`: adds up the weight and position of everything on the car (mods and strapped cargo) and moves its mass, balance point and inertia to match, so heavy loads make it sag, nosedive or tip. The sums are in `Rules/Core/LoadBalance.cs`. Mod weights are set in `GarageConfig`, stowed cargo comes from `CarCargo`, and F8 adds test loads. The overlay shows the front/rear and left/right split.
 - `CarFitter`: fits a `CarBuild` (wheelbase and mods) to the car. It keeps the stock numbers and works every build out from them, in the order prefab, then F10 tuning, then build. It also shows the mod models. While the game runs, change handling through `CarTuning.ApplyTo`, because the next fitting overwrites numbers written straight to the car.
 - `RocketMisfire`: makes the rocket booster cut out at random, then relight with a kick.
-- `CarDamageCopy`: copies damage between the car and the garage's `CarDamageSummary`. Nothing calls it yet.
+- `CarDamageCopy`: copies damage between the car and the garage's `CarDamageSummary`. `NetworkRun` calls it.
 - `CarAnimator`: turns the steering wheel, whips the aerial about and swings any doors, bonnet, boot or bumpers a crash has knocked loose. `CarPanelHits` decides which ones a hit springs. It is only for looks: each machine works out the swinging from how the car moves, and only which panels are loose is synced. Repairing shuts them.
 - `CarDriver`: sits a player in the car, in their own colour, with hands on the wheel and feet on the pedals. They get thrown about, reach for the hand mic to talk on the CB, and scream if the car is in the air for long.
 - `OnFoot/`: `CarBoarding` gets the driver out and back in. `PlayerWalker` is the player outside: a 75 kg capsule, so cars shove it, it can ride on a roof, and a hard knock or a long drop makes it a ragdoll until it gets up. `LocalWalkerInput` reads the controls and turns the camera. The sums are in `WalkMath`, with tests.
 - `Cargo/`: `WorldCargo` is an item in the world, loose, carried or stowed. `CarCargo` is the boot and roof of a car. `OnFoot/WalkerHands` decides what the Use button does, for both the prompt and the action. How much a knock hurts is in `Rules/Economy/CargoImpact.cs`, and carrying speeds are in `OnFoot/CarryMath.cs`, both with tests.
 - `NetworkCargo`: tells clients who holds an item and what condition it is in. The host spawns the cargo and simulates it.
 - `NetworkWalker`: does for a player on foot what `NetworkCar` does for a car. The host spawns it when they get out and removes it when they get in.
+- `NetworkRun`: the run online. The host owns the one real `TeamRun`, clients get a copy to read and send requests such as buying a mod. It also moves damage and builds between the cars and the garage. `RunPanel` is its test window.
 - `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
 - `Radio/`: the CB. Hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In the solo scenes the button only clicks. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
@@ -108,11 +111,12 @@ Each mountain rolls one or more modifiers from its seed. Fog cuts how far you ca
 
 ## Game rules
 
-`Assets/Scripts/Rules/` holds the rules of the full game as plain C# with no Unity code, so they are tested by `Tools/run-tests.sh`. The cargo in the test scenes uses `CargoItem` and `CargoImpact`. The cars use the garage's builds, and MountainTest uses the mountain. Nothing uses the rest yet.
+`Assets/Scripts/Rules/` holds the rules of the full game as plain C# with no Unity code, so they are tested by `Tools/run-tests.sh`. The cargo in the test scenes uses `CargoItem` and `CargoImpact`. The cars use the garage's builds, and MountainTest uses the mountain. `NetworkRun` plays the economy and garage online.
 
 - `Core/`: `Wallet`, and `SeededRandom`, which gives the same numbers on every machine.
 - `Economy/`: `RunState` is one run, from the first garage to winning or being fired. The host calls `Tick` and passes player requests to its `Try...` methods. `MountainLedger` does the quota and payout sums. Numbers are in `EconomyConfig`.
 - `Garage/`: `GarageRules` handles mods, the parts shed, repairs and loaners, and `Stats` works out how a build drives. Numbers are in `GarageConfig`.
+- `Run/`: `TeamRun` is `RunState` and every player's garage together, and takes players' requests. `RunCodec` packs it for the network, and `PlayerRoster` gives players ids that survive a reconnect.
 - `Mountain/`: `MountainGenerator.Build(seed, mountainNumber)` returns a `MountainLayout` with the trail, features, heights and surfaces. Numbers are in `MountainConfig`.
 
 Most numbers in the config classes are placeholders that nobody has playtested.

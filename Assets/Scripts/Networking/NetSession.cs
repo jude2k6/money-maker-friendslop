@@ -1,5 +1,8 @@
 using System;
+using System.Text;
 using Downhill.Cars;
+using Downhill.Debugging;
+using Downhill.Rules.Run;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -27,6 +30,8 @@ namespace Downhill.Networking
         [Tooltip("Cargo the host puts out at the start, one for each cargo point.")]
         public GameObject[] cargoPrefabs = new GameObject[0];
         public Transform[] cargoPoints = new Transform[0];
+        [Tooltip("Holds the run: money, quota, garages. The host spawns one when it starts.")]
+        public GameObject runPrefab;
         public string address = "127.0.0.1";
         public ushort port = 7777;
         [Tooltip("Scene the menu's solo test button loads.")]
@@ -40,6 +45,8 @@ namespace Downhill.Networking
         string status = "";
         int nextSpawn;
         bool hasMountain;
+        PlayerRoster roster = new PlayerRoster(); // host only
+        NetworkRun run; // host only
 
         void Awake()
         {
@@ -55,6 +62,8 @@ namespace Downhill.Networking
             // Before starting, on every machine.
             AddPrefab(walkerPrefab);
             foreach (var prefab in cargoPrefabs) AddPrefab(prefab);
+            AddPrefab(runPrefab);
+            net.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(PlayerToken());
             net.OnServerStarted += OnServerStarted;
             net.OnClientDisconnectCallback += OnClientDisconnect;
 
@@ -70,6 +79,22 @@ namespace Downhill.Networking
             if (prefab != null && !net.NetworkConfig.Prefabs.Contains(prefab)) net.AddNetworkPrefab(prefab);
         }
 
+        /// <summary>
+        /// Made up once and kept on this machine, so the host knows who is rejoining. Only the host ever sees it.
+        /// </summary>
+        static string PlayerToken()
+        {
+            const string key = "PlayerToken";
+            string token = PlayerPrefs.GetString(key);
+            if (token.Length == 0)
+            {
+                token = Guid.NewGuid().ToString("N");
+                PlayerPrefs.SetString(key, token);
+                PlayerPrefs.Save();
+            }
+            return token;
+        }
+
         void OnDestroy()
         {
             if (net == null) return;
@@ -80,6 +105,8 @@ namespace Downhill.Networking
         public void Host()
         {
             nextSpawn = 0; // before StartHost: the host's own approval runs inside it
+            roster = new PlayerRoster();
+            run = null;
             // Force our values over the transport's own -port/-ip command-line handling.
             transport.SetConnectionData(true, "127.0.0.1", port, "0.0.0.0"); // listen on every interface so LAN friends can join
             status = net.StartHost() ? $"Hosting on port {port}" : "Couldn't start the host. Is the port in use?";
@@ -113,6 +140,18 @@ namespace Downhill.Networking
                 response.Reason = $"The crew is full ({MaxPlayers} players).";
                 return;
             }
+
+            // Anything but a sensible token is a stranger, who can't get a seat back later.
+            byte[] payload = request.Payload;
+            string token = payload != null && payload.Length > 0 && payload.Length <= 64 ? Encoding.UTF8.GetString(payload) : Guid.NewGuid().ToString("N");
+            if (run != null && run.Run != null && !run.Run.HasRoomFor(roster.IdFor(token)))
+            {
+                response.Approved = false;
+                response.Reason = "The crew is on a mountain. New players can join when they're back at the garage. " +
+                                  "If you just dropped out, try again in half a minute.";
+                return;
+            }
+            roster.Sit(request.ClientNetworkId, token);
 
             response.Approved = true;
             response.CreatePlayerObject = true;
@@ -151,9 +190,18 @@ namespace Downhill.Networking
                 Instantiate(cargoPrefabs[i], cargoPoints[i].position, cargoPoints[i].rotation).GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
         }
 
+        void SpawnRun()
+        {
+            if (runPrefab == null) return; // a scene built before there were runs
+            run = Instantiate(runPrefab).GetComponent<NetworkRun>();
+            run.Roster = roster;
+            run.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
+        }
+
         void OnServerStarted()
         {
             SpawnCargo();
+            SpawnRun();
             if (wreckPoint == null || net.NetworkConfig.PlayerPrefab == null) return;
 
             var wreck = Instantiate(net.NetworkConfig.PlayerPrefab, wreckPoint.position, wreckPoint.rotation);
@@ -170,6 +218,7 @@ namespace Downhill.Networking
 
         void OnClientDisconnect(ulong clientId)
         {
+            if (net.IsServer) roster.Leave(clientId);
             // On a client, this fires for ourselves when the host goes away or rejects us.
             if (!net.IsServer && clientId == net.LocalClientId)
                 status = string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected from the host" : net.DisconnectReason;
@@ -204,7 +253,11 @@ namespace Downhill.Networking
                 string role = net.IsHost ? "Host" : "Client";
                 string rtt = net.IsHost ? "" : $"  ping {transport.GetCurrentRtt(NetworkManager.ServerClientId)} ms";
                 GUILayout.Label($"{role}  players {net.ConnectedClientsIds.Count}/{MaxPlayers}{rtt}");
+                GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Leave")) Leave();
+                var panel = FindAnyObjectByType<RunPanel>();
+                if (panel != null && GUILayout.Button("Run")) panel.visible = !panel.visible;
+                GUILayout.EndHorizontal();
             }
 
             if (status.Length > 0) GUILayout.Label(status);

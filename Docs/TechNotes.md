@@ -147,8 +147,10 @@ Sources:
 
 - **Plain C#** in `Assets/Scripts/Rules`, with no UnityEngine, so they can be tested without a license. They run on the host, and illegal player requests are refused without changing anything.
 - **The rules know nothing about positions.** The host must check that a player is close enough, and work out for itself whether they are at a camp or on foot, never taking a client's word.
-- **Player ids must survive a reconnect.** Netcode client ids don't, and a rejoining player would lose their wallet.
-- **Loaners are tracked twice:** `RunState` (`Ride`) and `PlayerGarage` (`hasLoaner`). Calling code has to update both.
+- **Player ids survive a reconnect.** Netcode client ids don't, so each machine makes up a token once, keeps it in PlayerPrefs and sends it when joining, and `PlayerRoster` turns it into a player id. Only the host sees tokens, because knowing one is enough to take that player's place. A second copy of the game on one machine sends the same token and gets the next seat. Someone who rejoins before the host has noticed they dropped (up to 30 s) also looks like a second copy: on a mountain they are refused until then, and at the garage they come in as a new player.
+- **Loaners are tracked twice:** `RunState` (`Ride`) and `PlayerGarage` (`hasLoaner`). `TeamRun` owns both and keeps them in step, so change the run through it. A test plays 200 random runs to check.
+- **Online, clients get the whole run**, packed by `RunCodec` (about 1 KB at most), whenever anything in it changes. They unpack it into their own `TeamRun`, so screens can ask it for prices and quotes without a round trip. A new field in the rules must be added to `RunCodec`, or clients won't see it. The stage clock is sent separately, once a second.
+- **Changing the run on the host** goes through `NetworkRun.Change`, which reads the damage off the cars first and puts builds and damage back on them afterwards. Clients ask with `NetworkRun.Request`, and the host works out who is asking from the connection.
 - **Mountain numbers differ:** `RunState.mountain` starts at 0 and `MountainGenerator.Build` counts from 1.
 - **Par and storm times** are each stage's `DriveSeconds` times a multiplier in `EconomyConfig`. The host passes the drive times to `RunState.TryStartMountain`, so the economy rules don't depend on the generator.
 - **Host and clients build the mountain from the seed.** The generator avoids Sin and Pow, so 64-bit PC builds should match exactly. The checksum, terrain samples and prop list came out the same on .NET and on the editor's bundled Mono (two mountains, 2026-12-22). IL2CPP is untested, so compare `MountainLayout.Checksum()` when a client joins. One test pins a checksum; update it when the generator or its defaults change on purpose.
@@ -175,7 +177,7 @@ Sources:
 
 ## Not done yet
 
-- Cargo strapped between two cars, sleds, being dragged and voice on foot. The economy, garage and mountain rules exist but aren't connected to the game.
+- Cargo strapped between two cars, sleds, being dragged and voice on foot. The economy and garage rules run online, but camps, the cargo board and the garage have only a test panel, and the online game isn't played on a generated mountain yet.
 - Smashed windshield and lost mods from the damage table, and any driving effect from a loose door.
 - Stretching the car's body to fit its wheelbase (only the axles move), and what cargo slots, the cargo rack's snagging and the winch's self-recovery do.
 - Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.
