@@ -6,11 +6,15 @@ Last updated: 2026-12-23
 
 ## Now: first runs in Unity
 
+- [ ] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Both again after pulling, as old prefabs and an old catalogue lack the newest parts
+- [ ] Then run **Downhill > Check Everything**, and fix or report what it lists (`Logs/check-everything.txt`)
+- [ ] Then run **Downhill > Check In Play Mode** and leave it alone for a few minutes (`Logs/check-play.txt`)
+- [x] Both checks, which change nothing (`Editor/Checks`; compiles, their rules tested, not run yet). They partly cover the items marked (E) for Check Everything and (P) for Check In Play Mode. Each still needs a person for the rest
 - [x] Activate the Unity license and open the project (2026-12-23)
 - [ ] Commit what Unity made on first open: `.meta` files, scenes, prefabs, `Assets/Settings` and the package lock file
 - [x] Move from the deprecated built-in pipeline to URP, in linear colour (`RenderPipelineSetup`; compiles, not seen in Unity yet)
-- [ ] Check the URP look: nothing pink, see-through glass, paint colours, lamps, headlight and campfire brightness
-- [ ] Run **Downhill > Build Test Scenes** and press Play in both TowTest and NetTest
+- [ ] Check the URP look: nothing pink, see-through glass, paint colours, lamps, headlight and campfire brightness (E)
+- [ ] Press Play in both TowTest and NetTest
 - [ ] Run `Tools/build-linux.sh` and launch the build on Linux
 - [x] Commit the work so far
 
@@ -64,13 +68,13 @@ Last updated: 2026-12-23
 - [x] Pass stowed cargo to `CarLoad`
 - [x] Pass mod weights to `CarLoad`
 - [x] Apply the other `CarBuildStats` to the car, and copy damage between `CarDamageState` and `CarDamageSummary` (compiles, sums tested, not run yet)
-- [ ] Rebuild the test scenes and try every build from F10: models in place, springs following the wheels, a short car with a lift kit flipping, rocket misfires
+- [ ] Rebuild the test scenes and try every build from F10: models in place, springs following the wheels, a short car with a lift kit flipping, rocket misfires (E, P)
 - [ ] Check builds online: a client sees the host change them, and so does someone who joins later
 - [x] Call `CarDamageCopy` and set `CarFitter.Build` from the host object that owns the garages (compiles, not run yet)
 - [x] Build Unity terrain and props from `MountainLayout`, one terrain per stage (compiles, sampling and placement tested, not run yet)
-- [ ] Run **Downhill > Build Mountain Scene** and press Play: check seams, ramps, sign directions, surface colours, load time, and frame rate with all the trees
-- [ ] Check the mountain in a Linux build (terrain shaders, fog and tree instancing not stripped), opened with **Mountain** in the NetTest menu
-- [ ] Drive to the bottom, 7-8 km from the origin, and check for jitter
+- [ ] Run **Downhill > Build Mountain Scene** and press Play: check seams, ramps, sign directions, surface colours, load time, and frame rate with all the trees (E, P)
+- [ ] Check the mountain in a Linux build (terrain shaders, fog and tree instancing not stripped), opened with **Mountain** in the NetTest menu (E)
+- [ ] Drive to the bottom, 7-8 km from the origin, and check for jitter (P)
 - [ ] Drive a car-killer route: do the ledges feel sharp enough?
 - [x] Build the mountain from the host's seed in the online game, and compare `Checksum()` when a client joins (`NetworkMountain`, `MountainAgreement`; compiles, tested, not run yet)
 - [ ] Check it online: everyone lands at the top on the ground, a late joiner too, and the next mountain replaces the last
@@ -86,9 +90,9 @@ Last updated: 2026-12-23
 ### Models (made in Blender, not seen in Unity yet)
 
 - [x] Junk car, wheel, three loaners, all 11 mods, cargo, rides, animals, scenery and camp props
-- [ ] Look over **Downhill > Build Model Gallery**: size, direction, colours
+- [ ] Look over **Downhill > Build Model Gallery**: size, direction, colours (E)
 - [x] Joints on everything that should move: vehicles, animals, cargo, rides, signs and camp props
-- [ ] Check in Unity that the joints import (gallery > Play), the glass is see-through and the lamps glow
+- [ ] Check in Unity that the joints import (gallery > Play), the glass is see-through and the lamps glow (E)
 - [x] Animate the car: steering wheel, aerial, and doors, lids and bumpers knocked loose by crashes (compiles, swinging tested, not run yet)
 - [ ] Tune the car animations by eye (`CarAnimator`; Shift+F12 springs everything)
 - [x] Animal walk, gallop, graze and panic (`AnimalAnimator`; compiles, gaits tested, not run yet)
@@ -99,7 +103,7 @@ Last updated: 2026-12-23
 - [ ] Try the paint shop alone and online: colours show at once, come back after a restart, and reach a client who joins later
 - [x] Rust and other paint finishes: polished, matte, metallic, chrome and rusty (compiles, packing and rust pattern tested, not run yet)
 - [ ] Look at each finish on every panel, on a loaner and in a Linux build: does the rust show, and does chrome have anything to reflect?
-- [ ] Check that paint saved before there were finishes still loads the same
+- [ ] Check that paint saved before there were finishes still loads the same (E)
 - [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every player's junk car (compiles, poses tested and drawn in Blender, not run yet)
 - [ ] Check the player in Unity: ragdoll tumbling and getting up (gallery > Play, last row), driver's hands on the wheel, camera view with the higher roof
 - [x] Put a driver in the loaners (`CarDriver`, `CarBody`; compiles, not run yet)
@@ -111,12 +115,15 @@ Last updated: 2026-12-23
 - [x] Driving other people's cars: any empty one, and an owner can take theirs back below 18 km/h (`CarBoarding`, `BoardingRules`; compiles, rules tested, not run yet)
 - [ ] Try it online: drive each other's cars, swap cars, take yours back, talk on the CB, total a borrowed car, and leave the game while someone drives yours. Does the driver look like the right person on every machine?
 - [ ] Reach a camp in a borrowed car while its owner walks, and the other way round: is everyone in the right place, with the right car?
-- [ ] Emotes and set pieces (wave, dance, payday) as Unity animation clips
+- [x] Emotes on foot and a payday celebration, posed in code instead of as Unity animation clips (`Emotes`, `PlayerPose.Emotes`; compiles, rules, wheel and poses tested, not run yet, placeholder lengths)
+- [ ] Try every emote (hold G, comma or D-pad up): by mouse, right stick and number keys, on the host and a client. Do the poses look right from all sides, and does moving, a knock or opening a menu stop them?
+- [ ] Meet a quota on foot: does everyone paid celebrate, on every machine, and can it be seen at all behind the payout screen, or the replay after the last mountain?
+- [ ] Check that controls saved before there were emotes still load, and that Emote is left unbound if its key was already in use
 - [x] Player customisation: skin, headgear and clothes, on the second tab of F12 (`PlayerLook`; compiles, packing tested, not run yet)
 - [ ] Rebuild the test scenes and try it: one hat at a time, on foot and at the wheel, after a restart, and for a client who joins later
 - [x] Show the fitted mods on the car (not seen in Unity yet)
 - [x] Loaner bodies and stats on the car (`CarBody`, `BodyShape`; compiles, measurements tested, not run yet)
-- [ ] Try each loaner from F10 and in a run: colliders, wheels, lights, cargo places, hitches, and nothing jumping when the body changes
+- [ ] Try each loaner from F10 and in a run: colliders, wheels, lights, cargo places, hitches, and nothing jumping when the body changes (E, P)
 - [x] Ramp width: the model and its collider are now 5 m wide, as `MountainConfig` plans for
 
 ### Features
@@ -131,14 +138,16 @@ Last updated: 2026-12-23
 - [x] Stowed cargo catching on branches, for the cargo rack (`CargoSnag`; compiles, sums tested, not run yet, placeholder numbers)
 - [ ] Drive a loaded cargo rack through trees: is it clear why something came off?
 - [x] Shared cargo strapped between two cars: the log and the sofa (`CargoStraps`; compiles, rules tested, not run yet)
-- [ ] Try it with two cars: are the joints stable, does it hang clear of the ground, does it come off when a car is totalled or its player leaves, and does it pay both once?
+- [ ] Try it with two cars: are the joints stable, does it hang clear of the ground, does it come off when a car is totalled or its player leaves, and does it pay both once? (P)
 - [ ] Check that two cars can get to the log behind the tents in a camp
 - [x] On foot: improvised sleds, being dragged behind a car (`Sled`, `RopeGrab`; compiles, sums tested, not run yet, placeholder numbers)
 - [ ] Ride a cart, a sled, a tray and a door, on the host and on a client, and hold a car's rope on foot and on a sled
 - [x] Checkpoint camps and the cargo board: scenes and UI (`CampShapes`, `RunScreens`; compiles, placing tested, not run yet)
 - [ ] Walk and drive round every camp: props on the ground, nothing in the way of cars or cargo
 - [ ] Use every screen by mouse, keyboard and gamepad, at several window sizes, on the host and a client. Opening one at speed puts the handbrake on: is that right?
-- [ ] The storm in the world, and what it does when it catches someone
+- [x] The storm in the world: a wall of cloud, dark sky, fog, snow, wind and a warning (`MountainStorm`, `StormMath`, `NetworkStorm`; compiles, sums and sound tested, not run yet, placeholder numbers). It has no effect on play
+- [ ] Look at it with **Storm** ticked on the Mountain object, then in a run on the host and a client, by day, in fog, at night and in a Linux build: is it seen and heard coming, can you still drive inside it, what is the frame rate, and is the sky clear in every camp?
+- [ ] What the storm does when it catches someone, once that is decided below (`NetworkStorm.PlayerCaught` is ready for it)
 - [x] Quota check and payout screens (`RunScreens.Results`; compiles, texts tested, not run yet)
 - [x] Base garage: scene and UI, including handing mods and spares to teammates (`RunScreens.Places`; compiles, rules tested, not run yet)
 - [ ] Play a whole mountain with the screens alone, without the **Run** test panel
@@ -147,8 +156,8 @@ Last updated: 2026-12-23
 - [x] Extra cargo places, up to six with a long car and a cargo rack, and winch self-recovery (`CargoPlaces`, `Winch`; compiles, sums tested, not run yet)
 - [x] Rocket misfire sound, flame and rumble (`RocketEffects`; compiles, sound tested, not run yet)
 - [x] Smashed windshield, doors torn right off, lost mods (compiles, rules tested, not run yet)
-- [ ] Look at the short and long cars: arches round the wheels, no gaps or twisted parts, driver in place
-- [ ] Fill all six cargo places and drive: do items overlap or sink into the roof?
+- [ ] Look at the short and long cars: arches round the wheels, no gaps or twisted parts, driver in place (E)
+- [ ] Fill all six cargo places and drive: do items overlap or sink into the roof? (E)
 - [ ] Winch a stuck car off a ledge, on the host and on a client
 - [ ] Hear and see the rocket misfire, on both machines
 - [ ] Try Shift+F4, F5 and F6: can you still see through the cracks, and does the garage charge for the door and forget the mod?
@@ -173,13 +182,13 @@ Last updated: 2026-12-23
 - [ ] Try rumble on a real controller on Linux (F10 panel > Test heavy/light) and tune the strengths in `CarHaptics`
 - [ ] Steam Input rumble backend, used when running under Steam (Steam Deck)
 - [x] Rebindable controls and a controls screen (F11): Input System actions per player, interactive rebinding with swap on conflict, required actions that block saving, saved to `Controls.json` (written, compiles, logic tests pass, not run in Unity yet)
-- [ ] Try rebinding in both scenes, and check that saved rebinds come back after a restart
+- [ ] Try rebinding in both scenes, and check that saved rebinds come back after a restart (E)
 - [ ] Test on Wayland and X11, and on AMD and NVIDIA drivers
 - [ ] Steam integration with Linux support (lobbies, invites)
 - [x] End-of-run awards (`RunAwards`; compiles, tested, not run yet)
 - [x] A best-crash replay beside the awards (`Replay/`, `NetworkCrashReplay`; compiles, recording, scoring and packing tested, not run yet, placeholder numbers)
 - [ ] Run **Downhill > Build Test Scenes** first, as an old run prefab has no replay. Then end a run after a few crashes, with a client: does it start by itself on both, show the same crash, and leave the game as it was when skipped?
-- [ ] Look at the replay: ground and props in the right place, wheels on the ground, thrown parts, a loaner, a player who has left, the camera's view among trees, and the frame rate with two cameras drawing
+- [ ] Look at the replay: ground and props in the right place, wheels on the ground, thrown parts, a loaner, a player who has left, the camera's view among trees, a clear day even if the mountain has fog or night, its weather back afterwards, and the frame rate with two cameras drawing
 - [ ] Did it pick the crash the crew would have? If not, tune the points in `ReplayConfig`
 - [x] Gamepad and keyboard navigation of the Controls and paint screens, as the run's screens have (compiles, focus tested, not run yet)
 - [ ] Use both with only a gamepad and only a keyboard: open them from the run's screens, rebind A, B, Enter and an arrow key, cancel a rebind, and let one time out. Nothing may be pressed or closed by the button that was bound

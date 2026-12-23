@@ -6,7 +6,7 @@ Unity 6.7 (6000.7.1f1), Universal Render Pipeline (set up automatically the firs
 
 ## Linux
 
-- `Tools/run-tests.sh` runs the plain C# tests (game rules, controls, CB radio sound, paint, car and player animation, the crash replay and Linux rumble) on the .NET runtime bundled with the editor. No license needed. Add `Economy`, `Garage` or `Mountain` to run just that part.
+- `Tools/run-tests.sh` runs the plain C# tests (game rules, controls, CB radio sound, paint, car and player animation, the crash replay, emotes, the storm and Linux rumble) on the .NET runtime bundled with the editor. No license needed. Add `Economy`, `Garage` or `Mountain` to run just that part.
 - `Tools/check-compile.sh` compiles every script with the compiler that ships inside the Unity editor, as both the Linux player and the editor. It doesn't need a license, so run it after any code change.
 - `Tools/build-linux.sh` (add `-dev` for a development build) builds the player headless to `Builds/Linux/money-maker-friendslop.x86_64`. The same build is in the menu under **Downhill > Build Linux Player**. This one needs an activated license.
 - The build enforces these Linux player settings: keeps running when unfocused (so a host doesn't freeze everyone when they alt-tab), borderless fullscreen with a resizable window, Vulkan with OpenGL Core as a fallback, and the Mono scripting backend. Mono is the only Linux backend installed. IL2CPP needs the "Linux Build Support (IL2CPP)" module from Unity Hub.
@@ -24,6 +24,8 @@ This is the first prototype from the spec. It tests whether two cars tied togeth
 - `Assets/Scenes/TowTest.unity`: one player and the wreck, with no networking, for tuning and trying things alone. The **Solo test** button in the NetTest menu also opens it. Once the mountain scene is built, a **Mountain** button opens that.
 
 Running it again rebuilds everything from code. Make any tweaks you want to keep to the prefab or the scripts, not to the generated scene.
+
+**Check the setup:** run **Downhill > Build Mountain Scene** too, then **Downhill > Check Everything**. It looks over scenes, prefabs, models, materials, cars, mountains and your saved settings without changing them, and lists what is wrong and what to do in the console and `Logs/check-everything.txt`. **Downhill > Check In Play Mode** then plays by itself for a few minutes to watch the physics, and writes `Logs/check-play.txt`. Neither can tell how the game looks, sounds or feels, and neither tries online play.
 
 **Online test on one Linux machine:** run `Tools/build-linux.sh`, then `Tools/run-local-pair.sh`. Add `Tools/lag.sh on 60` first to play with about 120 ms ping, the latency the spec says to test towing under. To play with a friend on your LAN, one of you clicks **Host** and the other enters the host's IP address and clicks **Join**. UDP port 7777 must be open on the host. Internet play without port forwarding comes with Steam, which isn't built yet.
 
@@ -43,6 +45,7 @@ The game is host-authoritative. The host simulates every car, including both end
 | Get out of the car, or into one when close to it. On foot, also handle cargo and parts, ride things and hold a rope | B |
 | Garage, cargo board and crew screens | View (Select) |
 | On foot | Left stick walks, click it to sprint, right stick looks round, A jumps |
+| Emote on foot | Hold D-pad up, point with the right stick, let go |
 
 Each player has their own machine: there is no split-screen. Use any gamepad, or either set of keys below.
 
@@ -63,8 +66,11 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 | Get out or in, handle cargo and parts, ride things, hold a rope | F | Enter |
 | Garage, cargo board and crew screens | Tab | Tab |
 | On foot | WASD, hold Left Shift to sprint, Space jumps, mouse looks round | Arrow keys, hold Right Alt to sprint, Right Ctrl jumps, mouse looks round |
+| Emote on foot | Hold G, point with the mouse and let go, or press 1-5 | Hold , (comma) and do the same |
 
 **On foot:** the camera swings back behind you if you don't look round for 3 seconds. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Sprinting has its own button and no limit, and heavy cargo slows it as much as running. On a gamepad, one click lasts until you stop. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can drive any car that nobody is driving. The owner can take theirs back once it is slower than 18 km/h, which puts the borrower out.
+
+**Emotes:** wave, point, cheer, dance or facepalm while standing still with empty hands. Letting go without pointing repeats the last one. Moving, or being knocked, stops it. When a quota is met, everyone who was paid and is on foot celebrates by themselves.
 
 **Talking:** hold the talk button. Between cars it is the CB, at any distance. If either of you is on foot, you hear each other by distance instead, up to about 30 m. F10 has **Open mic**, so that you needn't hold the button on foot, and the voice volume. The CB always needs the button.
 
@@ -108,6 +114,7 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 - `CarDriver`: sits whoever is driving in the car, looking as they chose to, with hands on the wheel and feet on the pedals. They get thrown about, reach for the hand mic to talk on the CB, and scream if the car is in the air for long.
 - `OnFoot/`: `CarBoarding` gets drivers out of cars and into them, their own or someone else's. `PlayerWalker` is the player outside: a 75 kg capsule, so cars shove it, it can ride on a roof, and a hard knock or a long drop makes it a ragdoll until it gets up. `LocalWalkerInput` reads the controls and turns the camera. The sums are in `WalkMath`, with tests. `Ridable` is anything to sit on, `Sled` is one that isn't an animal, and `RopeGrab` is being dragged behind a car.
 - `Cargo/`: `WorldCargo` is an item in the world, loose, carried or stowed. `CarCargo` is the boot and roof of a car, with its places in `CargoPlaces`. `CargoStraps` ties an item between two cars, and `CargoSnag` is how branches catch it. `OnFoot/WalkerHands` decides what the Use button does, for both the prompt and the action. How much a knock hurts is in `Rules/Economy/CargoImpact.cs`, and carrying speeds are in `OnFoot/CarryMath.cs`, both with tests.
+- `OnFoot/Emotes.cs`: which emotes there are, how long they last and the wheel that picks them. The poses are in `Animation/PlayerPose.Emotes.cs`.
 - `NetworkCargo`: tells clients who holds an item and what condition it is in. The host spawns the cargo and simulates it.
 - `NetworkWalker`: does for a player on foot what `NetworkCar` does for a car. The host spawns it when they get out and removes it when they get in.
 - `NetworkRun`: the run online. The host owns the one real `TeamRun`, clients get a copy to read and send requests such as buying a mod. It also moves damage and builds between the cars and the garage, and in `NetworkRun.World.cs` cargo, arrivals and wrecks between the world and the run, and in `NetworkRun.Salvage.cs` parts on the mountain. `NetworkMountain` builds the host's mountain on every machine, and `NetworkMountainLife` syncs what moves on it. `RunPanel` is its test window.
@@ -117,7 +124,7 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 - `Radio/`: the CB, and voices on foot (`VoiceRules`, `ProximityVoice.cs`). In a car, hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In the solo scenes the button only clicks. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down. With open mic on, the microphone stays open and anything loud enough goes to the host, which passes it only to those close enough to hear.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
 - `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage, the build, lights, CB voice and the tow rope back to clients and tints each player's car a different colour.
-- `Controls/`: driving input. `DriverProfile` builds the Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu, with a required flag next to each). `ControlBindings` holds the player's profile and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
+- `Controls/`: driving input. `DriverProfile` builds the Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu, Emote, with a required flag next to each). `ControlBindings` holds the player's profile and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
 - `NetSession`: Host, Join and Leave, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>` and `-port <n>` command-line flags.
 - Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.
 
@@ -129,7 +136,8 @@ Each mountain rolls one or more modifiers from its seed. Fog cuts how far you ca
 
 - `World/StageGround` and `World/StageProps` turn a `MountainLayout` into height and surface samples and a list of props. They are plain C# with tests (`Tools/run-tests.sh Mountain`).
 - `World/MountainLife` runs the animals (`AnimalMind`), rockslides and logging truck. `GroundPaint` paints the ground textures, and `GroundCover` (same file) decides what lies on them.
-- `World/MountainWeather` shows fog and night. `MountainBuilder` does ice, through `SurfaceGrip`.
+- `World/MountainStorm` is the storm coming down behind the team. It is only seen and heard for now. `NetworkStorm` has it follow the run's clock, and the **Storm** box on the `Mountain` object shows it in MountainTest.
+- `World/MountainWeather` shows fog and night, and draws the storm. `MountainBuilder` does ice, through `SurfaceGrip`.
 - `World/MountainBuilder` makes the terrains, colliders and props from those while the game runs. Models come from `Assets/Generated/MountainCatalogue.asset`, which the menu item fills in.
 
 ## Game rules
