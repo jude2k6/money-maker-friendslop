@@ -23,11 +23,13 @@ namespace Downhill.World
         public ulong seed = 12345;
         [Tooltip("1 is the first mountain of a run. Later ones are steeper and more hazardous."), Min(1)]
         public int mountainNumber = 1;
-        [Tooltip("Added to whatever the seed rolls, for trying them out. Fog, Ice and Night do something so far.")]
+        [Tooltip("Added to whatever the seed rolls, for trying them out.")]
         public MountainModifiers extraModifiers;
         public bool buildOnStart = true;
         [Tooltip("Milliseconds per frame spent placing things while building.")]
         public float frameBudget = 6f;
+        [Tooltip("How far away grass, stones and ferns are drawn, metres.")]
+        public float coverDistance = 90f;
 
         public MountainLayout Layout { get; private set; }
         /// <summary>What this mountain has, or None before it is planned.</summary>
@@ -42,6 +44,12 @@ namespace Downhill.World
         Terrain above;
         Mesh rampShape;
         TerrainLayer[] layers;
+
+        void Awake()
+        {
+            // Here rather than in the scene, so that every mountain has its animals and hazards.
+            if (!TryGetComponent(out MountainLife _)) gameObject.AddComponent<MountainLife>();
+        }
 
         void Start()
         {
@@ -109,19 +117,20 @@ namespace Downhill.World
             CarController.Icy = icy;
             layers = icy ? Array.ConvertAll(catalogue.layers, Frosted) : catalogue.layers;
 
+            bool rockslides = (Modifiers & MountainModifiers.Rockslides) != 0;
             foreach (var stage in layout.Stages)
             {
                 var sampling = Task.Run(() =>
                 {
                     var g = new StageGround(layout, stage);
-                    return (ground: g, props: StageProps.For(layout, g));
+                    return (ground: g, props: StageProps.For(layout, g, rockslides), cover: Array.ConvertAll(CoverKinds, k => GroundCover.For(layout, g, k)));
                 });
                 while (!sampling.IsCompleted) yield return null;
                 if (Failed(sampling)) yield break;
 
                 var root = new GameObject("Stage" + (stage.Index + 1)).transform;
                 root.SetParent(transform, false);
-                yield return BuildTerrain(sampling.Result.ground, root);
+                yield return BuildTerrain(sampling.Result.ground, sampling.Result.cover, root);
                 AddWalls(layout, sampling.Result.ground, root);
                 yield return PlaceProps(sampling.Result.props, root);
 
@@ -140,7 +149,9 @@ namespace Downhill.World
 
         // ---------- Ground ----------
 
-        IEnumerator BuildTerrain(StageGround ground, Transform root)
+        static readonly CoverKind[] CoverKinds = (CoverKind[])Enum.GetValues(typeof(CoverKind));
+
+        IEnumerator BuildTerrain(StageGround ground, int[][,] cover, Transform root)
         {
             var stage = ground.Stage;
             // Taken from where the next stage starts, so that rounding to floats can't open a gap.
@@ -166,6 +177,9 @@ namespace Downhill.World
                 yield return null;
             }
 
+            AddCover(data, cover);
+            yield return null;
+
             // Only now, so that the collider is made once, from the finished heights.
             var go = new GameObject("Terrain");
             go.transform.SetParent(root, false);
@@ -177,6 +191,7 @@ namespace Downhill.World
             // could strip the instanced version of that one.
             terrain.drawInstanced = false;
             terrain.terrainData = data;
+            terrain.detailObjectDistance = coverDistance;
             var collider = go.AddComponent<TerrainCollider>();
             collider.sharedMaterial = catalogue.groundPhysics;
             collider.terrainData = data;
@@ -189,6 +204,37 @@ namespace Downhill.World
             }
             above = terrain;
             yield return null;
+        }
+
+        /// <summary>
+        /// Grass, stones and ferns. Unity draws them in batches near the camera only, with no objects or colliders, so
+        /// hundreds of thousands cost little.
+        /// </summary>
+        void AddCover(TerrainData data, int[][,] cover)
+        {
+            var kinds = new List<DetailPrototype>();
+            var counts = new List<int[,]>();
+            for (int i = 0; i < cover.Length && i < catalogue.cover.Length; i++)
+            {
+                if (catalogue.cover[i] == null) continue;
+                var kind = new DetailPrototype
+                {
+                    prototype = catalogue.cover[i], usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit,
+                    minWidth = 0.8f, maxWidth = 1.5f, minHeight = 0.8f, maxHeight = 1.4f, noiseSpread = 0.1f, alignToGround = 0.7f, positionJitter = 1f,
+                    healthyColor = Color.white, dryColor = Color.white,
+                };
+                if (!kind.Validate(out string problem))
+                {
+                    Debug.LogWarning($"The mountain has no {CoverKinds[i]}: {problem}", catalogue);
+                    continue;
+                }
+                kinds.Add(kind);
+                counts.Add(cover[i]);
+            }
+            data.SetDetailScatterMode(DetailScatterMode.InstanceCountMode);
+            data.SetDetailResolution(GroundCover.Resolution, GroundCover.PerPatch);
+            data.detailPrototypes = kinds.ToArray();
+            for (int i = 0; i < counts.Count; i++) data.SetDetailLayer(0, 0, i, counts[i]);
         }
 
         /// <summary>Invisible walls, because nothing else stops a car driving off the edge of the terrain.</summary>
@@ -304,6 +350,7 @@ namespace Downhill.World
                     tent.size = new Vector3(1.8f, 1.4f, 3f);
                     break;
                 case PropKind.TrailMarker:
+                case PropKind.CliffFlag:
                     KnockOver.AddTo(go, 0.15f, 1.6f);
                     break;
                 case PropKind.SignJump:

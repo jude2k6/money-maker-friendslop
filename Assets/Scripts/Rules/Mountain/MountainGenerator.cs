@@ -14,7 +14,7 @@ namespace Downhill.Rules.Mountain
 
         // Random streams. Adding rolls to one part doesn't reshuffle the others.
         const int TrailStream = 1, SlopeStream = 2, GroundStream = 3, ModifierStream = 4;
-        const int ShortcutStream = 10, RavineStream = 20, RampStream = 30, BoulderStream = 40; // plus the stage index
+        const int ShortcutStream = 10, RavineStream = 20, RampStream = 30, BoulderStream = 40, HerdStream = 50, RockslideStream = 60; // plus the stage index
 
         /// <param name="mountainNumber">1 for the first mountain of a run.</param>
         public static MountainLayout Build(ulong seed, int mountainNumber, MountainConfig config = null)
@@ -46,6 +46,10 @@ namespace Downhill.Rules.Mountain
                 placer.AddTrailRamps(SeededRandom.Stream(mountainSeed, RampStream + stage.Index));
                 placer.AddBoulders(SeededRandom.Stream(mountainSeed, BoulderStream + stage.Index),
                     MapNoise.Lerp(config.bouldersPerKmStart, config.bouldersPerKmCap, difficulty) * km, layout);
+                // After everything they have to keep clear of.
+                placer.AddHerds(SeededRandom.Stream(mountainSeed, HerdStream + stage.Index), config.herdsPerKm * km, layout);
+                placer.AddRockslides(SeededRandom.Stream(mountainSeed, RockslideStream + stage.Index),
+                    MapNoise.Lerp(config.rockslidesPerKmStart, config.rockslidesPerKmCap, difficulty) * km, layout);
             }
             return layout;
         }
@@ -343,6 +347,80 @@ namespace Downhill.Rules.Mountain
                     Surface surface = layout.SurfaceAt(p.X, p.Z);
                     if (surface == Surface.Scree || anySurface && surface != Surface.Cliff) stage.Boulders.Add(new Boulder(p, radius));
                 }
+            }
+
+            public void AddHerds(SeededRandom rng, double expected, MountainLayout layout)
+            {
+                int wanted = (int)(expected + rng.Value());
+                for (int tries = 0; tries < 60 * wanted && stage.Herds.Count < wanted; tries++)
+                {
+                    MapPoint home = Beside(Roll(rng, minStation, maxStation), Roll(rng, config.minHerdOffset, config.maxHerdOffset) * (rng.Chance(0.5f) ? 1 : -1));
+                    var kind = (AnimalKind)rng.Range(0, 3);
+                    int count = rng.Range(config.minHerd, config.maxHerd + 1);
+                    if (!Pasture(home, layout)) continue;
+                    var animals = new List<MapPoint>();
+                    for (int i = 0; i < 12 * count && animals.Count < count; i++)
+                    {
+                        var p = new MapPoint(home.X + Roll(rng, -config.herdSpread, config.herdSpread), home.Z + Roll(rng, -config.herdSpread, config.herdSpread));
+                        if (!Pasture(p, layout)) continue;
+                        bool crowded = false;
+                        foreach (var other in animals) crowded |= other.DistanceTo(p) < 3;
+                        if (!crowded) animals.Add(p);
+                    }
+                    if (animals.Count >= config.minHerd) stage.Herds.Add(new Herd { Kind = kind, Home = home, Animals = animals.ToArray() });
+                }
+            }
+
+            /// <summary>Open grass with nothing on it.</summary>
+            bool Pasture(MapPoint p, MountainLayout layout)
+            {
+                if (p.Z < minZ || p.Z > maxZ || layout.SurfaceAt(p.X, p.Z) != Surface.Grass || OnShortcut(p, 3)) return false;
+                if (trail.Nearest(p, out double d, out _, out _) && d < config.trailHalfWidth + 4) return false;
+                foreach (var r in stage.Ravines) if (p.DistanceTo(r.A, r.B, out _) < r.HalfWidth + 8) return false;
+                foreach (var b in stage.Boulders) if (p.DistanceTo(b.Position) < b.Radius + 2) return false;
+                return true;
+            }
+
+            public void AddRockslides(SeededRandom rng, double expected, MountainLayout layout)
+            {
+                int wanted = (int)(expected + rng.Value());
+                for (int tries = 0; tries < 80 * wanted && stage.Rockslides.Count < wanted; tries++)
+                {
+                    double station = Roll(rng, minStation + 80, maxStation - 20); // room to see it coming
+                    double run = Roll(rng, config.minSlideRun, config.maxSlideRun);
+                    var radii = new double[rng.Range(config.minSlideRocks, config.maxSlideRocks + 1)];
+                    for (int i = 0; i < radii.Length; i++) radii[i] = Roll(rng, config.minSlideRock, config.maxSlideRock);
+                    bool taken = false;
+                    foreach (var other in stage.Rockslides) taken |= Math.Abs(other.Station - station) < config.slideSpacing;
+                    MapPoint onTrail = trail.PointAt(station);
+                    foreach (var ramp in stage.TrailRamps) taken |= ramp.Position.DistanceTo(onTrail) < 40;
+                    if (taken || !RocksCanRoll(station, onTrail, run, layout)) continue;
+                    stage.Rockslides.Add(new Rockslide { Station = station, Source = new MapPoint(onTrail.X, onTrail.Z - run), Radii = radii });
+                }
+                stage.Rockslides.Sort((a, b) => a.Station.CompareTo(b.Station));
+            }
+
+            /// <summary>Open ground, downhill all the way, that touches no other part of the trail.</summary>
+            bool RocksCanRoll(double station, MapPoint onTrail, double run, MountainLayout layout)
+            {
+                double lowest = double.MaxValue;
+                const double step = 3;
+                for (double up = run; up > 0; up -= step)
+                {
+                    foreach (double side in new[] { -config.slideHalfWidth, 0, config.slideHalfWidth })
+                    {
+                        var p = new MapPoint(onTrail.X + side, onTrail.Z - up);
+                        if (p.Z < minZ) return false;
+                        Surface surface = layout.SurfaceAt(p.X, p.Z);
+                        if (surface == Surface.Trees || surface == Surface.Cliff) return false;
+                        if (trail.Nearest(p, out double d, out double at, out _) && d < config.trailHalfWidth + 3 && (up > run * 0.6 || Math.Abs(at - station) > 40)) return false;
+                        foreach (var b in stage.Boulders) if (p.DistanceTo(b.Position) < b.Radius + step) return false;
+                    }
+                    double height = layout.HeightAt(onTrail.X, onTrail.Z - up);
+                    if (height > lowest + 0.3) return false; // a dip that would catch them
+                    lowest = Math.Min(lowest, height);
+                }
+                return layout.HeightAt(onTrail.X, onTrail.Z - run) - layout.HeightAt(onTrail.X, onTrail.Z) >= config.minSlideDrop;
             }
 
             /// <summary>The point this far to one side of the trail (negative for the other side).</summary>

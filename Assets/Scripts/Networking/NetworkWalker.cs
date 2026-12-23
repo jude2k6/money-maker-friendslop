@@ -2,6 +2,7 @@ using System;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.OnFoot;
+using Downhill.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -38,6 +39,8 @@ namespace Downhill.Networking
 
         readonly NetworkVariable<NetworkObjectReference> carObject = new NetworkVariable<NetworkObjectReference>();
         readonly NetworkVariable<TumbleSync> tumble = new NetworkVariable<TumbleSync>();
+
+        readonly NetworkVariable<ushort> mount = new NetworkVariable<ushort>(); // the animal they are on: its id plus 1
 
         PlayerWalker walker;
         bool linked;
@@ -79,7 +82,17 @@ namespace Downhill.Networking
 
         void Update()
         {
-            if (IsSpawned) Link();
+            if (!IsSpawned) return;
+            Link();
+            if (!IsServer) ShowMount();
+        }
+
+        // Checked every frame rather than on change: someone who just joined may not have built the mountain yet.
+        void ShowMount()
+        {
+            var animal = mount.Value > 0 && MountainLife.Current != null ? MountainLife.Current.FindAnimal(mount.Value - 1) : null;
+            if (animal != null) walker.Ride(animal);
+            else if (walker.Riding) walker.GetOff();
         }
 
         void FixedUpdate()
@@ -87,6 +100,7 @@ namespace Downhill.Networking
             if (!IsSpawned || !IsServer) return;
             Vector3 v = walker.ThrownAt;
             tumble.Value = walker.Limp ? new TumbleSync { limp = true, x = v.x, y = v.y, z = v.z } : default;
+            mount.Value = (ushort)(walker.Mount != null ? walker.Mount.Id + 1 : 0);
         }
 
         void OnTumble(TumbleSync previous, TumbleSync now)

@@ -1,17 +1,18 @@
 using System.Collections.Generic;
 using Downhill.Cargo;
+using Downhill.World;
 using UnityEngine;
 
 namespace Downhill.OnFoot
 {
     /// <summary>
-    /// What a player on foot does with the Use button: get in, or pick up, stow and put down cargo, one item at a
-    /// time. The same choice makes the prompt on the player's screen and the action on the host, so they agree.
-    /// PlayerWalker adds it.
+    /// What a player on foot does with the Use button: get in, ride an animal, or pick up, stow and put
+    /// down cargo, one item at a time. The same choice makes the prompt on the player's screen and the action on the
+    /// host, so they agree. PlayerWalker adds it.
     /// </summary>
     public class WalkerHands : MonoBehaviour
     {
-        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown }
+        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff }
 
         [Tooltip("How far away cargo can be picked up from, metres.")]
         public float reach = 1.2f;
@@ -28,7 +29,7 @@ namespace Downhill.OnFoot
         public WorldCargo Held
         {
             get => held;
-            internal set { held = value; ShapeSolid(); }
+            internal set { held = value; Reshape(); }
         }
         /// <summary>Share of normal speed they can walk at.</summary>
         public float SpeedShare => Held != null ? CarryMath.SpeedShare(Held.Type.weightKg) : 1f;
@@ -37,6 +38,7 @@ namespace Downhill.OnFoot
         PlayerWalker walker;
 
         BoxCollider solid;
+        Animal beast; // the one Next meant by Ride
 
         void Awake()
         {
@@ -52,9 +54,9 @@ namespace Downhill.OnFoot
         /// Makes the held item part of the walker's own shape, so it bumps into things with them. The item's own
         /// collider stays off, or it would push whoever holds it.
         /// </summary>
-        void ShapeSolid()
+        internal void Reshape()
         {
-            solid.enabled = held != null;
+            solid.enabled = held != null && !walker.Riding; // on an animal it would push the animal
             // Picking something up against a wall eases them back from it instead of flinging them.
             walker.Body.maxDepenetrationVelocity = held != null ? 2f : Physics.defaultMaxDepenetrationVelocity;
             if (held == null) return;
@@ -74,28 +76,46 @@ namespace Downhill.OnFoot
         {
             cargo = Held;
             slot = 0;
+            beast = null;
             if (walker.Limp) return Action.None;
+            if (walker.Riding) return Action.GetOff;
             var boarding = walker.Car;
             bool atCar = boarding != null && boarding.CanReach(walker);
             CarCargo stowage = null;
             if (atCar) boarding.TryGetComponent(out stowage);
 
-            if (Held != null)
-                return stowage != null && stowage.FindRoom(Held, transform.position, out slot) ? Action.Stow : Action.PutDown;
-
             var best = Action.None;
             float rank = float.MaxValue;
+            foreach (var animal in Animal.All)
+            {
+                if (animal.Rider != null || animal.Dazed || (animal.transform.position - transform.position).sqrMagnitude > 16f) continue;
+                foreach (var shape in animal.Shapes)
+                {
+                    float r = Rank(shape, out float gap);
+                    // With full arms the button usually means putting it down, so only an animal right in front counts.
+                    if (gap > reach || r >= rank || Held != null && r > gap - 0.2f) continue;
+                    rank = r;
+                    best = Action.Ride;
+                    beast = animal;
+                }
+            }
+
+            if (Held != null)
+                return stowage != null && stowage.FindRoom(Held, transform.position, out slot) ? Action.Stow : best == Action.Ride ? best : Action.PutDown;
+
             if (atCar)
             {
-                best = Action.GetIn;
+                var carAction = Action.GetIn;
                 if (stowage != null && stowage.IsAtBack(transform.position) && stowage.FindCargo(out slot))
                 {
-                    best = Action.Unload;
+                    carAction = Action.Unload;
                     cargo = stowage.At(slot);
                 }
+                float carRank = float.MaxValue;
                 boarding.GetComponentsInChildren(found);
                 foreach (var c in found)
-                    if (c.enabled && !c.isTrigger) rank = Mathf.Min(rank, Rank(c, out _));
+                    if (c.enabled && !c.isTrigger) carRank = Mathf.Min(carRank, Rank(c, out _));
+                if (best == Action.None || carRank < rank) { best = carAction; rank = carRank; }
             }
             foreach (var other in WorldCargo.All)
             {
@@ -120,7 +140,7 @@ namespace Downhill.OnFoot
             return CarryMath.Rank(gap, gap > 0.01f ? Vector3.Dot(to / gap, transform.forward) : 1f);
         }
 
-        /// <summary>Does it. True if they got in the car, which removes them.</summary>
+        /// <summary>Does it. True if they got in the car, which removes them, or on an animal.</summary>
         public bool Use()
         {
             switch (Next(out var cargo, out int slot))
@@ -130,6 +150,7 @@ namespace Downhill.OnFoot
                 case Action.Unload: cargo.PutInHands(this); break;
                 case Action.Stow: cargo.PutOnCar(walker.Car.GetComponent<CarCargo>(), slot); break;
                 case Action.PutDown: PutDown(); break;
+                case Action.Ride: walker.Ride(beast); return true;
             }
             return false;
         }
@@ -178,6 +199,8 @@ namespace Downhill.OnFoot
                 case Action.Unload: return "unload " + cargo.Describe();
                 case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().slots[slot].name;
                 case Action.PutDown: return "put down " + cargo.Describe();
+                case Action.Ride: return "ride the " + beast.Kind.ToString().ToLowerInvariant();
+                case Action.GetOff: return "get off";
                 default: return null;
             }
         }

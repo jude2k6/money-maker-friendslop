@@ -26,6 +26,11 @@ namespace Downhill.World
         [Tooltip("One per surface, in this order: trail, grass, scree, trees, cliff.")]
         public TerrainLayer[] layers = new TerrainLayer[0];
         public PhysicsMaterial groundPhysics;
+        [Tooltip("What grows or lies on the ground, one per CoverKind, in order. Each must be a single mesh with a single, instanced material.")]
+        public GameObject[] cover = new GameObject[0];
+        [Tooltip("One per AnimalKind, in order: goat, cow, pig.")]
+        public GameObject[] animals = new GameObject[0];
+        public GameObject truck, trailer;
 
         /// <summary>The model for a prop, or null if there is none.</summary>
         public GameObject Pick(PropKind kind, double look)

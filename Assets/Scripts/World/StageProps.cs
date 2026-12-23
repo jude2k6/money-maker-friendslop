@@ -5,7 +5,7 @@ using Downhill.Rules.Mountain;
 
 namespace Downhill.World
 {
-    public enum PropKind { Tree, Boulder, Ramp, TrailMarker, SignJump, SignDanger, SignLeft, SignRight, Arch, Tent, Campfire }
+    public enum PropKind { Tree, Boulder, Ramp, TrailMarker, SignJump, SignDanger, SignLeft, SignRight, Arch, Tent, Campfire, CliffFlag }
 
     /// <summary>One thing to place on the mountain, in world metres.</summary>
     public struct Prop
@@ -28,7 +28,7 @@ namespace Downhill.World
         /// <summary>Shortcuts at least this visible get signs. The rest are for players to find.</summary>
         public const double SignpostedFrom = 0.5;
 
-        const double MarkerSpacing = 50, ArchInset = 2;
+        const double MarkerSpacing = 50, ArchInset = 2, FlagSpacing = 14, SlideWarning = 60;
 
         readonly MountainLayout layout;
         readonly MountainConfig config;
@@ -37,13 +37,16 @@ namespace Downhill.World
         readonly SeededRandom looks; // only for looks and tree sizes, so it is separate from the layout's own rolls
         readonly List<Prop> props = new List<Prop>();
 
-        public static List<Prop> For(MountainLayout layout, StageGround ground)
+        /// <param name="rockslides">Put up warnings where rocks come down. Without them nothing falls there.</param>
+        public static List<Prop> For(MountainLayout layout, StageGround ground, bool rockslides = false)
         {
             var list = new StageProps(layout, ground);
             list.AddCamps();
             list.AddRamps();
             list.AddShortcutSigns();
+            if (rockslides) list.AddSlideSigns();
             list.AddTrailMarkers(); // after the signs, to keep clear of them
+            list.AddCliffFlags();
             list.AddBoulders();
             list.AddTrees();
             return list.props;
@@ -140,6 +143,43 @@ namespace Downhill.World
                 if (s.Type == ShortcutType.CarKiller) AddSign(PropKind.SignDanger, s.LeaveStation - 25, side);
                 AddSign(side > 0 ? PropKind.SignRight : PropKind.SignLeft, s.LeaveStation - 10, side);
             }
+        }
+
+        /// <summary>On the side the rocks come from.</summary>
+        void AddSlideSigns()
+        {
+            foreach (var slide in stage.Rockslides)
+                AddSign(PropKind.SignDanger, slide.Station - SlideWarning, SideOfTrail(slide.Source, slide.Station));
+        }
+
+        /// <summary>
+        /// Flags round every ravine but not across its lower end, because from up the hill the ground hides it. A
+        /// jump's own line stays clear.
+        /// </summary>
+        void AddCliffFlags()
+        {
+            foreach (var r in stage.Ravines)
+            {
+                bool down = r.A.Z <= r.B.Z;
+                MapPoint top = down ? r.A : r.B, bottom = down ? r.B : r.A;
+                double length = top.DistanceTo(bottom), dx = (bottom.X - top.X) / length, dz = (bottom.Z - top.Z) / length;
+                double off = r.HalfWidth + config.cliffRim + 0.5;
+                int count = (int)(length / FlagSpacing);
+                for (int i = 0; i <= count; i++)
+                foreach (int side in new[] { -1, 1 })
+                {
+                    double along = i * length / Math.Max(1, count);
+                    AddFlag(new MapPoint(top.X + dx * along + dz * off * side, top.Z + dz * along - dx * off * side));
+                }
+                AddFlag(new MapPoint(top.X - dx * off, top.Z - dz * off));
+            }
+        }
+
+        void AddFlag(MapPoint p)
+        {
+            if (p.X < 1 || p.X > stage.SizeX - 1 || InTheWay(p)) return;
+            foreach (var b in stage.Boulders) if (p.DistanceTo(b.Position) < b.Radius + 0.5) return;
+            Add(PropKind.CliffFlag, p, 0, 1);
         }
 
         void AddTrailMarkers()

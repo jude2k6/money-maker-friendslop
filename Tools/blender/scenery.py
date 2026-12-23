@@ -235,6 +235,40 @@ def bush():
     return [p]
 
 
+# ---------------------------------------------------------------- ground cover
+# Drawn in their thousands by Unity's terrain, which needs a single mesh with a single material: one Part, one colour.
+
+def grass_tuft():
+    p, rng = Part("GrassTuft"), random.Random(3)
+    for i in range(7):
+        a, r, h = i * 2.4, .05 + .11 * (i % 3) / 2, rng.uniform(.24, .42)
+        x, z, out = r * math.cos(a), r * math.sin(a), rng.uniform(.5, 1.1)
+        side = (-.035 * math.sin(a), .035 * math.cos(a))
+        tip = (x * (1 + out), h, z * (1 + out))
+        # A thin three-sided blade, so it shows from every side.
+        p.mesh([(x + side[0], -.08, z + side[1]), (x - side[0], -.08, z - side[1]), (x * 1.35, -.08, z * 1.35), tip],
+               [(0, 1, 2), (0, 1, 3), (1, 2, 3), (2, 0, 3)], "Grass")
+    return [p]
+
+
+def scree_stones():
+    p = Part("ScreeStones")
+    for i, (x, z, size) in enumerate(((0, 0, .34), (.36, .12, .22), (-.28, .26, .2), (.1, -.34, .25), (-.34, -.2, .14), (.42, -.25, .12))):
+        p.blob((x, size * .22, z), (size * 1.25, size * .8, size), "Rock", detail=1, rot=(0, i * 50, 0), wobble=size * .09, seed=i)
+    return [p]
+
+
+def fern():
+    p, rng = Part("Fern"), random.Random(8)
+    for i in range(6):
+        a, reach, h = i * math.tau / 6 + rng.uniform(-.2, .2), rng.uniform(.38, .55), rng.uniform(.22, .34)
+        c, s, w = math.cos(a), math.sin(a), .085
+        at = lambda along, y, side=0: (c * along - s * side, y, s * along + c * side)
+        p.mesh([at(.02, -.05), at(reach * .55, h, w), at(reach * .55, h, -w), at(reach * .5, h - .03), at(reach, h * .55)],
+               [(0, 1, 2), (1, 4, 2), (0, 3, 1), (0, 2, 3), (1, 3, 4), (2, 4, 3)], "LeafDark")
+    return [p]
+
+
 # ---------------------------------------------------------------- rocks and logs
 
 def boulder(name, *lumps):
@@ -392,6 +426,17 @@ def trail_marker():
     p.box((0, 1.45, 0), (.2, .42, .2), "Orange", top=(.7, .7), wobble=.012)
     p.box((0, .95, 0), (.19, .14, .19), "Black")
     move(p, 0, rot=(4, 12, -5))
+    return [root, p]
+
+
+def cliff_flag():
+    """Stands along the uphill edge of a ravine, tall enough to see over a rise."""
+    root, p = stand("CliffFlag")
+    post(p, 0, 0, 1.9, .09, "White")
+    for y in (.55, 1.1):
+        p.box((0, y, 0), (.11, .2, .11), "Black")
+    slab(p, [(.03, 1.86, 0), (.78, 1.70, .08), (.72, 1.42, -.04), (.03, 1.30, 0)], .03, "Orange")
+    move(p, 0, rot=(-3, 0, 4))
     return [root, p]
 
 
@@ -797,7 +842,8 @@ def scrap_pile():
 
 
 SCENERY = [tree_pine_a, tree_pine_b, tree_dead, tree_round, stump, bush, boulder_a, boulder_b, boulder_c, log_obstacle, ramp,
-           sign_arrow_left, sign_arrow_right, sign_danger, sign_jump, trail_marker, guardrail, checkpoint_arch]
+           sign_arrow_left, sign_arrow_right, sign_danger, sign_jump, trail_marker, cliff_flag, guardrail, checkpoint_arch,
+           grass_tuft, scree_stones, fern]
 CAMP = [tent, campfire, cargo_board, repair_bench, oil_drum, tyre_stack, camp_lantern, generator, shack, scrap_pile]
 
 if __name__ == "__main__":

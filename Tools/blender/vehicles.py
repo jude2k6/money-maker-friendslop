@@ -900,7 +900,74 @@ def mod_rocket_booster():
     return [cradle, part, nozzle]
 
 
+# ---- The logging truck ---------------------------------------------------------------------
+# Two models, each centred between its axles, so the game can lay each along the bends of the trail. The
+# trailer's front end rests on the tractor's back axle. The axle positions must match World/TruckRoute.cs.
+
+def truck_axle(body, name, z, twin=False, radius=.5):
+    """A pair of wheels that turn together."""
+    axle = kit.Part(name, (0, radius, z), body, kit.spin("x"))
+    axle.cyl((0, radius, z), .08, 1.9, "DarkMetal", "x", 6)
+    for s in SIDES:
+        x, w = s * (.86 if twin else .98), .52 if twin else .3
+        axle.cyl((x, radius, z), radius, w, "Rubber", "x", 12)
+        axle.cyl((s * (abs(x) + w / 2), radius, z), radius * .55, .05, "Orange", "x", 8)
+        axle.box((s * (abs(x) + w / 2 + .02), radius + .15, z), (.04, .12, .08), "White")  # shows that it's turning
+    return axle
+
+
+def logging_truck():
+    body = kit.Part("LoggingTruck")
+    span(body, (-.45, .45), (.55, .85), (-2.7, 2.3), "DarkMetal")                  # chassis
+    body.box((0, 1.35, 2.15), (1.7, 1.05, 1.5), "Orange", top=(.92, .94), wobble=.02)  # bonnet
+    body.box((0, 1.33, 2.92), (1.3, .85, .06), "DarkMetal")
+    for i in range(4):
+        body.box((-.45 + i * .3, 1.33, 2.96), (.09, .78, .05), "Metal")            # grille teeth
+    body.box((0, .72, 3.02), (2.4, .38, .22), "Metal", wobble=.02)                 # bumper
+    body.box((0, 1.02, 3.10), (1.3, .5, .09), "Rust", rot=(-8, 0, 0))              # somebody's old bonnet, as a bull bar
+    body.box((0, 1.95, .72), (2.2, 2.2, 1.5), "Orange", top=(.93, .86), wobble=.015)   # cab
+    body.box((0, 2.42, 1.40), (1.78, .72, .10), "Glass", rot=(-6, 0, 0))
+    for s in SIDES:
+        body.box((s * 1.06, 2.42, .74), (.08, .64, .95), "Glass", rot=(0, 0, s * 2))
+        body.box((s * .98, .98, 1.9), (.36, .14, 1.35), "Orange", rot=(0, 0, -s * 5))  # mudguards
+        body.rod((s * .98, 1.0, -.22), (s * .98, 3.6, -.22), .09, "Metal", 6)      # stacks
+        body.box((s * 1.28, 2.45, 1.45), (.24, .5, .07), "DarkMetal")              # mirrors
+        body.box((s * .95, .62, .7), (.42, .55, 1.3), "Metal")                     # tanks
+    body.box((0, 3.12, .85), (1.5, .24, .22), "Yellow", rot=(0, 0, 2))             # name board
+    for i in range(5):
+        body.cyl((-.8 + i * .4, 3.18, 1.02), .08, .07, "Headlight", "z", 6)
+    body.cyl((0, .92, -1.9), .5, .14, "DarkMetal", sides=10)                       # what the trailer sits on
+    points = [headlight(body, s * .92, 1.18, 2.98, .17) for s in SIDES]
+    for s in SIDES:
+        body.box((s * .7, .75, -2.72), (.3, .14, .05), "Taillight")
+    return [body, truck_axle(body, "Axle_F", 1.9), truck_axle(body, "Axle_R", -1.9, twin=True)] + points
+
+
+def logging_trailer():
+    body = kit.Part("LoggingTrailer")
+    span(body, (-.35, .35), (1.0, 1.24), (-5.0, 4.4), "DarkMetal")
+    for z in (3.2, 0, -3.4):                                                       # bunks with stakes
+        body.box((0, 1.32, z), (2.3, .16, .22), "Rust")
+        for s in SIDES:
+            body.box((s * 1.1, 2.2, z), (.12, 1.8, .16), "Rust", rot=(0, 0, -s * 3))
+    rows = [(1.68, (-.72, 0, .72)), (2.28, (-.38, .36)), (2.80, (.02,))]
+    for k, (y, xs) in enumerate(rows):
+        for i, x in enumerate(xs):
+            a, b, r = (x, y, -5.7 + .35 * ((i + k) % 3)), (x, y + .03, 4.1 - .3 * ((i * 2 + k) % 3)), .33 - .02 * k
+            body.rod(a, b, r, "Bark", 8)
+            for end, way in ((a, -1), (b, 1)):
+                body.cyl((end[0], end[1], end[2] + way * .01), r * .86, .04, "Cream", "z", 8)
+    for z in (1.6, -1.8):                                                          # chains over the load
+        tube(body, [(-1.12, 1.4, z), (-1.02, 2.1, z), (-.35, 3.12, z), (.4, 3.12, z), (1.02, 2.1, z), (1.12, 1.4, z)], .035, "Metal", (0, 0, 1), 4)
+    body.box((.02, 2.68, -5.06), (.3, .42, .03), "ClothRed", rot=(0, 0, 8))         # the legally required rag
+    span(body, (-.4, .4), (.5, 1.0), (-4.7, -3.0), "DarkMetal")
+    for s in SIDES:
+        body.box((s * .8, .95, -5.02), (.3, .14, .05), "Taillight")
+    return [body, truck_axle(body, "Axle_A", -3.4, twin=True), truck_axle(body, "Axle_B", -4.5, twin=True)]
+
+
 MODELS = {
+    "LoggingTruck": logging_truck, "LoggingTrailer": logging_trailer,
     "JunkCar": junk_car, "Wheel": wheel, "MilkFloat": milk_float, "GolfCart": golf_cart, "Hearse": hearse,
     "ModRearBallast": mod_rear_ballast, "ModFrontBallast": mod_front_ballast, "ModLiftKit": mod_lift_kit,
     "ModLoweredSuspension": mod_lowered_suspension, "ModRollCage": mod_roll_cage, "ModBigTires": mod_big_tires,
