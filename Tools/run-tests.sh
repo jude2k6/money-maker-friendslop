@@ -43,7 +43,7 @@ if [[ $# -gt 0 ]]; then
   if [[ "$1" == Mountain ]]; then SOURCES+=("${WORLD[@]}"); TESTS+=("$ROOT/Tools/tests/WorldTests.cs"); fi
 else
   mapfile -t -O "${#SOURCES[@]}" SOURCES < <(find "$ROOT/Assets/Scripts/Rules" -name '*.cs')
-  SOURCES+=("$ROOT"/Assets/Scripts/Radio/Radio{Codec,Transmitter,Receiver}.cs "${WORLD[@]}")
+  SOURCES+=("$ROOT"/Assets/Scripts/Radio/{RadioCodec,RadioTransmitter,RadioReceiver,VoiceBuffer,ProximityVoice,ProximityMixer}.cs "${WORLD[@]}")
 fi
 
 refs=()

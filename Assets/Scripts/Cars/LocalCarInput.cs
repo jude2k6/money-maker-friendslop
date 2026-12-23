@@ -14,6 +14,7 @@ namespace Downhill.Cars
     {
         CarController car;
         CarRadio radio;
+        CarBoarding boarding;
 
         void Awake()
         {
@@ -25,16 +26,22 @@ namespace Downhill.Cars
         void Start()
         {
             if (TryGetComponent(out CarPaint paint)) paint.Claim();
-            if (TryGetComponent(out CarBoarding boarding))
+            if (TryGetComponent(out boarding))
                 boarding.GotOut += w => w.gameObject.AddComponent<LocalWalkerInput>().Begin(car, w.SetInput);
         }
 
         void Update()
         {
-            if (car.Driverless) { if (radio != null) radio.SetTalkButton(false); return; } // LocalWalkerInput has the controls
+            if (car.Driverless) // LocalWalkerInput has the controls, apart from talking
+            {
+                if (radio == null) return;
+                radio.Control(DriverControls.TalkHeld, onFoot: true);
+                if (boarding != null && boarding.Walker != null) boarding.Walker.Talking = radio.IsSpeaking;
+                return;
+            }
             CarInputState s = DriverControls.Read();
             car.SetInput(s);
-            if (radio != null) radio.SetTalkButton(s.talk);
+            if (radio != null) radio.Control(s.talk, onFoot: false);
         }
     }
 }

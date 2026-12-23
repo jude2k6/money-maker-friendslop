@@ -6,26 +6,33 @@ using UnityEngine;
 namespace Downhill.Radio
 {
     /// <summary>
-    /// A car's CB radio. Hold the talk button to transmit to every other car; you can't hear anyone while you do.
-    /// This part handles the button, microphone, lamp and hand mic. NetworkCar carries the packets.
+    /// A car's CB radio, and its driver's voice wherever they are. In the car the talk button keys the CB, which
+    /// reaches every other car, and you can't hear anyone while you hold it. On foot there is no CB: people
+    /// nearby hear you. <see cref="VoiceRules"/> says who hears what. This part handles the button, microphone,
+    /// lamp and hand mic. NetworkCar carries the packets.
     /// </summary>
     public class CarRadio : MonoBehaviour
     {
-        const float TalkingTimeout = 0.3f;
+        const float TalkingTimeout = 0.3f, MicrophoneRetry = 2f;
 
-        /// <summary>Set by NetworkCar on the car this machine drives. Null in the solo test scenes, where there is nobody to hear.</summary>
-        public Action<ushort, byte[]> Transmit;
+        /// <summary>
+        /// Set by NetworkCar on the car this machine drives: sequence, whether the CB is keyed, and the sound.
+        /// Null in the solo test scenes, where there is nobody to hear.
+        /// </summary>
+        public Action<ushort, bool, byte[]> Transmit;
 
         /// <summary>Someone is talking on this car's radio, here or on another machine.</summary>
-        public bool IsTalking => held || Time.unscaledTime - lastHeard < TalkingTimeout;
+        public bool IsTalking => keyed || Time.unscaledTime - lastCb < TalkingTimeout;
+        /// <summary>This car's player can be heard speaking, on the radio or not, in the car or out of it.</summary>
+        public bool IsSpeaking => IsTalking || Time.unscaledTime - lastVoice < TalkingTimeout;
         public bool NoMicrophone { get; private set; }
 
         readonly MicrophoneInput microphone = new MicrophoneInput();
         ModelJoint handMic;
         Renderer lamp;
         ushort sequence;
-        bool held;
-        float lastHeard = -10f, lift;
+        bool keyed, buttonDown;
+        float lastCb = -10f, lastVoice = -10f, nextTry, lift;
 
         void Awake()
         {
@@ -37,30 +44,69 @@ namespace Downhill.Radio
         }
 
         /// <summary>Call every frame on the car this machine drives.</summary>
-        public void SetTalkButton(bool down)
+        public void Control(bool talkDown, bool onFoot)
         {
-            if (down == held) return;
-            held = down;
+            bool open = VoiceSettings.OpenMic;
+            bool live = (talkDown || open) && (Transmit != null || RadioSpeaker.HearMyself);
+            // Before the CB changes, so the last of a message goes the same way as the rest.
+            if (!live && microphone.Running) microphone.End();
+            Key(talkDown && !onFoot);
+
+            if (talkDown && !buttonDown)
+            {
+                nextTry = 0f;
+                NoMicrophone = !microphone.Available;
+            }
+            buttonDown = talkDown;
+            if (!live) return;
+            if (!microphone.Running && Time.unscaledTime >= nextTry)
+            {
+                nextTry = Time.unscaledTime + MicrophoneRetry;
+                microphone.Begin(Send);
+            }
+            microphone.Threshold = open && !talkDown ? VoiceSettings.Threshold : 0f;
+        }
+
+        void Key(bool down)
+        {
+            if (down == keyed) return;
+            keyed = down;
+            bool deaf = down && !RadioSpeaker.HearMyself;
             var speaker = RadioSpeaker.Instance.receiver;
-            speaker.muted = down && !RadioSpeaker.HearMyself;
+            speaker.muted = deaf;
+            ProximitySpeaker.Instance.mixer.muted = deaf;
             speaker.Click();
-            if (!down) { microphone.End(); return; }
-            NoMicrophone = !microphone.Available;
-            if (Transmit != null || RadioSpeaker.HearMyself) microphone.Begin(Send);
         }
 
         void Send(byte[] packet)
         {
-            Transmit?.Invoke(sequence, packet);
-            if (RadioSpeaker.HearMyself) RadioSpeaker.Instance.receiver.Push(ulong.MaxValue, sequence, packet);
+            lastVoice = Time.unscaledTime;
+            Transmit?.Invoke(sequence, keyed, packet);
+            if (RadioSpeaker.HearMyself)
+            {
+                if (keyed) RadioSpeaker.Instance.receiver.Push(ulong.MaxValue, sequence, packet);
+                else
+                {
+                    var mixer = ProximitySpeaker.Instance.mixer;
+                    mixer.Place(ulong.MaxValue, 1f, 1f);
+                    mixer.Push(ulong.MaxValue, sequence, packet);
+                }
+            }
             sequence++;
         }
 
-        /// <summary>A packet from the player driving this car, on another machine.</summary>
+        /// <summary>A CB packet from the player driving this car, on another machine.</summary>
         public void Receive(ulong sender, ushort packetSequence, byte[] packet)
         {
-            lastHeard = Time.unscaledTime;
+            lastCb = Time.unscaledTime;
             RadioSpeaker.Instance.receiver.Push(sender, packetSequence, packet);
+        }
+
+        /// <summary>This car's player was heard nearby, not through our radio. If they're on the CB it still shows.</summary>
+        public void Overhear(bool onCb)
+        {
+            lastVoice = Time.unscaledTime;
+            if (onCb) lastCb = Time.unscaledTime;
         }
 
         void Update()
@@ -76,7 +122,9 @@ namespace Downhill.Radio
 
         void OnDisable()
         {
-            if (held) SetTalkButton(false); // otherwise everyone stays muted
+            if (microphone.Running) microphone.End();
+            Key(false); // otherwise everyone stays muted
+            buttonDown = false;
             microphone.Close();
         }
     }

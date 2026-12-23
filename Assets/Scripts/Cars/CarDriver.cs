@@ -73,7 +73,7 @@ namespace Downhill.Cars
 
             airTime = car.GroundedWheelCount == 0 ? airTime + dt : 0f;
             driver.Falling = airTime > 0.7f;
-            driver.Talking = radio != null && radio.IsTalking;
+            driver.Talking = radio != null && radio.IsSpeaking;
 
             // Hands follow the wheel only part of the way round, so the arms never tangle.
             Vector3 up = Quaternion.AngleAxis(26.6f, transform.right) * transform.up; // up the face of the wheel
@@ -81,7 +81,7 @@ namespace Downhill.Cars
             Quaternion turned = Quaternion.AngleAxis(-car.CurrentSteer * 55f, column);
             driver.leftHand = wheel.position + turned * (-transform.right * gripRadius);
             driver.rightHand = wheel.position + turned * (transform.right * gripRadius);
-            if (driver.Talking && mic != null) driver.rightHand = mic.position;
+            if (radio != null && radio.IsTalking && mic != null) driver.rightHand = mic.position;
 
             // Right foot to the throttle or the brake, a little apart.
             float press = car.Input.throttle;

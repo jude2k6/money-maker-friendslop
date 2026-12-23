@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Downhill.Radio
 {
     /// <summary>
-    /// The default microphone, listened to only while the talk button is down. Opening it takes a moment,
+    /// The default microphone, listened to only between Begin and End: while the talk button is down, or all
+    /// the time with an open mic. Opening it takes a moment,
     /// so it stays open for a few seconds after use rather than cutting off the start of every reply. What it
     /// picks up in between is thrown away.
     /// </summary>
@@ -20,6 +21,9 @@ namespace Downhill.Radio
         float lastUsed;
 
         public bool Available => Microphone.devices.Length > 0;
+        public bool Running => transmitter != null;
+        /// <summary>See <see cref="RadioTransmitter.threshold"/>.</summary>
+        public float Threshold { set { if (transmitter != null) transmitter.threshold = value; } }
 
         public void Begin(Action<byte[]> send)
         {
@@ -45,6 +49,7 @@ namespace Downhill.Radio
                 return;
             }
             lastUsed = Time.unscaledTime;
+            if (!Microphone.IsRecording(null)) { Close(); return; } // unplugged
             int count = (Microphone.GetPosition(null) - readPosition + clip.samples) % clip.samples;
             if (count == 0) return;
             // GetData fills the whole array, so its length has to be exact. It wraps round the end of the clip itself.

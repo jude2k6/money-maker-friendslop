@@ -112,6 +112,14 @@ namespace Downhill.Debugging
             Slider("Volume", ref RadioSpeaker.Volume, 0f, 1f);
             RadioSpeaker.HearMyself = GUILayout.Toggle(RadioSpeaker.HearMyself, "Hear myself (to test the microphone; use headphones)");
 
+            Section("Voice (saved right away)");
+            bool openMic = GUILayout.Toggle(VoiceSettings.OpenMic, "Open mic (otherwise hold the talk button)");
+            if (openMic != VoiceSettings.OpenMic) VoiceSettings.OpenMic = openMic;
+            float threshold = VoiceSettings.Threshold;
+            if (Slider("Open mic threshold", ref threshold, 0.002f, 0.2f)) VoiceSettings.Threshold = threshold;
+            float voices = VoiceSettings.Volume;
+            if (Slider("Volume of people nearby", ref voices, 0f, 1f)) VoiceSettings.Volume = voices;
+
             Section("Rumble (saved right away)");
             bool rumbleOn = GUILayout.Toggle(Rumble.Enabled, "Rumble on");
             if (rumbleOn != Rumble.Enabled) Rumble.Enabled = rumbleOn;

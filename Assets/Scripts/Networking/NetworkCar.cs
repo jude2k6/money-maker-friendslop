@@ -99,6 +99,13 @@ namespace Downhill.Networking
         CarBoarding boarding;
         CarFitter fitter;
 
+        /// <summary>The car of the player on this machine.</summary>
+        static NetworkCar mine;
+        float lastNearby = -10f;
+
+        /// <summary>Set by NetworkWalker while this car's player is out of it.</summary>
+        public PlayerWalker OnFoot { get; set; }
+
         // Owner side: what was last sent.
         CarInputState lastSent;
         float lastSendTime;
@@ -182,6 +189,7 @@ namespace Downhill.Networking
             {
                 var cam = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
                 if (cam != null) cam.SetTarget(car.Body);
+                mine = this;
                 if (radio != null) radio.Transmit = SendVoice;
             }
         }
@@ -216,6 +224,8 @@ namespace Downhill.Networking
             if (paint != null) paint.Repainted -= SendPaint;
             if (boarding != null) boarding.GotOut -= SpawnWalker;
             if (radio != null) radio.Transmit = null;
+            if (mine == this) mine = null;
+            if (NetworkObject.IsPlayerObject) ProximitySpeaker.Forget(OwnerClientId);
         }
 
         void OnLightsChanged(bool previous, bool current)
@@ -262,6 +272,7 @@ namespace Downhill.Networking
             if (!IsServer) car.CurrentSteer = steer.Value / 127f;
             // The towed car may not have spawned here yet when the rope state arrived.
             if (!IsServer && towing.Value && rope != null && !rope.IsAttached) ApplyTowVisual();
+            UpdateVoice();
         }
 
         void FixedUpdate()
@@ -289,11 +300,11 @@ namespace Downhill.Networking
         {
             if (car.Driverless) // the NetworkWalker has the controls
             {
-                if (radio != null) radio.SetTalkButton(false);
+                if (radio != null) radio.Control(DriverControls.TalkHeld, onFoot: true);
                 return;
             }
             CarInputState s = DriverControls.Read();
-            if (radio != null) radio.SetTalkButton(s.talk);
+            if (radio != null) radio.Control(s.talk, onFoot: false);
 
             if (IsServer)
             {
@@ -339,26 +350,78 @@ namespace Downhill.Networking
             car.SetInput(s);
         }
 
-        // ---------- CB radio: driver to host to everyone else ----------
+        // ---------- Voice: speaker to host to whoever can hear ----------
 
-        void SendVoice(ushort sequence, byte[] packet)
+        void SendVoice(ushort sequence, bool keyed, byte[] packet)
         {
             if (!IsSpawned) return;
-            if (IsServer) VoiceRpc(sequence, packet);
-            else SubmitVoiceRpc(sequence, packet);
+            if (IsServer) RouteVoice(sequence, keyed, packet);
+            else SubmitVoiceRpc(sequence, keyed, packet);
         }
 
         // Unreliable: voice that arrives late is no use.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
-        void SubmitVoiceRpc(ushort sequence, byte[] packet)
+        void SubmitVoiceRpc(ushort sequence, bool keyed, byte[] packet)
         {
-            if (packet != null && packet.Length == RadioCodec.PacketBytes) VoiceRpc(sequence, packet);
+            if (packet != null && packet.Length == RadioCodec.PacketBytes) RouteVoice(sequence, keyed, packet);
         }
 
-        [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Server, Delivery = RpcDelivery.Unreliable)]
-        void VoiceRpc(ushort sequence, byte[] packet)
+        /// <summary>Host only. Each other player gets it over their CB, from nearby, or not at all.</summary>
+        void RouteVoice(ushort sequence, bool keyed, byte[] packet)
         {
-            if (radio != null) radio.Receive(OwnerClientId, sequence, packet);
+            foreach (var other in CarController.All)
+            {
+                if (other == car || !other.TryGetComponent(out NetworkCar listener) || !listener.IsSpawned || !listener.NetworkObject.IsPlayerObject) continue;
+                VoiceRoute route = VoiceRules.Route(keyed, car.Driverless, other.Driverless,
+                    Vector3.Distance(VoicePoint, listener.VoicePoint), VoiceRules.Config);
+                if (route != VoiceRoute.None)
+                    HearVoiceRpc(sequence, (byte)route, keyed && !car.Driverless, packet, RpcTarget.Single(listener.OwnerClientId, RpcTargetUse.Temp));
+            }
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server, Delivery = RpcDelivery.Unreliable)]
+        void HearVoiceRpc(ushort sequence, byte route, bool onCb, byte[] packet, RpcParams rpc)
+        {
+            if (radio == null) return;
+            if (route == (byte)VoiceRoute.Radio)
+            {
+                radio.Receive(OwnerClientId, sequence, packet);
+                return;
+            }
+            lastNearby = Time.unscaledTime;
+            PlaceVoice();
+            ProximitySpeaker.Instance.mixer.Push(OwnerClientId, sequence, packet);
+            radio.Overhear(onCb);
+        }
+
+        /// <summary>This player's mouth: theirs on foot, or else the driver's seat.</summary>
+        Vector3 VoicePoint
+        {
+            get
+            {
+                PlayerWalker walker = OnFoot != null || boarding == null ? OnFoot : boarding.Walker;
+                return car.Driverless && walker != null ? walker.Focus : transform.position + Vector3.up * 1.3f;
+            }
+        }
+
+        /// <summary>Keeps a nearby voice coming from where they are. Distance is from our player, direction from the camera.</summary>
+        void PlaceVoice()
+        {
+            Camera cam = Camera.main;
+            if (mine == null || cam == null) return;
+            Vector3 at = VoicePoint;
+            Vector3 seen = cam.transform.InverseTransformPoint(at);
+            VoiceRules.Stereo(VoiceRules.Loudness(Vector3.Distance(at, mine.VoicePoint), VoiceRules.Config), seen.x, seen.z,
+                out float left, out float right);
+            ProximitySpeaker.Instance.mixer.Place(OwnerClientId, left, right);
+        }
+
+        void UpdateVoice()
+        {
+            if (radio == null || !NetworkObject.IsPlayerObject) return;
+            if (OnFoot != null) OnFoot.Talking = radio.IsSpeaking;
+            // A little past the last packet, while what's buffered plays out.
+            if (Time.unscaledTime - lastNearby < 1f) PlaceVoice();
         }
 
         void SendHapticPulse(float low, float high, float seconds) =>

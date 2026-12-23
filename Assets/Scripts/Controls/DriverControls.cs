@@ -54,6 +54,9 @@ namespace Downhill.Controls
         }
 
 #if ENABLE_INPUT_SYSTEM
+        /// <summary>The talk button, which also works on foot.</summary>
+        public static bool TalkHeld => ControlBindings.Driver.TalkHeld(CurrentGamepad);
+
         public static bool EscapePressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
         /// <summary>What to press to get in or out, on the keyboard and gamepad.</summary>
@@ -72,6 +75,7 @@ namespace Downhill.Controls
         /// <summary>Live help line for the gamepad.</summary>
         public static string GamepadHelp() => "Gamepad: " + ControlBindings.Driver.Describe(DeviceFamily.Gamepad);
 #else
+        public static bool TalkHeld => false;
         public static bool EscapePressed => false;
         public static string UseHelp() => "";
         public static string KeyboardHelp() => "driving needs the Input System package";

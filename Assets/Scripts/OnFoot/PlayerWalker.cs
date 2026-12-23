@@ -46,6 +46,8 @@ namespace Downhill.OnFoot
         /// <summary>How fast they were thrown when last knocked down.</summary>
         public Vector3 ThrownAt { get; private set; }
         public bool Grounded { get; private set; }
+        /// <summary>Their voice can be heard, so their mouth moves.</summary>
+        public bool Talking { get; set; }
         /// <summary>What a camera should look at.</summary>
         public Vector3 Focus => Limp && ragdoll != null && ragdoll.Hips != null
             ? ragdoll.Hips.position + Vector3.up * 0.4f
@@ -238,6 +240,7 @@ namespace Downhill.OnFoot
             airTime = Grounded ? 0f : airTime + Time.deltaTime;
             model.Falling = airTime > 0.4f;
             model.Carrying = Hands.Held != null;
+            model.Talking = Talking;
             // Standing on a moving car isn't running.
             var under = Grounded && ground.collider != null ? ground.collider.GetComponentInParent<CarController>() : null;
             model.groundVelocity = under != null ? under.Velocity : Vector3.zero;
