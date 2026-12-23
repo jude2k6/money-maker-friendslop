@@ -66,10 +66,10 @@ namespace Downhill.World
 
         void OnDestroy() => FreeAssets();
 
-        /// <summary>What a wheel is on. Anything that isn't the ground itself, such as a ramp, grips like the trail.</summary>
+        /// <summary>What a wheel is on. Anything that isn't this mountain's ground, such as a ramp or the slope where players wait, grips like the trail.</summary>
         Surface SurfaceUnder(RaycastHit hit)
         {
-            if (Layout == null || !(hit.collider is TerrainCollider)) return Surface.Trail;
+            if (Layout == null || !(hit.collider is TerrainCollider) || !hit.collider.transform.IsChildOf(transform)) return Surface.Trail;
             Vector3 p = transform.InverseTransformPoint(hit.point);
             return Layout.SurfaceAt(p.x, p.z);
         }

@@ -62,6 +62,16 @@ static class CarGarageTests
         CarDamageCopy.ToSummary(driven, record);
         Check(Json(record) == before, "garage to car and back is identical, windshield and wreck included");
 
+        Check(driven.restores == 1, "a new car given a lost wheel and door says so, once");
+        CarDamageCopy.ToCar(record, driven);
+        Check(driven.restores == 1, "copying again to a car that already lacks them doesn't");
+        var crashed = new CarDamageState { loosePanels = CarPanels.LeftDoor, tornPanels = CarPanels.LeftDoor };
+        crashed.wheelDetached[1] = true;
+        var written = new CarDamageSummary();
+        CarDamageCopy.ToSummary(crashed, written);
+        CarDamageCopy.ToCar(written, crashed);
+        Check(crashed.restores == 0, "nor does reading and writing a car that has just lost them, so they are still seen to fly off");
+
         driven.wheelLoose[0] = 0.5f;
         Check(record.wheelLoose[0] == 0f, "the two never share an array");
 

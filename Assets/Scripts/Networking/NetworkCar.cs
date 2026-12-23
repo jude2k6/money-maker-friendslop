@@ -43,6 +43,7 @@ namespace Downhill.Networking
             public byte detachedMask;
             public byte loosePanels, tornPanels;
             public float windshield;
+            public byte restores;
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
             {
@@ -57,15 +58,16 @@ namespace Downhill.Networking
                 s.SerializeValue(ref loosePanels);
                 s.SerializeValue(ref tornPanels);
                 s.SerializeValue(ref windshield);
+                s.SerializeValue(ref restores);
             }
 
             public bool Equals(DamageSync o) =>
                 axleBend == o.axleBend && steeringJam == o.steeringJam && brakeFade == o.brakeFade &&
                 loose0 == o.loose0 && loose1 == o.loose1 && loose2 == o.loose2 && loose3 == o.loose3 &&
-                detachedMask == o.detachedMask && loosePanels == o.loosePanels && tornPanels == o.tornPanels && windshield == o.windshield;
+                detachedMask == o.detachedMask && loosePanels == o.loosePanels && tornPanels == o.tornPanels && windshield == o.windshield && restores == o.restores;
 
             public override bool Equals(object obj) => obj is DamageSync o && Equals(o);
-            public override int GetHashCode() => HashCode.Combine(axleBend, steeringJam, brakeFade, loose0, loose1, loose2, loose3, HashCode.Combine(detachedMask, loosePanels, tornPanels, windshield));
+            public override int GetHashCode() => HashCode.Combine(axleBend, steeringJam, brakeFade, loose0, loose1, loose2, loose3, HashCode.Combine(detachedMask, loosePanels, tornPanels, windshield, restores));
 
             public static DamageSync From(CarDamageState d)
             {
@@ -80,6 +82,7 @@ namespace Downhill.Networking
                     loosePanels = (byte)d.loosePanels,
                     tornPanels = (byte)d.tornPanels,
                     windshield = d.windshield,
+                    restores = d.restores,
                 };
             }
         }
@@ -479,7 +482,8 @@ namespace Downhill.Networking
 
         // ---------- State: host to clients ----------
 
-        void OnDamageChanged(DamageSync previous, DamageSync current) => ApplyDamage(current, initial: false);
+        // A player who rejoins gets a new car, which is given its old damage a moment after it appears.
+        void OnDamageChanged(DamageSync previous, DamageSync current) => ApplyDamage(current, initial: current.restores != previous.restores);
 
         void ApplyDamage(DamageSync s, bool initial)
         {

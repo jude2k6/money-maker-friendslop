@@ -46,8 +46,10 @@ namespace Downhill.Cars
             car.steeringJam = Clamp(garage.steeringJam, -1f);
             car.brakeFade = Clamp(garage.brakeFade, 0f);
             car.windshield = Clamp(garage.windshieldSmashed, 0f);
+            bool restored = false;
             for (int i = 0; i < CarDamageState.WheelCount; i++)
             {
+                restored |= garage.wheelDetached[i] && !car.wheelDetached[i];
                 car.wheelLoose[i] = Clamp(garage.wheelLoose[i], 0f);
                 car.wheelDetached[i] = garage.wheelDetached[i];
             }
@@ -56,7 +58,10 @@ namespace Downhill.Cars
             // Damage that didn't come from a car doesn't say which panel. Any will do, or it would be lost.
             else if (garage.loosePanels == 0) car.loosePanels = CarPanels.LeftDoor;
             else car.loosePanels = (CarPanels)garage.loosePanels & CarPanels.All;
-            car.tornPanels = (CarPanels)garage.tornPanels & car.loosePanels & CarPanels.Doors;
+            var torn = (CarPanels)garage.tornPanels & car.loosePanels & CarPanels.Doors;
+            restored |= (torn & ~car.tornPanels) != 0;
+            car.tornPanels = torn;
+            if (restored) unchecked { car.restores++; }
         }
 
         static float ShareLoose(CarPanels panels)

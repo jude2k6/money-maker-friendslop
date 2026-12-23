@@ -34,6 +34,9 @@ namespace Downhill.Cars
         /// <summary>0..1. How much of the windshield is smashed, which blocks part of the driver's view.</summary>
         public float windshield;
 
+        /// <summary>Goes up when a new car is given wheels or doors that were lost earlier. Then nobody should see them fly off again.</summary>
+        internal byte restores;
+
         public void Repair()
         {
             loosePanels = tornPanels = CarPanels.None;

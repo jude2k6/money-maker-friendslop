@@ -284,6 +284,7 @@ namespace Downhill.Networking
         {
             foreach (var other in CarController.All) // or the rope would drag one after the other
                 if (other.TryGetComponent(out TowRope rope) && rope.IsAttached && (other == car || rope.Towed == car)) rope.Detach();
+            if (car.TryGetComponent(out Winch winch)) winch.Release(); // or it would pull the car back
             car.Body.linearVelocity = car.Body.angularVelocity = Vector3.zero;
             car.Body.position = position;
             car.Body.rotation = rotation;

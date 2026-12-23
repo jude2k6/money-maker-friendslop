@@ -353,12 +353,12 @@ namespace Downhill.OnFoot
         {
             if (Riding && Mount == null) GetOff(); // its mountain was taken down
             if (Riding) SitOnMount();
+            if (model != null) model.Talking = Talking;
             if (model == null || Limp || Riding) return;
             if (!Simulate) FindGround();
             airTime = Grounded ? 0f : airTime + Time.deltaTime;
             model.Falling = airTime > 0.4f;
             model.Carrying = Hands.Held != null;
-            model.Talking = Talking;
             // Standing on a moving car isn't running.
             var under = Grounded && ground.collider != null ? ground.collider.GetComponentInParent<CarController>() : null;
             model.groundVelocity = under != null ? under.Velocity : Vector3.zero;
