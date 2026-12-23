@@ -197,7 +197,7 @@ namespace Downhill.OnFoot
                 case Action.GetIn: return "get in";
                 case Action.PickUp: return "pick up " + cargo.Describe();
                 case Action.Unload: return "unload " + cargo.Describe();
-                case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().slots[slot].name;
+                case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().NameOf(slot);
                 case Action.PutDown: return "put down " + cargo.Describe();
                 case Action.Ride: return "ride the " + beast.Kind.ToString().ToLowerInvariant();
                 case Action.GetOff: return "get off";

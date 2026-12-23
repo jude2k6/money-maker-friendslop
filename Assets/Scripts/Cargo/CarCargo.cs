@@ -35,9 +35,6 @@ namespace Downhill.Cargo
             new Slot { name = "front left of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
             new Slot { name = "front right of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
         };
-        [Tooltip("Someone standing further back than this is at the boot, metres from the car's middle.")]
-        public float backLine = -1.2f;
-
         WorldCargo[] stowed;
         CarController car;
         CarLoad load;
@@ -72,7 +69,10 @@ namespace Downhill.Cargo
         public WorldCargo At(int slot) => stowed[slot];
 
         /// <summary>At the back of the car is for its cargo, and anywhere else is for getting in.</summary>
-        public bool IsAtBack(Vector3 point) => transform.InverseTransformPoint(point).z < Body.Map(backLine);
+        public bool IsAtBack(Vector3 point) => transform.InverseTransformPoint(point).z < Body.Map(CarBody.ShapeOf(this).backLine);
+
+        /// <summary>A place's name, for the player.</summary>
+        public string NameOf(int slot) => Build.Loaner is LoanerBody body ? CargoPlaces.OnLoaner(slot, body).name : slots[slot].name;
 
         /// <summary>Finds somewhere to put an item: the boot first for someone standing behind the car, and otherwise the roof.</summary>
         public bool FindRoom(WorldCargo cargo, Vector3 from, out int slot)
@@ -138,6 +138,11 @@ namespace Downhill.Cargo
         /// <summary>Where the bottom of an item goes, in the car's space.</summary>
         public Vector3 StowPoint(int slot, WorldCargo cargo)
         {
+            if (Build.Loaner is LoanerBody body)
+            {
+                var place = CargoPlaces.OnLoaner(slot, body);
+                return new Vector3(0f, place.y, place.frontEdge ? place.z - cargo.Box.size.z * 0.5f : place.z);
+            }
             Vector3 p = slots[slot].position + Vector3.up * ModHeight(slots[slot].frontEdge);
             if (slots[slot].frontEdge) p.z = Body.Map(p.z) - cargo.Box.size.z * 0.5f;
             else (p.x, p.z) = CargoPlaces.OnRoof(slot, Build, Body);

@@ -36,7 +36,16 @@ namespace Downhill.Radio
 
         void Awake()
         {
-            foreach (var t in GetComponentsInChildren<Transform>(true))
+            if (TryGetComponent(out CarBody body)) body.Changed += FindParts;
+            FindParts();
+        }
+
+        void FindParts()
+        {
+            lamp = null;
+            handMic = null;
+            lift = 0f;
+            foreach (var t in CarBody.Parts<Transform>(this))
             {
                 if (t.name == "CBLamp") lamp = t.GetComponent<Renderer>();
                 if (t.name == "CBMic") handMic = t.GetComponent<ModelJoint>();

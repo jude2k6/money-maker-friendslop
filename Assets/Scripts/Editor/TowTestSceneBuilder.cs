@@ -378,17 +378,7 @@ namespace Downhill.EditorTools
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
-            var body = Part(root.transform, "Body", PrimitiveType.Cube, new Vector3(0f, 0.65f, 0f), new Vector3(1.8f, 0.7f, 3.9f), mats.paint);
-            body.GetComponent<Collider>().sharedMaterial = mats.carBody;
-            var cabin = Part(root.transform, "Cabin", PrimitiveType.Cube, new Vector3(0f, 1.32f, -0.3f), new Vector3(1.6f, 0.7f, 1.9f), mats.glass);
-            cabin.GetComponent<Collider>().sharedMaterial = mats.carBody;
-
-            // The two boxes stay as the colliders; the model is only for looks.
-            if (Models.Add("Vehicles/JunkCar", root.transform) != null)
-            {
-                Models.HideShape(body);
-                Models.HideShape(cabin);
-            }
+            AddBodies(root, mats);
             var paint = root.AddComponent<CarPaint>();
 
             var car = root.AddComponent<CarController>();
@@ -397,7 +387,7 @@ namespace Downhill.EditorTools
             car.wheels = new CarController.Wheel[4];
             for (int i = 0; i < 4; i++)
             {
-                var pos = new Vector3(i % 2 == 0 ? -0.95f : 0.95f, 0.5f, i < 2 ? 1.3f : -1.3f);
+                var pos = new Vector3(i % 2 == 0 ? -0.95f : 0.95f, 0.5f, i < 2 ? BodyShape.Own.axle : -BodyShape.Own.axle);
                 var pivot = new GameObject("Wheel_" + names[i]).transform;
                 pivot.SetParent(root.transform, false);
                 pivot.localPosition = pos - Vector3.up * car.restLength;
@@ -417,8 +407,8 @@ namespace Downhill.EditorTools
                 };
             }
 
-            car.frontHitch = Marker(root.transform, "FrontHitch", new Vector3(0f, 0.55f, 2.05f));
-            car.rearHitch = Marker(root.transform, "RearHitch", new Vector3(0f, 0.55f, -2.05f));
+            car.frontHitch = Marker(root.transform, "FrontHitch", new Vector3(0f, BodyShape.HitchHeight, BodyShape.Own.frontHitch));
+            car.rearHitch = Marker(root.transform, "RearHitch", new Vector3(0f, BodyShape.HitchHeight, BodyShape.Own.rearHitch));
 
             root.AddComponent<CarDamage>();
             root.AddComponent<CarLoad>();
@@ -454,6 +444,46 @@ namespace Downhill.EditorTools
             }
 
             return SavePrefab(root, path, network);
+        }
+
+        /// <summary>Puts the player's own body and every loaner on the car, with the loaners switched off. CarFitter shows the right one.</summary>
+        static void AddBodies(GameObject root, Materials mats)
+        {
+            var body = root.AddComponent<CarBody>();
+            body.own = AddBody(root.transform, BodyShape.Own, mats).ToArray();
+
+            var kinds = (LoanerBody[])System.Enum.GetValues(typeof(LoanerBody));
+            body.loaners = new GameObject[kinds.Length];
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var shape = BodyShape.Of(kinds[i]);
+                var holder = new GameObject("Loaner" + shape.model);
+                holder.transform.SetParent(root.transform, false);
+                AddBody(holder.transform, shape, mats);
+                var loose = holder.transform.Find(shape.model);
+                // The car, its radio and its driver move these themselves, and wipers stay on the glass.
+                if (loose != null) loose.gameObject.AddComponent<RattleAnimator>().leaveOut = new[] { "SteeringWheel", "CBMic", "Antenna", "Wiper" };
+                holder.SetActive(false);
+                body.loaners[i] = holder;
+            }
+        }
+
+        /// <summary>The model and its colliders. The boxes stay as the colliders; the model is only for looks.</summary>
+        static System.Collections.Generic.List<GameObject> AddBody(Transform parent, BodyShape shape, Materials mats)
+        {
+            var parts = new System.Collections.Generic.List<GameObject>();
+            foreach (var box in shape.boxes)
+            {
+                var part = Part(parent, box.name, PrimitiveType.Cube, new Vector3(0f, box.y, box.z), new Vector3(box.width, box.height, box.length),
+                    box.name == "Cabin" ? mats.glass : mats.paint);
+                part.GetComponent<Collider>().sharedMaterial = mats.carBody;
+                parts.Add(part);
+            }
+            var model = Models.Add("Vehicles/" + shape.model, parent);
+            if (model == null) return parts;
+            foreach (var part in parts) Models.HideShape(part);
+            parts.Add(model);
+            return parts;
         }
 
         /// <summary>

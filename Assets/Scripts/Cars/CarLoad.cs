@@ -39,6 +39,16 @@ namespace Downhill.Cars
             if (weights.Remove(key)) Refresh();
         }
 
+        /// <summary>The car has another body, so its colliders spread the weight differently.</summary>
+        public void Remeasure()
+        {
+            if (!measured) return;
+            measured = false;
+            car.Body.centerOfMass = car.centerOfMass;
+            car.Body.ResetInertiaTensor();
+            Refresh();
+        }
+
         /// <summary>Works the balance out again. Call after changing the car's own mass or centre of mass.</summary>
         public void Refresh()
         {

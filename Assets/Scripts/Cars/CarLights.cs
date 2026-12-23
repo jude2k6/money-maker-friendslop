@@ -38,12 +38,6 @@ namespace Downhill.Cars
             {
                 string side = i == 0 ? "L" : "R";
                 var beam = new GameObject("Beam_" + side).AddComponent<Light>();
-                beam.transform.SetParent(transform, false);
-                beam.transform.localPosition = new Vector3(i == 0 ? -0.65f : 0.65f, 0.7f, 2.05f);
-                foreach (var t in GetComponentsInChildren<Transform>(true))
-                    if (t.name == "LightPoint_" + side) beam.transform.SetParent(t, false); // moves with the nose
-                if (beam.transform.parent != transform) beam.transform.localPosition = Vector3.zero;
-                beam.transform.localRotation = Quaternion.Euler(dip, 0f, 0f);
                 beam.type = LightType.Spot;
                 beam.range = range;
                 beam.spotAngle = beamAngle;
@@ -51,7 +45,23 @@ namespace Downhill.Cars
                 beam.color = new Color(1f, 0.93f, 0.75f);
                 beams[i] = beam;
             }
+            if (TryGetComponent(out CarBody body)) body.Changed += Place;
+            Place();
             Apply();
+        }
+
+        void Place()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var beam = beams[i].transform;
+                beam.SetParent(transform, false);
+                beam.localPosition = new Vector3(i == 0 ? -0.65f : 0.65f, 0.7f, 2.05f);
+                foreach (var t in CarBody.Parts<Transform>(this))
+                    if (t.name == (i == 0 ? "LightPoint_L" : "LightPoint_R")) beam.SetParent(t, false); // moves with the nose
+                if (beam.parent != transform) beam.localPosition = Vector3.zero;
+                beam.localRotation = Quaternion.Euler(dip, 0f, 0f);
+            }
         }
 
         void OnEnable() => car.LightsToggleRequested += Toggle;

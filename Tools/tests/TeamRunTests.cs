@@ -79,7 +79,7 @@ static class TeamRunTests
         Check(run.garages[0].damage.totalled && !run.garages[0].hasLoaner, "a totalled car is totalled in the garage too");
         run.TryArrive(0);
         Check(run.garages[0].hasLoaner && run.state.FindPlayer(0).ride == Ride.Loaner, "arriving on foot gets a loaner in both");
-        Check(!run.DamageInWorld(0).totalled && run.BuildInWorld(0).packed == 0, "which is undamaged and stock");
+        Check(!run.DamageInWorld(0).totalled && run.BuildInWorld(0).Equals(CarBuild.Of(run.garages[0].loanerBody)), "which is undamaged and has a body of its own");
         run.TryArrive(1);
         run.TryLeaveCamp();
         run.TryTotalCar(0);

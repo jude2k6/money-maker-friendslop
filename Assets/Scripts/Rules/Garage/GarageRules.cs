@@ -20,13 +20,8 @@ namespace Downhill.Rules.Garage
         }
 
         /// <summary>How the car the player is driving now behaves. The stock car passed in isn't changed.</summary>
-        public CarBuildStats Stats(PlayerGarage player, CarBuildStats stock)
-        {
-            if (!player.hasLoaner) return config.Stats(CarBuild.Of(player), stock);
-            var stats = stock.Copy();
-            config.ApplyLoaner(player.loanerBody, stats);
-            return stats;
-        }
+        public CarBuildStats Stats(PlayerGarage player, CarBuildStats stock) =>
+            config.Stats(player.hasLoaner ? CarBuild.Of(player.loanerBody) : CarBuild.Of(player), stock);
 
         // ---------- At the garage ----------
 

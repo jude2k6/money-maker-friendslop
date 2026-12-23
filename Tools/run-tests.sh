@@ -27,7 +27,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Cars/CarDamageState.cs"
   "$ROOT/Assets/Scripts/Cars/CarDamageCopy.cs"
   "$ROOT/Assets/Scripts/Cars/SurfaceGrip.cs"
-  "$ROOT"/Assets/Scripts/Cars/{StretchMap,CrackPattern,RocketState,RocketSound}.cs
+  "$ROOT"/Assets/Scripts/Cars/{StretchMap,BodyShape,CrackPattern,RocketState,RocketSound}.cs
   "$ROOT/Assets/Scripts/Cargo/CargoPlaces.cs"
   "$ROOT/Assets/Scripts/Towing/WinchMath.cs"
   "$ROOT/Assets/Scripts/Animation/Swing.cs"

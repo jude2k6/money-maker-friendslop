@@ -311,7 +311,7 @@ namespace Downhill.Networking
             }
         }
 
-        // A loaner is still their own car, repaired and stock, until the loaner bodies can be driven.
+        // A loaner is still the same car to the network. The build gives it another body.
         void WriteCar(int id)
         {
             var car = cars[id].car;

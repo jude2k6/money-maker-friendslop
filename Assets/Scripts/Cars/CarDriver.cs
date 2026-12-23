@@ -16,13 +16,13 @@ namespace Downhill.Cars
         public PlayerAnimator driver;
         [Tooltip("Off for a car nobody is driving, such as the wreck.")]
         [SerializeField] bool occupied = true;
-        public float gripRadius = 0.17f;
 
         CarController car;
         CarRadio radio;
         Transform wheel, mic, pedals;
         Vector3 lastVelocity, thrown;
         float airTime;
+        float gripRadius;
         bool canSit;
 
         public bool Occupied
@@ -35,8 +35,15 @@ namespace Downhill.Cars
         {
             car = GetComponent<CarController>();
             radio = GetComponent<CarRadio>();
-            Transform seat = null;
-            foreach (var t in GetComponentsInChildren<Transform>(true))
+            if (TryGetComponent(out CarBody body)) body.Changed += FindSeat;
+            FindSeat();
+        }
+
+        void FindSeat()
+        {
+            Transform seat = wheel = mic = pedals = null;
+            gripRadius = CarBody.ShapeOf(this).grip;
+            foreach (var t in CarBody.Parts<Transform>(this))
             {
                 switch (t.name)
                 {
@@ -46,9 +53,8 @@ namespace Downhill.Cars
                     case "CBMic": mic = t; break;
                 }
             }
-            if (driver == null || seat == null || pedals == null || wheel == null) { occupied = false; Show(); return; }
-            canSit = true;
-            driver.Seat = seat;
+            canSit = driver != null && seat != null && pedals != null && wheel != null;
+            if (canSit) driver.Seat = seat;
             Show();
         }
 
@@ -56,7 +62,7 @@ namespace Downhill.Cars
 
         void Show()
         {
-            if (driver != null) driver.gameObject.SetActive(occupied);
+            if (driver != null) driver.gameObject.SetActive(occupied && canSit);
         }
 
         void LateUpdate()

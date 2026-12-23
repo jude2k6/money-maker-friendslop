@@ -11,6 +11,7 @@ namespace Downhill.Rules.Garage
         CargoRack, ReinforcedAxles, Winch, StrippedInterior, RocketBooster,
     }
 
+    /// <summary>Saved and sent by number, so only add to the end.</summary>
     public enum LoanerBody { MilkFloat, GolfCart, Hearse }
 
     /// <summary>Where a mod sits, which decides what hits can break it off. BoltedIn ones never come off.</summary>
@@ -182,6 +183,11 @@ namespace Downhill.Rules.Garage
         public CarBuildStats Stats(CarBuild build, CarBuildStats stock)
         {
             var stats = stock.Copy();
+            if (build.Loaner is LoanerBody body)
+            {
+                ApplyLoaner(body, stats);
+                return stats;
+            }
             ApplyWheelbase(build.Wheelbase, stats);
             foreach (var spec in mods)
                 if (build.Has(spec.kind)) spec.apply(stats);
@@ -213,6 +219,7 @@ namespace Downhill.Rules.Garage
             }
         }
 
+        /// <summary>The wheelbases are the models', which don't stretch.</summary>
         public void ApplyLoaner(LoanerBody body, CarBuildStats s)
         {
             switch (body)
@@ -223,7 +230,7 @@ namespace Downhill.Rules.Garage
                     break;
                 case LoanerBody.GolfCart:
                     s.mass *= 0.5f;
-                    s.wheelbase *= 0.7f;
+                    s.wheelbase = 1.8f;
                     s.maxSpeed *= 0.75f;
                     s.motorForce *= 0.5f;
                     s.springStiffness *= 0.5f;
@@ -234,7 +241,7 @@ namespace Downhill.Rules.Garage
                     break;
                 case LoanerBody.Hearse:
                     s.mass += 400f;
-                    s.wheelbase *= 1.35f;
+                    s.wheelbase = 3.5f;
                     s.maxSteerAngle *= 0.75f;
                     s.lateralGrip *= 0.8f;
                     break;
