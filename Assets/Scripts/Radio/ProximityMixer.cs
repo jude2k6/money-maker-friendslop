@@ -53,6 +53,17 @@ namespace Downhill.Radio
 
         public void Forget(ulong sender) { lock (gate) speakers.Remove(sender); }
 
+        /// <summary>Someone can be heard, or would be if it weren't muted.</summary>
+        public bool AnyPlaying
+        {
+            get
+            {
+                lock (gate)
+                    foreach (var s in speakers.Values) if (s.voice != null) return true;
+                return false;
+            }
+        }
+
         public bool Playing(ulong sender) { lock (gate) return speakers.TryGetValue(sender, out var s) && s.voice != null; }
 
         /// <summary>Fills both buffers with 8 kHz samples.</summary>

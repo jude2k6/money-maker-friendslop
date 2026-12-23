@@ -11,6 +11,8 @@ namespace Downhill.Animation
     {
         /// <summary>How far open, in radians, and how fast it is opening.</summary>
         public float angle, speed;
+        /// <summary>How fast it struck either stop in the last step, radians per second, or 0.</summary>
+        public float struck;
 
         const float Length = 0.8f;    // metres from hinge to middle of swing
         const float Friction = 1.2f;  // per second
@@ -27,12 +29,14 @@ namespace Downhill.Animation
             int steps = Math.Max(1, (int)Math.Ceiling(Math.Min(dt, 0.1f) / MaxStep));
             float h = Math.Min(dt, 0.1f) / steps;
             float airSpeed = (float)Math.Sqrt(airOut * airOut + airAlong * airAlong);
+            struck = 0f;
             for (int i = 0; i < steps; i++)
             {
                 float push = Along(angle, feltOut, feltAlong) + Along(angle + Gap, airOut, airAlong) * airSpeed * catchesWind;
                 speed += push / Length * h;
                 speed *= (float)Math.Exp(-Friction * h);
                 angle += speed * h;
+                if (angle < 0f || angle > limit) struck = Math.Max(struck, Math.Abs(speed));
                 if (angle < 0f) { angle = 0f; speed = Math.Abs(speed) * Bounce; }
                 else if (angle > limit) { angle = limit; speed = -Math.Abs(speed) * Bounce; }
             }

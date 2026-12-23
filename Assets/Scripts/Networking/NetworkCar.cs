@@ -107,6 +107,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<ulong> driver = new NetworkVariable<ulong>(Nobody); // the client driving this car
         readonly NetworkVariable<uint> build = new NetworkVariable<uint>(); // CarBuild.packed
         readonly NetworkVariable<byte> rocketState = new NetworkVariable<byte>(); // RocketState.packed
+        readonly NetworkVariable<byte> hornState = new NetworkVariable<byte>(); // HornState.packed
         readonly NetworkVariable<bool> winchOut = new NetworkVariable<bool>();
         readonly NetworkVariable<Vector3> winchHook = new NetworkVariable<Vector3>();
 
@@ -119,6 +120,7 @@ namespace Downhill.Networking
         CarFitter fitter;
         RocketMisfire rocket;
         Winch winch;
+        CarHorn horn;
 
         const ulong Nobody = ulong.MaxValue;
         /// <summary>Every player's own car on this machine, by client.</summary>
@@ -151,6 +153,7 @@ namespace Downhill.Networking
             fitter = GetComponent<CarFitter>();
             rocket = GetComponent<RocketMisfire>();
             winch = GetComponent<Winch>();
+            horn = GetComponent<CarHorn>();
         }
 
         bool IsPlayers => NetworkObject.IsPlayerObject;
@@ -183,6 +186,8 @@ namespace Downhill.Networking
                 if (lights != null) lights.On = lightsOn.Value;
                 rocketState.OnValueChanged += OnRocketChanged;
                 if (rocket != null) rocket.ShowRemote(new RocketState(rocketState.Value), initial: true);
+                hornState.OnValueChanged += OnHornChanged;
+                if (horn != null) horn.ShowRemote(new HornState(hornState.Value), initial: true);
             }
 
             if (paint != null)
@@ -255,6 +260,7 @@ namespace Downhill.Networking
             towToFront.OnValueChanged -= OnTowChanged;
             lightsOn.OnValueChanged -= OnLightsChanged;
             rocketState.OnValueChanged -= OnRocketChanged;
+            hornState.OnValueChanged -= OnHornChanged;
             if (fitter != null) fitter.BrokeOff -= SendModBrokeOff;
             paintJob.OnValueChanged -= OnPaintChanged;
             playerLook.OnValueChanged -= OnLookChanged;
@@ -284,6 +290,11 @@ namespace Downhill.Networking
         void OnRocketChanged(byte previous, byte current)
         {
             if (rocket != null) rocket.ShowRemote(new RocketState(current), initial: false);
+        }
+
+        void OnHornChanged(byte previous, byte current)
+        {
+            if (horn != null) horn.ShowRemote(new HornState(current), initial: false);
         }
 
         void SendModBrokeOff(ModKind kind) => ModBrokeOffRpc((byte)kind);
@@ -388,6 +399,7 @@ namespace Downhill.Networking
             driver.Value = DriverNow;
             if (fitter != null) build.Value = fitter.Build.packed;
             if (rocket != null) rocketState.Value = rocket.State.packed;
+            if (horn != null) hornState.Value = horn.State.packed;
             if (winch != null)
             {
                 winchOut.Value = winch.IsOut;
@@ -423,17 +435,19 @@ namespace Downhill.Networking
 
             if (s.towPressed || s.resetPressed || s.lightsPressed || s.usePressed) SubmitButtonsRpc(s.towPressed, s.resetPressed, s.lightsPressed, s.usePressed);
 
-            bool changed = s.throttle != lastSent.throttle || s.steer != lastSent.steer || s.handbrake != lastSent.handbrake;
+            bool changed = s.throttle != lastSent.throttle || s.steer != lastSent.steer || s.handbrake != lastSent.handbrake || s.horn != lastSent.horn;
             if (changed || Time.unscaledTime - lastSendTime >= inputResendInterval)
             {
-                SubmitAxesRpc(++sendSequence, s.throttle, s.steer, s.handbrake);
+                SubmitAxesRpc(++sendSequence, s.throttle, s.steer, (byte)((s.handbrake ? HandbrakeHeld : 0) | (s.horn ? HornHeld : 0)));
                 lastSent = s;
                 lastSendTime = Time.unscaledTime;
             }
         }
 
+        const byte HandbrakeHeld = 1, HornHeld = 2;
+
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
-        void SubmitAxesRpc(ushort sequence, float throttle, float steer, bool handbrake)
+        void SubmitAxesRpc(ushort sequence, float throttle, float steer, byte held)
         {
             // Drop packets older than the newest one seen (with wrap-around).
             if (receivedAny && (short)(sequence - lastReceivedSequence) <= 0) return;
@@ -445,7 +459,8 @@ namespace Downhill.Networking
             {
                 throttle = Sanitize(throttle),
                 steer = Sanitize(steer),
-                handbrake = handbrake,
+                handbrake = (held & HandbrakeHeld) != 0,
+                horn = (held & HornHeld) != 0,
             });
         }
 
