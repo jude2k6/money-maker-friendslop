@@ -32,6 +32,11 @@ namespace Downhill.Rules.Economy
         /// <summary>Has reached the current stop.</summary>
         public bool arrived = true;
         public Ride ride;
+        /// <summary>
+        /// New to the run, and joined partway down this stage. Until they reach a stop the team doesn't wait for them
+        /// or lose a bonus over them.
+        /// </summary>
+        public bool newcomer;
         public Wallet wallet = new Wallet();
     }
 
@@ -115,15 +120,24 @@ namespace Downhill.Rules.Economy
 
         // ---- Joining and leaving
 
-        /// <summary>Brings back a dropped player at any time. New players can only join at the garage.</summary>
+        /// <summary>
+        /// Brings back a dropped player, or adds a new one, at any time. Someone new to a mountain has no car on it. At a
+        /// stop they get a loaner, like anyone without a car, and mid-stage they are on foot until the next one.
+        /// </summary>
         public bool TryConnect(int playerId)
         {
             if (playerId < 0 || IsOver || Connected.Count() >= config.maxPlayers) return false;
             var player = FindPlayer(playerId);
             if (player == null)
             {
-                if (phase != RunPhase.Garage) return false;
-                players.Add(new RunPlayer { id = playerId, wallet = new Wallet(config.startingMoney) });
+                bool late = phase != RunPhase.Garage;
+                player = new RunPlayer { id = playerId, wallet = new Wallet(late || players.Count >= config.maxPlayers ? config.lateJoinerMoney : config.startingMoney) };
+                players.Add(player);
+                if (!late) return true;
+                player.ride = Ride.OnFoot;
+                player.arrived = false;
+                player.newcomer = true;
+                if (phase != RunPhase.Driving) ReachStop(player);
                 return true;
             }
             if (player.connected) return false;
@@ -360,12 +374,21 @@ namespace Downhill.Rules.Economy
         static void ReachStop(RunPlayer player)
         {
             player.arrived = true;
+            player.newcomer = false;
             if (player.ride == Ride.OnFoot) player.ride = Ride.Loaner;
         }
 
         void FinishStageIfEveryoneArrived()
         {
-            if (phase != RunPhase.Driving || !Connected.Any() || !Connected.All(p => p.arrived)) return;
+            // Newcomers only count if there is nobody else left.
+            var crew = Connected.Where(p => !p.newcomer).ToList();
+            if (crew.Count == 0) crew = Connected.ToList();
+            if (phase != RunPhase.Driving || crew.Count == 0 || !crew.All(p => p.arrived)) return;
+            foreach (var late in Connected.Where(p => !p.arrived).ToList())
+            {
+                DropEverything(late.id); // a lift to the stop is for them, not for cargo
+                ReachStop(late);
+            }
             if (stageSeconds < ParSeconds) ledger.timeBonus += config.stageTimeBonus;
             if (AtFinalStop) ledger.fullCrew = true;
             phase = AtFinalStop ? RunPhase.QuotaCheck : RunPhase.AtCamp;

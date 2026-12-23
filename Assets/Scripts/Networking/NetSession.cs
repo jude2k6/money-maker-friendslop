@@ -15,7 +15,8 @@ namespace Downhill.Networking
     /// spawn points on the trail, and a parked wreck spawned by the host. Command-line flags
     /// let two Linux instances connect without touching the menu:
     ///   game.x86_64 -host [-port 7777]
-    ///   game.x86_64 -join 127.0.0.1 [-port 7777]
+    ///   game.x86_64 -join 127.0.0.1 [-port 7777] [-player 2]
+    /// -player makes one of several copies on a machine a player of its own, so it can join or come back mid-run.
     /// </summary>
     [RequireComponent(typeof(NetworkManager))]
     public class NetSession : MonoBehaviour
@@ -66,11 +67,13 @@ namespace Downhill.Networking
             foreach (var prefab in cargoPrefabs) AddPrefab(prefab);
             AddPrefab(runPrefab);
             AddPrefab(partPrefab);
-            net.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(PlayerToken());
             net.OnServerStarted += OnServerStarted;
             net.OnClientDisconnectCallback += OnClientDisconnect;
 
             string[] args = Environment.GetCommandLineArgs();
+            string token = PlayerToken();
+            if (TryArg(args, "-player", out string copy)) token += "/" + copy;
+            net.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(token);
             if (TryArg(args, "-port", out string p) && ushort.TryParse(p, out ushort parsed)) { port = parsed; portText = p; }
             if (TryArg(args, "-join", out string ip)) { address = ip; Join(); }
             else if (Array.IndexOf(args, "-host") >= 0) Host();
@@ -147,11 +150,16 @@ namespace Downhill.Networking
             // Anything but a sensible token is a stranger, who can't get a seat back later.
             byte[] payload = request.Payload;
             string token = payload != null && payload.Length > 0 && payload.Length <= 64 ? Encoding.UTF8.GetString(payload) : Guid.NewGuid().ToString("N");
-            if (run != null && run.Run != null && !run.Run.HasRoomFor(roster.IdFor(token)))
+            if (roster.Banned(token))
             {
                 response.Approved = false;
-                response.Reason = "The crew is on a mountain. New players can join when they're back at the garage. " +
-                                  "If you just dropped out, try again in half a minute.";
+                response.Reason = PlayerRoster.Removed;
+                return;
+            }
+            if (run != null && run.Run != null && !run.Run.HasRoomFor(roster.IdFor(token), roster.IsHere(token)))
+            {
+                response.Approved = false;
+                response.Reason = "You still seem to be in this game. If you just dropped out, try again in half a minute.";
                 return;
             }
             roster.Sit(request.ClientNetworkId, token);

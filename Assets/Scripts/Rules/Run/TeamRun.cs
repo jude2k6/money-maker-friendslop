@@ -29,7 +29,8 @@ namespace Downhill.Rules.Run
     /// A whole run: RunState and every player's garage, kept in step. Lives on the host, and clients get a copy
     /// to read. Both halves record who drives a loaner, so change either through here, not directly. The
     /// exceptions are the clock, cargo and style bonuses, which the garage has no part in: use state for those.
-    /// While RunState says OwnCar or Loaner, hasLoaner agrees. On foot, hasLoaner says which car was wrecked.
+    /// While RunState says OwnCar or Loaner, hasLoaner agrees. On foot, hasLoaner says which car was wrecked. A newcomer
+    /// is on foot too, but has wrecked nothing: their own car is whole, and waits for them at the base.
     /// </summary>
     public sealed partial class TeamRun
     {
@@ -86,9 +87,14 @@ namespace Downhill.Rules.Run
             return g.hasLoaner ? CarBuild.Of(g.loanerBody) : CarBuild.Of(g);
         }
 
-        /// <summary>Whether someone with this id could come in now. New players have to wait for the garage.</summary>
-        public bool HasRoomFor(int playerId) =>
-            state.IsOver || state.phase == RunPhase.Garage || state.FindPlayer(playerId) != null;
+        /// <summary>
+        /// Whether someone with this id could come in now. New players can at any time, unless they may really be a
+        /// player who dropped out and hasn't been missed yet: coming in as someone new would cost them all they have.
+        /// Before the first mountain nobody has anything to lose.
+        /// </summary>
+        /// <param name="mayBeDropout">Someone with their token still seems to be here. See PlayerRoster.IsHere.</param>
+        public bool HasRoomFor(int playerId, bool mayBeDropout) =>
+            state.IsOver || !mayBeDropout || state.FindPlayer(playerId) != null || state.phase == RunPhase.Garage && state.mountain == 0;
 
         // ---- Moving through the run. Each does what the RunState method of the same name does.
 
@@ -99,14 +105,15 @@ namespace Downhill.Rules.Run
 
         /// <param name="leftCarBehind">They walked in from a car that still runs. They get a loaner like anyone on
         /// foot, and their own car is waiting at the base with whatever damage it had.</param>
-        public bool TryArrive(int playerId, bool leftCarBehind = false)
+        /// <param name="rodeIn">They came as someone's passenger, so they didn't walk.</param>
+        public bool TryArrive(int playerId, bool leftCarBehind = false, bool rodeIn = false)
         {
             var ride = state.FindPlayer(playerId)?.ride;
             // Someone alone would always be first.
             bool first = state.players.Count(p => p.connected) > 1 && !state.players.Any(p => p.arrived);
             if (!Step(() => state.TryArrive(playerId))) return false;
             if (first) tallies[playerId].firstIn++;
-            if (leftCarBehind || ride == Ride.OnFoot) tallies[playerId].walkedIn++;
+            if (!rodeIn && (leftCarBehind || ride == Ride.OnFoot)) tallies[playerId].walkedIn++;
             if (!leftCarBehind || ride == Ride.OnFoot) return true; // Step has given a walker theirs
             var player = state.FindPlayer(playerId);
             MustWork(IssueLoaner(player, arrivedOnFoot: true, state.AtFinalStop ? GaragePlace.Base : GaragePlace.Camp) == GarageResult.Ok);
@@ -237,14 +244,14 @@ namespace Downhill.Rules.Run
 
         // ---- Internals
 
-        /// <summary>RunState puts walkers in a loaner as they reach a stop, so give those players one here too.</summary>
+        /// <summary>RunState puts walkers, and anyone new to the mountain, in a loaner at a stop, so give those players one here too.</summary>
         bool Step(Func<bool> step)
         {
-            var walking = state.players.Where(p => p.ride == Ride.OnFoot).ToList();
+            var driving = state.players.Where(p => p.ride != Ride.OnFoot).ToList();
             if (!step()) return false;
             AddGarages();
             var place = state.phase == RunPhase.Garage || state.AtFinalStop ? GaragePlace.Base : GaragePlace.Camp;
-            foreach (var player in walking)
+            foreach (var player in state.players.Except(driving))
                 if (player.ride == Ride.Loaner) MustWork(IssueLoaner(player, arrivedOnFoot: true, place) == GarageResult.Ok);
             UpdateRepairs();
             return true;
