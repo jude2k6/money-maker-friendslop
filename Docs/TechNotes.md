@@ -46,7 +46,7 @@ Last updated: 2026-12-23
 ## Input and rebinding
 
 - **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F12 debug keys. Active Input Handling stays "Both".
-- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights, Talk, Use, Sprint and Menu are optional. On foot the same actions walk and jump, and Sprint is only for walking. Held on the keyboard, but on a gamepad one click lasts until they stop. The sticks and mouse are read directly there and can't be rebound.
+- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu, Emote, Horn) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights, Talk, Use, Sprint and Menu are optional. On foot the same actions walk and jump, and Sprint is only for walking. Held on the keyboard, but on a gamepad one click lasts until they stop. The sticks and mouse are read directly there and can't be rebound.
 - **One profile** (`Controls/ControlBindings.cs`): WASD and arrows, plus whichever gamepad was used last. There is one player per machine, with no split-screen (decided 2026-12-22).
 - **Binding IDs are fixed** (`BindingRules.StableId`, an MD5 of a name like `Steer/kb-wasd/negative`). `LoadBindingOverridesFromJson` matches overrides to bindings by ID only, and a binding made in code gets a new random ID on every run, so saved rebinds wouldn't load without fixed IDs. Don't rename those slot names, or saved rebinds stop matching.
 - **The steering curve** (`sign(x)*|x|^1.6`) is a custom processor, `SteerCurveProcessor`, on the stick binding only. The D-pad and keys stay linear, and the curve stays on that binding when it's rebound.
@@ -76,7 +76,7 @@ Last updated: 2026-12-23
 - `[ServerRpc]` is replaced by `[Rpc(SendTo.Server, InvokePermission = ...)]`.
 - `Object.GetInstanceID()` is a compile error in Unity 6.7. Use `GetEntityId` or your own IDs.
 - `Tools/check-compile.sh` type-checks networking code against signature stubs copied from the 3.2.1 source (`Tools/compile-stubs`). It doesn't run NGO's code generator, so some RPC and NetworkVariable rule violations only show up in Unity.
-- On 2026-12-23 the game was also compiled against the real 3.2.1 source and put through its code generator, with no errors, after each of the two rounds of merges. That isn't part of the tools.
+- On 2026-12-23 the game was also compiled against the real 3.2.1 source and put through its code generator, with no errors, after each of the three rounds of merges. That isn't part of the tools.
 - A `NetworkObjectReference` made from an object that isn't spawned throws. A leaving player's car is despawned a moment before it is gone, so check `IsSpawned` first.
 - Set NetworkVariables in `OnNetworkSpawn`, not before `Spawn()`. The spawn message goes out after it, so clients still get the values, and setting them earlier logs a warning.
 
@@ -109,6 +109,20 @@ Sources:
 - Packets are 163 bytes, 25 a second, sent unreliably: speaker to host, then host to each listener. The host checks the size, and only a car's owner can talk through it, in it or on foot.
 - **Who hears whom** is `VoiceRules.Route`: between two cars, the CB. If either is on foot, by distance: full volume to 3 m, silent at 30 m. The host sends one copy at most, and none to anyone 5 m or more out of earshot. Open mic (F10) never keys the CB.
 - Lenses glow through the `Headlight` and `Taillight` materials, which the model importer sets up so that builds keep the emissive shader.
+- **Passengers** share the car's CB. People in one car hear each other without it.
+- **Mute and volume** (`VoiceMix`) are each player's own, until they leave the game. Packets from someone muted are dropped before they reach a speaker, so they don't turn other sounds down either.
+
+## Sounds
+
+- **Made in code** (`SoundRecipes`, `Synth`), so there are no audio files and no licences. They are worked out off the main thread when the game starts and handed to Unity two a frame. Until one is ready it is silent.
+- **`SoundStage` mixes them itself**: how loud each is from its distance, how many play at once, and staying below distortion. A car only says what it sounds like (`CarSound`).
+- **Voices come first.** Everything turns down while someone can be heard. A sound outside the mix, such as the storm, rocks, the pig or the till, must multiply its volume by `SoundStage.Others`.
+- **The horn** is a held button, sent with the steering. The host decides whether it is stuck (`HornJam`).
+
+## Picture quality
+
+- `QualityRules` has the presets and `GraphicsQuality` applies them. They may only change drawing, never physics, grip, the mountain or how far fog lets you see. Trees are drawn to at least 250 m on every preset.
+- It changes the URP asset while the game runs and puts it back on quitting. Shadow cascades stay at two or more, or a build has no shader for them.
 
 ## On foot
 
@@ -123,6 +137,8 @@ Sources:
 - **Borrowing in a run:** cargo, damage and totalling belong to the car's owner. Someone who arrives in a borrowed car has left their own behind, and gets a loaner. `KeepInCamp` never fetches a car whose driver is still on the way.
 - **Sleds and animals** are both `Ridable`. `Sled` does its own friction (`SledMath`), so its physics material has none while ridden.
 - **Holding a car's rope** (`RopeGrab`) is a soft joint made by `TowRope.Tie`. Those never break by themselves, because Unity would tell the car's `TowRope` that its own rope had snapped.
+- **A passenger is still a walker**, riding a `CarSeat` (a `Ridable` on every car, one beside the driver and one on the roof). So walking, voice and looks need nothing new. Ask `NetworkCar.Aboard` for the car someone is in, driving or not, because `Driven` is only for drivers.
+- **Grabbing the wheel** adds to the driver's steering for a moment (`CarController.SteerNudge`). The host times it, so pressing faster does nothing.
 - `CarController.Driverless` makes a car ignore all driver input. It is the one place that is checked.
 
 ## Cargo in the world
@@ -137,6 +153,7 @@ Sources:
 - **On a cargo rack, what is on the roof catches on branches.** Branches have no collider: `CarCargo` looks for `Branches` close by and `CargoSnag` does the sums.
 - **Cargo for two cars** (the log and sofa) is never held. `CargoStraps` ties each end to a car's hitch while it stays a loose body, with a third joint between the cars so that hauling doesn't go through the sofa. It can only be handed in while on both cars, and pays them half each. Anything that teleports a car or swaps its body must take the straps off.
 - In a camp it waits behind the tents (`StopZone.LongCargoSpot`). A test keeps every spot for cars and cargo clear of the camp's props.
+- **Live cargo that breaks out** stays the same `CargoItem`, marked `onTheRun`, and its object is replaced by an animal of `MountainLife`. Catching it makes the object again, so it can't pay twice.
 
 ## Loose parts and scavenging
 
@@ -185,6 +202,11 @@ Sources:
 - **Changing the run on the host** goes through `NetworkRun.Change`, which reads the damage off the cars first and puts builds and damage back on them afterwards. Clients ask with `NetworkRun.Request`, and the host works out who is asking from the connection.
 - **The best crash** (`Replay/`) is recorded on the host at 15 samples a second, in a ring set aside at the start, and only the best clip is kept. A car's part of a clip is cut where it jumps, gets another body or leaves. The clip goes out in a `NetworkVariable` once the run is over (at most about 12 kB), so late joiners get it, and it is cleared when a new run starts.
 - **Playing it back** never touches the game. It is always a clear day in the replay: `MountainWeather` takes fog, night and storm away while `CrashTheatre.OnScreen` is set, as the clip can be from another mountain, and works them out again afterwards. `CrashTheatre` builds that piece of mountain again from the seed in the clip, far away, so the mountain itself may be gone. `Ghost` copies meshes and joints only, from the car prefab and the catalogue, so the car's player may be gone too. The ground is one mesh with a painted picture, not a terrain. Not shown: cargo, ropes, animals, rocks, the logging truck, players on foot, smashed glass, and signs knocked down earlier.
+- **What happens on the way down** (`NetworkRun.Road`) is watched on the host in every physics tick, so it must not allocate. `HitSensor` says what hit each thing, and `StuntJudge`, `RunState` and `IncidentLog` decide what it is worth. The report goes out when the mountain is over.
+- **Escorts** go by the distance between players, which counts as endless for two in the same car.
+- **Someone who joins mid-stage** is a `newcomer` until they reach a camp: on foot but not wrecked, not waited for, and not in need of rescue. Code that takes `Ride.OnFoot` to mean a lost car has to check it.
+- **There are three modes**, so "not Season" doesn't mean Endless. A `Daily` run is one mountain, seeded by the host's date in UTC, and clients get that date with the run.
+- **Kicking** bans the player's token until the host stops hosting. To the run it is a disconnect. A different machine, or cleared settings, gets round it.
 - **Mountain numbers differ:** `RunState.mountain` starts at 0 and `MountainGenerator.Build` counts from 1.
 - **Par and storm times** are each stage's `DriveSeconds` times a multiplier in `EconomyConfig`. The host passes the drive times to `RunState.TryStartMountain`, so the economy rules don't depend on the generator.
 - **Host and clients build the mountain from the seed.** The generator avoids Sin and Pow, so 64-bit PC builds should match exactly. The checksum, terrain samples and prop list came out the same on .NET and on the editor's bundled Mono (two mountains, 2026-12-22). IL2CPP is untested, so each client reports its `MountainLayout.Checksum()`, and the host disconnects one that differs, with an explanation. One test pins a checksum; update it when the generator or its defaults change on purpose.

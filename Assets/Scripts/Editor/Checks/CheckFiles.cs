@@ -343,6 +343,7 @@ namespace Downhill.EditorTools.Checks
                     Spawns<NetworkLoosePart>(session.partPrefab, "loose part");
                     foreach (var cargo in session.cargoPrefabs) Spawns<NetworkCargo>(cargo, "cargo");
                     Need(session.cargoPrefabs.Length == CargoModels.Length && session.cargoPoints.Length == CargoModels.Length, "it needs one of each cargo and a place for each");
+                    Need(session.cargoPrefabs.All(p => p == null || !p.TryGetComponent(out WorldCargo its) || its.item.Type.live == p.TryGetComponent(out LiveCargo _)), "live cargo has no LiveCargo, so it can't break out or be heard");
                     Need(session.cargoPrefabs.Where(p => p != null).Distinct().Count() == session.cargoPrefabs.Length, "a cargo prefab is in it twice");
                     Need(session.spawnPoints.Length == NetSession.MaxPlayers, $"it needs {NetSession.MaxPlayers} spawn points");
                 }

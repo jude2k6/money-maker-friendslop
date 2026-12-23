@@ -174,6 +174,28 @@ Last updated: 2026-12-23
 - [ ] Check that fog, night and ice end at the waiting slope and come back on the mountain
 - [x] Season and Endless: mode select, win and fired screens (compiles, not run yet)
 - [ ] Win a Season and get fired, both ways, and start another run after each
+- [x] Style bonuses for big air, near misses and rescues, with limits against farming (`StuntJudge`; compiles, rules tested, not run yet, placeholder numbers). They go to the player's own wallet and don't count towards the quota
+- [ ] Drive for each stunt: is it noticed when you would expect, never when you wouldn't, and does the pop-up and till sound reach everyone?
+- [x] Escort pay: 10% extra for cargo that had a teammate close by for most of the way (`RunState.TickEscorts`; compiles, rules tested, not run yet, placeholder numbers)
+- [ ] Deliver cargo with a second car close behind, and again with that player as a passenger instead: only the first should pay extra
+- [x] Live cargo: a pig that breaks out of a battered crate and has to be caught (`LiveCargo`, `NetworkRun.Road`; compiles, rules tested, not run yet, placeholder numbers)
+- [ ] Let the pig out on the host and on a client: can it be caught, does it pay once and less, and does a late joiner see it? Leave one behind too (E for its prefab)
+- [x] A report after each mountain of what went wrong and who did it (`IncidentLog`; compiles, rules, words and packing tested, not run yet)
+- [ ] Read it after a messy mountain: does it blame the right thing and the right player?
+- [x] Passengers: a seat beside the driver and a place on the roof, with leaning, grabbing the wheel and sliding over to it (`CarSeat`, `PassengerRules`; compiles, rules tested, not run yet, placeholder numbers)
+- [ ] Ride in and on every body, as the host and as a client: seat, hands, camera, getting out, voice without the CB, and being thrown off the roof
+- [ ] While someone rides along: total the car, take a loaner, reach a camp, go up a mountain, and have the driver get out, leave or be kicked. Nobody may be stuck, lost or left weighing the car down
+- [ ] Grab the wheel as a passenger over real lag: is it funny or only annoying?
+- [x] New players can join at any time. Mid-stage they start on foot beside the crew, and get a loaner at the next camp (`RunState`, `NetworkRun.World`; compiles, rules tested, not run yet)
+- [ ] Join mid-stage and at a camp with a new player (`-player 2` for a second copy on one machine), and leave and rejoin as them
+- [x] Mountain of the day: one mountain, the same for everyone that day in UTC, with your best kept (`DailyMountain`; compiles, tested, not run yet)
+- [ ] Play it to the end on two machines: same mountain, right end screen, and the best is still there after a restart
+- [x] Names and distances over teammates, with a note when one is in trouble (`TeammateTags`, `TagRules`; compiles, rules tested, not run yet, placeholder numbers)
+- [ ] Check them in fog, among trees, with someone on foot, riding along, upside down and far behind: helpful or clutter?
+- [x] Kicking a player, and mute and volume for each one (`RunScreens.Crew`, `VoiceMix`; compiles, rules tested, not run yet)
+- [ ] Kick a client who carries cargo, has pledged money, drives a borrowed car or has passengers. They must be told why and not get back in. Mute one: nothing of theirs is heard, and other sounds stay up
+- [ ] Later: save crash clips as video with the voices in them. Everyone recorded has to agree to it first
+- [ ] Later: narrower stages with choke points. Decide after a playtest with four cars, then with two cars of two
 
 ## Linux and polish
 
@@ -192,6 +214,14 @@ Last updated: 2026-12-23
 - [ ] Did it pick the crash the crew would have? If not, tune the points in `ReplayConfig`
 - [x] Gamepad and keyboard navigation of the Controls and paint screens, as the run's screens have (compiles, focus tested, not run yet)
 - [ ] Use both with only a gamepad and only a keyboard: open them from the run's screens, rebind A, B, Enter and an arrow key, cancel a rebind, and let one time out. Nothing may be pressed or closed by the button that was bound
+- [x] Generated sounds for cars, crashes and cargo, mixed so that voices stay clear (`Sound/`, `CarSound`; compiles, sounds and mixing tested, not run yet, placeholder levels). Nobody has heard any of them
+- [ ] Listen to every one of them: each body's engine and horn, surfaces, crashes, loose parts, each kind of cargo, the pig and the till. Do they fit, loop without a click and stay bearable for an hour?
+- [ ] Check the mix with four cars and people talking: do engines make way for voices, on the CB and nearby, and come back? Does the game stutter in its first seconds, while the sounds are made?
+- [x] A horn, which a hard crash can jam (`CarHorn`, `HornJam`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Try the horn on every body and from a client, get it stuck, and thump it free. Check that it is unbound for anyone who already used its key
+- [x] Picture quality presets: Low, Medium, High and Steam Deck (`QualityRules`, `GraphicsQuality`; compiles, rules tested, not run yet, placeholder numbers)
+- [ ] Look at each preset in a Linux build: shadows still drawn, trees not popping up in clear weather, the same view in fog on all of them, and the frame rate on a Steam Deck
+- [ ] Check that playing in the editor with a lower preset leaves the files in `Assets/Settings` as they were
 
 ## Decisions needed
 

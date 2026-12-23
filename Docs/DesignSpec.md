@@ -45,6 +45,10 @@ Two modes share the same mountains, cars and economy; they differ in how a run e
 | Season | A fixed set of mountains, ending in a final haul and a win screen | Quota rises each mountain |
 | Endless | The crew is fired the first time a quota is missed | Quota keeps rising, and the storm leaves less time at each checkpoint |
 
+There is also a **mountain of the day**: a single mountain with its own quota, the same for every crew that day (UTC). It keeps your best on your own machine, and there are no online leaderboards.
+
+New players can join at any time. On a mountain they start on foot beside the crew with no money, nobody has to wait for them on that stage, and they get a loaner at the next camp.
+
 Season length, the final haul, and whether Endless must be unlocked are still open.
 
 ## Mountains and stages
@@ -100,6 +104,7 @@ A totalled driver keeps playing on foot until the next checkpoint, where a loane
 - **Hand-carry.** Grab one item of cargo and carry it down. It pays like normal cargo and is credited to the carrier.
 - **Improvised sleds.** Ride whatever is lying around: a shopping cart, a sled, a tea tray, a car door.
 - **Dragged behind a car.** Grab a teammate's tow rope and get pulled down on your feet or on a door.
+- **Passengers.** Ride beside a teammate or on their roof. A passenger's weight counts, so leaning helps or hurts, and they can grab the wheel for a moment. Hard hits throw people off the roof.
 - **Animal rides.** On farm biomes, ride a goat, a cow or a pig. Each handles differently, and none handle well.
 
 The ride is the chaos and the carried item is the stake: a hard landing can drop it. If every car on the team is totalled, the run is over.
@@ -157,6 +162,8 @@ The game is team play: the team shares one quota and one fail state. Personal pa
 - **Shared cargo.** Some items (a log, a sofa, a boat) are too big for one car and must be strapped between two cars that drive in sync.
 - **Scavenging.** Broken cars leave wheels, doors, engines and mods behind. Anyone can take them, including from a teammate's abandoned car.
 - **Scouting.** Players can drop markers for good lines or for routes to avoid. Whoever trailblazes off-road takes the risk for everyone.
+- **Escorts.** Cargo pays a little extra if a teammate's car stays close to its carrier for most of the way, to give separate cars a reason to stick together. Someone in or on the carrier's own car doesn't count (a default, easy to change).
+- **Horn.** Every body has its own. A hard crash can jam it on until it is thumped free.
 - **Light contact.** Bumping is allowed but never rewarded. Accidents happen, and they make the stories.
 - **CB radio and proximity voice.** Each car has a CB radio, so drivers on different lines can still call out hazards. Outside a car, voice is proximity only, so players hear each other's panic nearby.
 
@@ -170,6 +177,7 @@ The game is team play: the team shares one quota and one fail state. Personal pa
 - Payout share is based on personal cargo delivered.
 - Small personal bonuses for style and rescues.
 - End-of-run awards such as most valuable driver and worst driver.
+- After each mountain, a report of what went wrong and who did it.
 
 **Optional roles**
 
@@ -187,7 +195,8 @@ Cargo is the main income, paid as value × condition. The team must hit a quota 
 | Long-haul cargo | Nothing at the camps it passes, then a bigger payout at a checkpoint further down (for example, the wedding cake) | Team total, credited to the deliverer |
 | Full crew multiplier | Multiplies the mountain's total when every player reaches the base, in a car or on foot | Team total |
 | Stage time bonus | Flat bonus for finishing a stage under par | Team total |
-| Style bonus | Small amounts for big air, near misses and rescues | Personal wallet |
+| Escort pay | 10% extra for cargo that was escorted for most of the way (placeholder) | Team total, credited to the deliverer |
+| Style bonus | Small amounts for big air, near misses and rescues. Never counts towards the quota, and has limits per stage | Personal wallet |
 
 Example: a $200 crate delivered at 70% condition pays $140.
 
@@ -195,6 +204,7 @@ Example: a $200 crate delivered at 70% condition pays $140.
 
 - Cargo can fall out, break or explode. Fragile cargo pays more.
 - Expensive cargo is more fragile, or heavier and more awkward to handle. Long-haul cargo pays more but has to survive extra stages.
+- Live cargo, such as a pig, breaks out once its crate is battered. Catch it and it still pays, but less.
 - A wrecked car loses its cargo unless a teammate recovers it or its driver carries one item down on foot.
 
 **Quota and split**
@@ -256,6 +266,7 @@ Each run resets on failure; light unlocks carry across runs, and variety comes m
 - Missing the quota resets the run, so each attempt starts with fresh stakes.
 - Builds and roles shift with what the team scavenges and can afford.
 - Moments are built to be clipped: a post-race replay or "best crash" highlight.
+- The mountain of the day gives crews one to compare.
 
 ## Open questions and next steps
 
