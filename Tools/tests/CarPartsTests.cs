@@ -1,0 +1,194 @@
+// Tests for what the car does with its parts: the body on other wheelbases, cargo places, the winch, broken glass,
+// torn doors and the rocket.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Downhill.Cargo;
+using Downhill.Cars;
+using Downhill.Rules.Garage;
+using Downhill.Towing;
+
+static class CarPartsTests
+{
+    static int failures;
+
+    static void Check(bool ok, string what)
+    {
+        Console.WriteLine((ok ? "  pass  " : "  FAIL  ") + what);
+        if (!ok) failures++;
+    }
+
+    static bool Near(float a, float b, float by = 1e-4f) => Math.Abs(a - b) < by;
+
+    static readonly GarageConfig Config = new GarageConfig();
+
+    /// <summary>The junk car's body with this wheelbase, as CarFitter works it out.</summary>
+    static StretchMap Body(Wheelbase w)
+    {
+        var stock = new CarBuildStats();
+        float stretch = Config.Stats(new CarBuild { Wheelbase = w }, stock).wheelbase / stock.wheelbase;
+        return new StretchMap(1.3f, -1.3f, stretch, -0.35f);
+    }
+
+    static IEnumerable<CarBuild> Builds()
+    {
+        foreach (Wheelbase w in Enum.GetValues(typeof(Wheelbase)))
+            foreach (bool rack in new[] { false, true })
+            {
+                var build = new CarBuild { Wheelbase = w };
+                yield return rack ? build.With(ModKind.CargoRack) : build;
+            }
+    }
+
+    public static int Run()
+    {
+        Wheelbases();
+        Places();
+        WinchPull();
+        Glass();
+        Doors();
+        Rocket();
+        return failures;
+    }
+
+    static void Wheelbases()
+    {
+        Console.WriteLine("The body on other wheelbases");
+        Check(new[] { default, Body(Wheelbase.Medium) }.All(m => m.IsStock && m.Map(1.23f) == 1.23f && m.ToStock(-0.7f) == -0.7f), "medium is the car as modelled");
+        foreach (var (w, half) in new[] { (Wheelbase.Short, 1.04f), (Wheelbase.Long, 1.69f) })
+        {
+            var m = Body(w);
+            Check(Near(m.Map(1.3f), half) && Near(m.Map(-1.3f), -half), w + ": the arches are at the axles");
+            Check(new[] { 1.3f, -1.3f }.All(axle => new[] { -0.45f, -0.2f, 0.45f }.All(d => Near(m.Map(axle + d) - m.Map(axle), d))), w + ": and keep their shape");
+            Check(Near(m.Map(2.05f) - m.Map(1.3f), 0.75f) && Near(m.Map(-1.3f) - m.Map(-2.05f), 0.75f), w + ": so do the nose and tail");
+            bool rising = true, back = true;
+            for (float z = -2.6f; z < 2.6f; z += 0.01f)
+            {
+                rising &= m.Map(z + 0.01f) > m.Map(z);
+                back &= Near(m.ToStock(m.Map(z)), z, 1e-3f);
+            }
+            Check(rising && back, w + ": nothing folds over, and it can be undone");
+            float cabin = (m.Map(0.765f) - m.Map(-0.29f)) / (0.765f + 0.29f);
+            Check(cabin > 0.75f && cabin < 1.2f, $"{w}: the doors still look like doors ({cabin:P0} as long)");
+        }
+        Check(new StretchMap(1.3f, -1.3f, 1.3f, float.MinValue).Map(-0.8f) < 0f, "a cabin that ends nowhere sensible is kept between the arches");
+    }
+
+    static void Places()
+    {
+        Console.WriteLine("Cargo places");
+        bool enough = true, apart = true, order = true;
+        foreach (var build in Builds())
+        {
+            var open = Enumerable.Range(0, CargoPlaces.Count).Where(p => CargoPlaces.IsOpen(p, build)).ToList();
+            enough &= open.Count >= Config.Stats(build, new CarBuildStats()).cargoCapacity;
+            order &= open.SequenceEqual(Enumerable.Range(0, open.Count));
+            var body = Body(build.Wheelbase);
+            var roof = open.Where(p => p != CargoPlaces.Boot).Select(p => CargoPlaces.OnRoof(p, build, body)).ToList();
+            foreach (var a in roof)
+                foreach (var b in roof)
+                    // A crate is 0.86 by 0.84, and CarCargo allows a squeeze of 5 cm.
+                    if (a != b) apart &= Math.Abs(a.x - b.x) >= 0.81f || Math.Abs(a.z - b.z) >= 0.79f;
+            // The front edge of the boot place: nothing on the roof reaches back over it.
+            apart &= roof.All(p => p.z - 0.42f > body.Map(-1.28f));
+        }
+        Check(enough, "every build has a place for all it may carry");
+        Check(order, "places open in order, so numbers mean the same on every build");
+        Check(apart, "crates fit side by side in every place");
+        CarBuild stock = default;
+        Check(CargoPlaces.OnRoof(CargoPlaces.Roof, stock, Body(Wheelbase.Medium)) == (0f, -0.38f), "the stock car's roof place is in the middle");
+        var hauler = new CarBuild { Wheelbase = Wheelbase.Long }.With(ModKind.CargoRack);
+        Check(Enumerable.Range(0, CargoPlaces.Count).All(p => CargoPlaces.IsOpen(p, hauler)) && !CargoPlaces.IsOpen(2, stock), "a long car with a rack opens them all, and the stock car only two");
+    }
+
+    static void WinchPull()
+    {
+        Console.WriteLine("Winch");
+        Check(WinchMath.Pull(0f, 1.6f, 18000f) == 18000f && WinchMath.Pull(-3f, 1.6f, 18000f) == 18000f, "it pulls its hardest when stuck or slipping back, and no harder");
+        Check(WinchMath.Pull(1.6f, 1.6f, 18000f) == 0f && WinchMath.Pull(9f, 1.6f, 18000f) == 0f && WinchMath.Pull(float.NaN, 1.6f, 18000f) == 0f, "it never pushes");
+
+        // Up a 45 degree ditch wall with the wheels dragging, at the game's 50 steps a second.
+        foreach (float mass in new[] { 600f, 1300f, 1700f })
+        {
+            float speed = 0f, moved = 0f, fastest = 0f;
+            for (int i = 0; i < 50 * 10; i++)
+            {
+                float pull = WinchMath.Pull(speed, 1.6f, 18000f);
+                speed += (pull / mass - 9.81f * 0.707f) * 0.02f;
+                moved += speed * 0.02f;
+                fastest = Math.Max(fastest, speed);
+            }
+            Check(moved > 3f && fastest < 1.7f, $"hauls {mass} kg up a steep bank without a jerk ({moved:F1} m in 10 s)");
+        }
+        Check(WinchMath.Score(45f, 5f, 0.1f) > WinchMath.Score(0f, 18f, 0.9f), "a tree off to the side beats bare ground");
+        Check(WinchMath.Score(5f, 8f, 0.1f) > WinchMath.Score(40f, 12f, 0.1f), "of two trees, the one ahead");
+        Check(WinchMath.Score(0f, 15f, 0.9f) > WinchMath.Score(0f, 5f, 0.9f), "on bare ground, further is better");
+    }
+
+    static void Glass()
+    {
+        Console.WriteLine("Smashed windshield");
+        double Hidden(float severity, float x0 = 0f, float x1 = 1f)
+        {
+            double sum = 0;
+            int n = 0;
+            for (float x = x0 + 0.0025f; x < x1; x += 0.005f)
+                for (float y = 0.0025f; y < 1f; y += 0.005f, n++) sum += CrackPattern.At(x, y, severity);
+            return sum / n;
+        }
+        Check(Hidden(0f) == 0 && Hidden(float.NaN) == 0, "whole glass hides nothing");
+        double some = Hidden(0.4f), all = Hidden(1f);
+        Check(some > 0.005 && all > some * 2, $"the worse it is, the more it hides ({some:P1}, then {all:P1})");
+        Check(all < 0.35 && Hidden(1f, 0f, 0.5f) < 0.06, "but the driver can always see most of the road");
+        bool sane = true;
+        for (float x = 0; x <= 1f; x += 0.01f) for (float y = 0; y <= 1f; y += 0.01f) sane &= CrackPattern.At(x, y, 5f) is >= 0f and <= 1f;
+        Check(sane, "always a proper opacity");
+
+        Check(CarPanelHits.Windshield(0.6f, 1.9f, 0.2f) == 0f && CarPanelHits.Windshield(0.6f, 1.9f, 0.7f) > 0.3f, "a hard hit on the nose smashes it and a bump doesn't");
+        Check(CarPanelHits.Windshield(0.6f, -1.9f, 1f) == 0f && CarPanelHits.Windshield(1.6f, -0.3f, 0.5f) > 0f, "nothing from behind, but landing on the roof counts");
+    }
+
+    static void Doors()
+    {
+        Console.WriteLine("Torn doors and broken off mods");
+        Check(CarPanelHits.TornOff(-0.9f, 0f, 0.5f, CarPanels.None) == CarPanels.None, "a shut door is only sprung");
+        Check(CarPanelHits.TornOff(-0.9f, 0f, 0.5f, CarPanels.All) == CarPanels.LeftDoor, "a loose one that is hit again comes off");
+        Check(CarPanelHits.TornOff(0.9f, 0f, 0.5f, CarPanels.LeftDoor) == CarPanels.None && CarPanelHits.TornOff(-0.9f, 0f, 0.1f, CarPanels.All) == CarPanels.None, "but not from the other side, or from a scrape");
+        Check(CarPanelHits.TornOff(0f, 1.9f, 0.9f, CarPanels.All) == CarPanels.Doors, "a really bad crash takes every loose door, and only doors");
+
+        CarBuild all = default;
+        foreach (var spec in Config.mods) all = all.With(spec.kind);
+        Check(Config.BrokenOff(all, 0.5f, 1.9f, 0.5f) == null && Config.BrokenOff(all, 0.5f, 1.9f, float.NaN) == null, "an ordinary hit breaks no mod off");
+        Check(Config.BrokenOff(default(CarBuild).With(ModKind.Winch), 0.5f, 1.9f, 0.7f) == ModKind.Winch, "the winch comes off the nose");
+        Check(Config.BrokenOff(default(CarBuild).With(ModKind.Winch), 0.5f, -1.9f, 1f) == null, "but not from a hit behind");
+        Check(Config.BrokenOff(default(CarBuild).With(ModKind.CargoRack), 1.6f, 0f, 0.7f) == ModKind.CargoRack, "the rack comes off when the car lands on it");
+        var never = Config.mods.Where(m => m.mount == ModMount.BoltedIn).Aggregate(default(CarBuild), (b, m) => b.With(m.kind));
+        Check(new[] { -1.9f, 0f, 1.9f }.All(z => Config.BrokenOff(never, 1.6f, z, 9f) == null) && never.ModCount == 6, "what is built into the car never does");
+    }
+
+    static void Rocket()
+    {
+        Console.WriteLine("Rocket");
+        var s = default(RocketState).Next(throttle: true, cutOut: false, bang: false);
+        Check(s.Burning && !s.CutOut && s.Bangs == 0, "throttle lights it");
+        s = s.Next(true, true, false);
+        Check(!s.Burning && s.CutOut, "it dies");
+        s = s.Next(true, false, true);
+        Check(s.Burning && s.Bangs == 1 && new RocketState(s.packed).Equals(s), "it relights with a bang, all in one byte");
+        Check(!s.Next(false, true, false).CutOut, "no cough with the throttle off");
+        for (int i = 0; i < 63; i++) s = s.Next(true, false, true);
+        Check(s.Bangs == 0 && s.Burning, "the count goes round without touching the rest");
+
+        foreach (var (name, sound) in new[] { ("roar", RocketSound.Roar(22050, 2f)), ("cough", RocketSound.Cough(22050)), ("bang", RocketSound.Bang(22050)) })
+        {
+            float peak = sound.Max(Math.Abs);
+            Check(sound.All(v => !float.IsNaN(v)) && peak > 0.5f && peak <= 1f, $"the {name} is loud enough and never clips");
+        }
+        var roar = RocketSound.Roar(22050, 2f);
+        float step = roar.Zip(roar.Skip(1), (a, b) => Math.Abs(a - b)).Max();
+        Check(Math.Abs(roar[0] - roar[^1]) <= step, "the roar loops without a click");
+        double Loud(int from) => Math.Sqrt(roar.Skip(from).Take(4000).Average(v => (double)v * v));
+        Check(Loud(0) > Loud(20000) * 0.6 && Loud(0) < Loud(20000) * 1.7, "or a dip in the volume");
+        Check(Math.Abs(RocketSound.Bang(22050)[^1]) < 0.01f && Math.Abs(RocketSound.Cough(22050)[^1]) < 0.01f, "the others end in silence");
+    }
+}

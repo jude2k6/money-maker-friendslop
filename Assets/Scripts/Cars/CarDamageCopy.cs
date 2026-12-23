@@ -6,20 +6,21 @@ namespace Downhill.Cars
     /// <summary>
     /// Copies damage between the car being driven and the garage's record of it: to the garage when a stage ends,
     /// and to the car when one starts or a repair is paid for. Both ways write into an existing object, because
-    /// neither side holds everything: the car knows nothing of the windshield or of being totalled, and those
-    /// must survive the trip.
+    /// neither side holds everything: the car knows nothing of being totalled, and that must survive the trip.
+    /// Lost mods aren't damage: CarFitter keeps count of those.
     /// </summary>
     public static class CarDamageCopy
     {
         const int PanelCount = 6;
 
-        /// <summary>Updates the garage's record from the car. Leaves windshieldSmashed and totalled alone.</summary>
+        /// <summary>Updates the garage's record from the car. Leaves totalled alone.</summary>
         public static void ToSummary(CarDamageState car, CarDamageSummary garage)
         {
             car.EnsureArrays();
             garage.axleBend = Clamp(car.axleBend, -1f);
             garage.steeringJam = Clamp(car.steeringJam, -1f);
             garage.brakeFade = Clamp(car.brakeFade, 0f);
+            garage.windshieldSmashed = Clamp(car.windshield, 0f);
             for (int i = 0; i < CarDamageState.WheelCount; i++)
             {
                 garage.wheelLoose[i] = Clamp(car.wheelLoose[i], 0f);
@@ -27,21 +28,24 @@ namespace Downhill.Cars
             }
 
             // The garage prices all loose panels as one number, but a panel is only ever loose or not. So the
-            // number only goes up when another panel has come loose. Working it out afresh every time would
+            // number only goes up when another panel has come loose or been torn off. Working it out afresh every time would
             // undo a camp's partial repair and charge for it again at the next one.
-            var known = (CarPanels)garage.loosePanels;
-            if (car.loosePanels == CarPanels.None) garage.doorLoose = 0f;
-            else if ((car.loosePanels & ~known) != 0) garage.doorLoose = Math.Max(Clamp(garage.doorLoose, 0f), ShareLoose(car.loosePanels));
-            garage.loosePanels = (byte)car.loosePanels;
+            CarPanels torn = car.tornPanels & CarPanels.Doors, loose = car.loosePanels | torn;
+            bool worse = (loose & ~(CarPanels)garage.loosePanels) != 0 || (torn & ~(CarPanels)garage.tornPanels) != 0;
+            if (loose == CarPanels.None) garage.doorLoose = 0f;
+            else if (worse) garage.doorLoose = Math.Max(Clamp(garage.doorLoose, 0f), ShareLoose(loose));
+            garage.loosePanels = (byte)loose;
+            garage.tornPanels = (byte)torn;
         }
 
-        /// <summary>Makes the car match the garage's record. The car can't show windshieldSmashed or totalled yet.</summary>
+        /// <summary>Makes the car match the garage's record. The car can't show totalled yet.</summary>
         public static void ToCar(CarDamageSummary garage, CarDamageState car)
         {
             car.EnsureArrays();
             car.axleBend = Clamp(garage.axleBend, -1f);
             car.steeringJam = Clamp(garage.steeringJam, -1f);
             car.brakeFade = Clamp(garage.brakeFade, 0f);
+            car.windshield = Clamp(garage.windshieldSmashed, 0f);
             for (int i = 0; i < CarDamageState.WheelCount; i++)
             {
                 car.wheelLoose[i] = Clamp(garage.wheelLoose[i], 0f);
@@ -52,6 +56,7 @@ namespace Downhill.Cars
             // Damage that didn't come from a car doesn't say which panel. Any will do, or it would be lost.
             else if (garage.loosePanels == 0) car.loosePanels = CarPanels.LeftDoor;
             else car.loosePanels = (CarPanels)garage.loosePanels & CarPanels.All;
+            car.tornPanels = (CarPanels)garage.tornPanels & car.loosePanels & CarPanels.Doors;
         }
 
         static float ShareLoose(CarPanels panels)

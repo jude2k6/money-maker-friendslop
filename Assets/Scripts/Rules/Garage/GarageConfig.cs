@@ -13,6 +13,9 @@ namespace Downhill.Rules.Garage
 
     public enum LoanerBody { MilkFloat, GolfCart, Hearse }
 
+    /// <summary>Where a mod sits, which decides what hits can break it off. BoltedIn ones never come off.</summary>
+    public enum ModMount { BoltedIn, Front, Rear, Roof }
+
     /// <summary>One mod in the catalogue: what it costs and what it does to the car, good and bad.</summary>
     public sealed class ModSpec
     {
@@ -20,15 +23,17 @@ namespace Downhill.Rules.Garage
         public string name;
         public int price;
         public bool cursed;
+        public ModMount mount;
         public Action<CarBuildStats> apply;
 
-        public ModSpec(ModKind kind, string name, int price, Action<CarBuildStats> apply, bool cursed = false)
+        public ModSpec(ModKind kind, string name, int price, Action<CarBuildStats> apply, bool cursed = false, ModMount mount = ModMount.BoltedIn)
         {
             this.kind = kind;
             this.name = name;
             this.price = price;
             this.apply = apply;
             this.cursed = cursed;
+            this.mount = mount;
         }
     }
 
@@ -62,8 +67,13 @@ namespace Downhill.Rules.Garage
         public int missingWheelPrice = 60;
         public int windshieldPrice = 50;
         public int doorPrice = 40;
+        /// <summary>On top of doorPrice, for each door that was torn off.</summary>
+        public int missingDoorPrice = 30;
         /// <summary>On top of the part prices, to get a totalled car running again.</summary>
         public int totalledPrice = 200;
+
+        /// <summary>How hard a hit (0..1, after damageMultiplier) must be to break a mod off the part of the car it lands on.</summary>
+        public float modLossSeverity = 0.6f;
 
         /// <summary>
         /// Weights sit where the matching Mod*.fbx models do (Tools/blender/vehicles.py).
@@ -78,13 +88,13 @@ namespace Downhill.Rules.Garage
                 s.weights.Add(new Weight(200f, 0f, 1.2f, -1.55f));
                 s.steerSpeed *= 0.85f;
                 s.looseSurfaceGrip *= 0.85f;
-            }),
+            }, mount: ModMount.Rear),
             new ModSpec(ModKind.FrontBallast, "Front-heavy ballast", 120, s =>
             {
                 s.maxSteerAngle *= 1.15f;
                 s.steerSpeed *= 1.25f;
                 s.weights.Add(new Weight(200f, 0f, 1.2f, 1.35f)); // the nosedive
-            }),
+            }, mount: ModMount.Front),
             new ModSpec(ModKind.LiftKit, "Lift kit", 180, s =>
             {
                 s.restLength *= 1.4f;
@@ -118,7 +128,7 @@ namespace Downhill.Rules.Garage
                 s.cargoCapacity += 2;
                 s.weights.Add(new Weight(40f, 0f, 1.75f, -0.3f));
                 s.quirks |= CarQuirks.CargoSnags;
-            }),
+            }, mount: ModMount.Roof),
             new ModSpec(ModKind.ReinforcedAxles, "Reinforced axles", 180, s =>
             {
                 s.axleResistance *= 3f;
@@ -131,7 +141,7 @@ namespace Downhill.Rules.Garage
                 s.towStrength *= 1.5f;
                 s.quirks |= CarQuirks.SelfRecovery;
                 s.weights.Add(new Weight(100f, 0f, 0.65f, 2.1f));
-            }),
+            }, mount: ModMount.Front),
             new ModSpec(ModKind.StrippedInterior, "Stripped interior", 140, s =>
             {
                 s.weights.Add(new Weight(-250f, 0f, 0.6f, -0.3f));
@@ -144,10 +154,25 @@ namespace Downhill.Rules.Garage
                 s.motorForce *= 2f;
                 s.weights.Add(new Weight(120f, 0f, 1.35f, -1.85f));
                 s.quirks |= CarQuirks.RocketMisfires;
-            }, cursed: true),
+            }, cursed: true, mount: ModMount.Rear),
         };
 
         public ModSpec Find(ModKind kind) => Array.Find(mods, m => m.kind == kind);
+
+        /// <summary>
+        /// The mod a hit breaks off, or null. y and z are where it landed on the stock car, up and forward in metres.
+        /// One at a time, so a single crash never strips a car.
+        /// </summary>
+        public ModKind? BrokenOff(CarBuild build, float y, float z, float severity)
+        {
+            if (!(severity >= modLossSeverity)) return null;
+            foreach (var spec in mods)
+            {
+                bool hit = spec.mount == ModMount.Front && z > 0.8f || spec.mount == ModMount.Rear && z < -1.2f || spec.mount == ModMount.Roof && y > 1.3f;
+                if (hit && build.Has(spec.kind)) return spec.kind;
+            }
+            return null;
+        }
 
         /// <summary>How a car drives with this build. The stock car passed in isn't changed.</summary>
         public CarBuildStats Stats(CarBuild build, CarBuildStats stock)

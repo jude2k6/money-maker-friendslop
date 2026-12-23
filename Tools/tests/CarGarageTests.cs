@@ -21,7 +21,7 @@ static class CarGarageTests
 
     static CarDamageState Crashed(CarPanels panels) => new CarDamageState
     {
-        axleBend = -0.4f, steeringJam = 0.7f, brakeFade = 0.25f, loosePanels = panels,
+        axleBend = -0.4f, steeringJam = 0.7f, brakeFade = 0.25f, loosePanels = panels, tornPanels = panels & CarPanels.RightDoor, windshield = 0.55f,
         wheelLoose = new[] { 0.1f, 1f, 0f, 0.6f }, wheelDetached = new[] { false, true, false, false },
     };
 
@@ -29,6 +29,7 @@ static class CarGarageTests
     {
         DamageBothWays();
         PanelsAndTheBill();
+        TornDoorsAndLostMods();
         LooseGround();
         return failures;
     }
@@ -51,7 +52,7 @@ static class CarGarageTests
         var record = new CarDamageSummary
         {
             axleBend = 0.3f, steeringJam = -0.2f, brakeFade = 0.9f, windshieldSmashed = 0.7f, doorLoose = 0.35f, totalled = true,
-            loosePanels = (byte)(CarPanels.RightDoor | CarPanels.Boot),
+            loosePanels = (byte)(CarPanels.RightDoor | CarPanels.Boot), tornPanels = (byte)CarPanels.RightDoor,
             wheelLoose = new[] { 0f, 0.2f, 1f, 0f }, wheelDetached = new[] { false, false, true, false },
         };
         string before = Json(record);
@@ -104,6 +105,54 @@ static class CarGarageTests
 
         CarDamageCopy.ToCar(new CarDamageSummary { doorLoose = 0.5f }, car);
         Check(car.loosePanels != CarPanels.None, "a loose door with no panel named still shows on the car");
+    }
+
+    static void TornDoorsAndLostMods()
+    {
+        Console.WriteLine("Torn doors, glass and lost mods in the garage");
+        var config = new GarageConfig();
+        var run = new RunGarage();
+        var rules = new GarageRules(config, run);
+        var player = new PlayerGarage();
+        var car = new CarDamageState { loosePanels = CarPanels.LeftDoor };
+        int Price(GaragePlace place) => rules.QuoteRepair(player, place).total;
+        GarageResult Fix(GaragePlace place) => rules.Repair(player, place, new[] { new RepairShare(new Wallet(10000), Price(place)) });
+
+        CarDamageCopy.ToSummary(car, player.damage);
+        int hanging = Price(GaragePlace.Base);
+        car.tornPanels = CarPanels.LeftDoor;
+        CarDamageCopy.ToSummary(car, player.damage);
+        Check(Price(GaragePlace.Base) == hanging + config.missingDoorPrice, "a door torn off costs more than one hanging off");
+        car.tornPanels = car.loosePanels = CarPanels.Doors;
+        CarDamageCopy.ToSummary(car, player.damage);
+        Check(Price(GaragePlace.Base) >= hanging + 2 * config.missingDoorPrice, "and two cost more than one");
+
+        Check(Fix(GaragePlace.Camp) == GarageResult.Ok, "a camp finds new doors");
+        CarDamageCopy.ToCar(player.damage, car);
+        Check(car.tornPanels == CarPanels.None && car.loosePanels == CarPanels.Doors, "which go on hanging loose");
+        CarDamageCopy.ToSummary(car, player.damage);
+        Check(Fix(GaragePlace.Camp) == GarageResult.NothingToRepair, "and aren't billed again");
+        car.tornPanels = CarPanels.LeftDoor;
+        CarDamageCopy.ToSummary(car, player.damage);
+        Check(player.damage.tornPanels == (byte)CarPanels.LeftDoor && Fix(GaragePlace.Base) == GarageResult.Ok, "until one is torn off again");
+        CarDamageCopy.ToCar(player.damage, car);
+        Check(car.tornPanels == CarPanels.None && car.loosePanels == CarPanels.None, "the base puts everything right");
+
+        car.windshield = 1f;
+        CarDamageCopy.ToSummary(car, player.damage);
+        Check(Price(GaragePlace.Base) == config.windshieldPrice && Fix(GaragePlace.Camp) == GarageResult.Ok, "a smashed windshield is on the bill");
+        CarDamageCopy.ToCar(player.damage, car);
+        Check(Math.Abs(car.windshield - config.campDamageLeft) < 1e-5f, "and a camp clears some of the view");
+        car.Repair();
+        Check(car.windshield == 0f && car.tornPanels == CarPanels.None, "repairing the car itself covers both");
+
+        player.fitted.Add(new ModInstance { id = 5, kind = ModKind.Winch });
+        player.hasLoaner = true;
+        Check(rules.LoseMod(player, ModKind.Winch) == GarageResult.NoSuchMod && player.fitted.Count == 1, "a crash in a loaner can't cost the stored car its mods");
+        player.hasLoaner = false;
+        Check(rules.LoseMod(player, ModKind.RollCage) == GarageResult.NoSuchMod, "a mod that isn't fitted can't be lost");
+        Check(rules.LoseMod(player, ModKind.Winch) == GarageResult.Ok && !CarBuild.Of(player).Has(ModKind.Winch) && run.lostMods.Single().id == 5,
+            "a mod broken off is off the build and on the mountain");
     }
 
     static void LooseGround()

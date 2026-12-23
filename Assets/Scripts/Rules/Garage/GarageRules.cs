@@ -141,6 +141,13 @@ namespace Downhill.Rules.Garage
             return GarageResult.Ok;
         }
 
+        /// <summary>The same by kind, for the world, which knows what is on a car but not the ids. A car never has two of a kind.</summary>
+        public GarageResult LoseMod(PlayerGarage player, ModKind kind)
+        {
+            var mod = player.fitted.Find(m => m.kind == kind);
+            return mod == null ? GarageResult.NoSuchMod : LoseMod(player, mod.id);
+        }
+
         /// <summary>Puts a mod on the mountain that no player owned, such as one on a roadside wreck.</summary>
         public GarageResult SpawnLostMod(ModKind kind, float condition)
         {
