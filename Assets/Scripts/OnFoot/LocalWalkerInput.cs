@@ -82,7 +82,7 @@ namespace Downhill.OnFoot
         void Emoting(ref OnFootControls s)
         {
             // A menu takes the controls away, which isn't letting go of the button.
-            if (walker.Limp || ControlsOpen || DriverControls.MenuOpen) { wheel.Close(); return; }
+            if (walker.Limp || DriverControls.MenuOpen) { wheel.Close(); return; }
             if (s.emotePressed) wheel.Open();
             if (!wheel.IsOpen) return;
             wheel.Point(s.lookX, s.lookY, s.stickX, s.stickY);
