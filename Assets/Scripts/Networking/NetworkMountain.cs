@@ -159,6 +159,11 @@ namespace Downhill.Networking
             return new MapPoint(p.x, p.z);
         }
 
+        /// <summary>The mountain's own space, which its layout is in.</summary>
+        public Transform Space => builder.transform;
+        /// <summary>The models to build it from, or null in a scene without a mountain.</summary>
+        public MountainCatalogue Catalogue => builder != null ? builder.catalogue : null;
+
         /// <summary>A place this far above the ground.</summary>
         public Vector3 ToWorld(MapPoint p, float up) =>
             builder.transform.TransformPoint(new Vector3((float)p.X, (float)Layout.HeightAt(p.X, p.Z) + up, (float)p.Z));

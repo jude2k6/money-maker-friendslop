@@ -65,6 +65,9 @@ namespace Downhill.Networking
         readonly Dictionary<int, LastSeen> lastSeen = new Dictionary<int, LastSeen>(); // where to put someone who rejoins
         bool onMountain; // the team has been taken up the generated mountain, so its camps count
 
+        /// <summary>On the host: the team is on its way down the generated mountain.</summary>
+        public bool DrivingDown => Run != null && onMountain && mountain.Layout != null && OnTheRoad;
+
         bool OnTheRoad => Run.state.phase == RunPhase.Driving;
 
         bool FindZone(int stop, out StopZone zone)

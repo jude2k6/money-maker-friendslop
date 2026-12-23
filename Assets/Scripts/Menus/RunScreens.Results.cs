@@ -126,6 +126,7 @@ namespace Downhill.Menus
             if (awards.Count > 0) gui.Heading("Awards");
             foreach (var award in awards)
                 gui.Line($"{RunText.Title(award.kind)}: {string.Join(" and ", award.playerIds.Select(id => RunText.Player(id, Me)))}", RunText.Reason(award));
+            DrawBestCrash();
             // After a wreck the last settlement is an earlier mountain's.
             if (!wrecked && Team.lastSettlement != null) DrawSettlement(Team.lastSettlement);
             gui.Heading("Money left");

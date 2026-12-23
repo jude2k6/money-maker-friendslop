@@ -1,4 +1,5 @@
 using Downhill.CameraRig;
+using Downhill.Replay;
 using UnityEngine;
 
 namespace Downhill.Cars
@@ -61,6 +62,7 @@ namespace Downhill.Cars
         {
             float severity = Mathf.Clamp01(car.damage.windshield);
             if (severity < 0.01f || viewBlocked <= 0f || Event.current.type != EventType.Repaint) return;
+            if (CrashTheatre.OnScreen != null) return; // another view, which isn't through this glass
             if (car.Driverless || FollowCamera.Following(car.Body) == null) return;
             if (Mathf.Abs(severity - drawn) > 0.01f) Draw(severity);
             GUI.depth = 100; // behind every panel

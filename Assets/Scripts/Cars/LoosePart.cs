@@ -41,6 +41,10 @@ namespace Downhill.Cars
         /// <summary>Seconds since it came off or a player was last near.</summary>
         public float Alone { get; set; }
         public Rigidbody Body { get; private set; }
+        /// <summary>The car it came off, on the machine that threw it. Null for a ride.</summary>
+        public CarController From { get; internal set; }
+        /// <summary>Holds the copied model, where the part would be in its own space or, for a mod, the car's. Null until it has one.</summary>
+        public Transform Look { get; private set; }
         /// <summary>What to measure distances to.</summary>
         public Collider Shape => ball != null ? ball : box;
         public Vector3 Size => box.size;
@@ -95,7 +99,7 @@ namespace Downhill.Cars
             Transform frame = kind == PartKind.Mod ? car.transform : from[0].transform;
             Vector3 frameAt = frame.position;
             Quaternion frameTurn = frame.rotation, unturn = Quaternion.Inverse(frameTurn);
-            var look = new GameObject("Look").transform;
+            var look = Look = new GameObject("Look").transform;
             Bounds bounds = default;
             bool any = false;
             foreach (var part in from)
@@ -185,7 +189,7 @@ namespace Downhill.Cars
         }
 
         /// <summary>The objects on a car that make up a part. Also works on the prefab, for a car that has left since.</summary>
-        static List<GameObject> Find(GameObject car, PartKind kind, int index)
+        internal static List<GameObject> Find(GameObject car, PartKind kind, int index)
         {
             var found = new List<GameObject>();
             if (car == null) return found;
@@ -259,6 +263,7 @@ namespace Downhill.Cars
             if (part == null) return;
             part.kind = kind;
             part.index = index;
+            part.From = car;
             part.Place(car, part.Show(car.gameObject), kg);
             if (Make != null) Send?.Invoke(part, car);
             // After spawning, which resets the body.

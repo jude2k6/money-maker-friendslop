@@ -327,12 +327,20 @@ namespace Downhill.World
             if (model == null) go.transform.SetParent(parent, false);
             go.name = prop.Kind.ToString();
 
+            Stand(go.transform, prop, Layout.Config);
+            AddCollider(go, prop.Kind);
+        }
+
+        /// <summary>Puts a prop's model where it goes, in the mountain's own space. The crash replay uses it too.</summary>
+        internal static void Stand(Transform model, in Prop prop, MountainConfig config)
+        {
             var forward = new Vector3((float)prop.DirX, (float)prop.RiseAhead, (float)prop.DirZ);
             var right = new Vector3((float)prop.DirZ, (float)prop.RiseRight, -(float)prop.DirX);
-            go.transform.localPosition = new Vector3((float)prop.X, (float)prop.Y, (float)prop.Z);
-            go.transform.localRotation = Quaternion.LookRotation(forward, Vector3.Cross(forward, right));
-            go.transform.localScale = Vector3.one * (float)prop.Size;
-            AddCollider(go, prop.Kind);
+            model.localPosition = new Vector3((float)prop.X, (float)prop.Y, (float)prop.Z);
+            model.localRotation = Quaternion.LookRotation(forward, Vector3.Cross(forward, right));
+            // The ramp model is as long and wide as the default config's ramp.
+            model.localScale = prop.Kind == PropKind.Ramp ? new Vector3((float)config.rampHalfWidth * 2f / RampWidth, 1f, (float)config.rampLength / RampLength)
+                : Vector3.one * (float)prop.Size;
         }
 
         /// <summary>Simple shapes that match the models, in the model's own metres. Signs and markers only notice being hit, so cars knock them flat without slowing.</summary>
@@ -354,9 +362,6 @@ namespace Downhill.World
                     go.AddComponent<SphereCollider>().radius = 0.8f;
                     break;
                 case PropKind.Ramp:
-                    // The model is as long and wide as the default config's ramp.
-                    var config = Layout.Config;
-                    go.transform.localScale = new Vector3((float)config.rampHalfWidth * 2f / RampWidth, 1f, (float)config.rampLength / RampLength);
                     var ramp = go.AddComponent<MeshCollider>();
                     ramp.convex = true;
                     ramp.sharedMesh = rampShape;

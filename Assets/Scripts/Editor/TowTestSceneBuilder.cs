@@ -697,6 +697,7 @@ namespace Downhill.EditorTools
             root.AddComponent<NetworkRun>();
             root.AddComponent<NetworkMountain>();
             root.AddComponent<NetworkMountainLife>();
+            root.AddComponent<NetworkCrashReplay>();
             return SavePrefab(root, path, network: true);
         }
 

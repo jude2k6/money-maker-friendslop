@@ -68,6 +68,7 @@ namespace Downhill.Menus
 
         void Start()
         {
+            replay = run.GetComponent<NetworkCrashReplay>();
             run.Answered += OnAnswer;
             run.PhaseChanged += OnPhase;
             run.PlayerArrived += OnArrived;
@@ -78,6 +79,7 @@ namespace Downhill.Menus
         void OnDestroy()
         {
             DriverControls.SetMenuOpen(this, false);
+            StopReplay();
             if (run == null) return;
             run.Answered -= OnAnswer;
             run.PhaseChanged -= OnPhase;
@@ -98,6 +100,7 @@ namespace Downhill.Menus
         void OnPhase(RunPhase phase)
         {
             if (phase == RunPhase.Garage) payoutUnread = true; // the only way there mid-run is from the quota check
+            replayUntil = phase == RunPhase.Won || phase == RunPhase.Fired ? Time.unscaledTime + ReplayWait : 0f;
             if (phase == RunPhase.Driving) SetOpen(false);
             // Camps don't open by themselves, as people roll into them at speed.
             else if (phase != RunPhase.AtCamp) SetOpen(true, poppedUp: true);
@@ -141,6 +144,7 @@ namespace Downhill.Menus
             if (Team == null || !State.IsOver) pickingMode = false;
 
             bool blind = Blind;
+            if (WatchReplay()) return;
             if (Covered) gate.Shut(); // or the button that closes it would close ours too
             else if (!blind)
             {
@@ -177,7 +181,8 @@ namespace Downhill.Menus
             float scale = MenuStyle.Scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             float width = Screen.width / scale, height = Screen.height / scale;
-            if (Blind) DrawBlind(width, height);
+            if (theatre != null && theatre.Playing) DrawReplay(width, height);
+            else if (Blind) DrawBlind(width, height);
             else if (!open) DrawHud(width);
             else if (!Covered) DrawPage(width, height);
             GUI.matrix = before;
