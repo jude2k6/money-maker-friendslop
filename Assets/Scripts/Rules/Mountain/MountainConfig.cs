@@ -49,6 +49,7 @@ namespace Downhill.Rules.Mountain
         public double rubbleSize = 3, rubbleHeight = 0.4;
         public double patchSize = 85;           // surface patches, big enough to read at speed
         public double treeSpacing = 8;
+        public double cliffRim = 2;             // bare rock showing around a ravine, so its edge can be seen from above
 
         // Shortcuts.
         public int minShortcutsPerStage = 2, maxShortcutsPerStage = 4;
@@ -68,6 +69,21 @@ namespace Downhill.Rules.Mountain
         public int minTrailRamps = 1, maxTrailRamps = 3; // per stage
         public double rampHalfWidth = 2.5, rampLength = 7;
         public double rampSideOffset = 3.2;     // off-centre, so there is a clear lane past the ramp
+
+        // Animals. The spec only wants them on farm biomes, but there are no biomes yet, so they are everywhere.
+        public double herdsPerKm = 0.9;
+        public int minHerd = 2, maxHerd = 5;
+        public double herdSpread = 9;           // how far from the middle of the herd each one starts
+        public double minHerdOffset = 18, maxHerdOffset = 60; // from the trail: near enough to see, clear of traffic
+
+        // Rockslides.
+        public double rockslidesPerKmStart = 0.8, rockslidesPerKmCap = 1.6;
+        public int minSlideRocks = 4, maxSlideRocks = 7;
+        public double minSlideRock = 0.45, maxSlideRock = 0.9; // radius
+        public double minSlideRun = 30, maxSlideRun = 48;      // from the waiting rocks down to the trail
+        public double minSlideDrop = 4;         // height lost on the way, or they would never reach it
+        public double slideHalfWidth = 5;
+        public double slideSpacing = 150;       // along the trail
 
         /// <summary>The steepest the trail, or the ground's general lie, can be.</summary>
         public double MaxSlope => steepnessCap * (1 + steepnessVariation);

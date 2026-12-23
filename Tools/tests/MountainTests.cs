@@ -49,7 +49,7 @@ static class MountainTests
         ulong pinned = MountainGenerator.Build(12345, 4).Checksum();
         Check(pinned == PinnedChecksum, $"seed 12345 mountain 4 matches the pinned checksum (got 0x{pinned:X})");
     }
-    const ulong PinnedChecksum = 0xE87BB7E6350ADCC2;
+    const ulong PinnedChecksum = 0xF0477656B17D36DF;
 
     static void TrailRules(List<MountainLayout> all)
     {
@@ -216,6 +216,22 @@ static class MountainTests
             s.Ravines.All(r => Along(r).All(p => ClearOfCamps(m, p, 30))) && s.Shortcuts.All(c => c.Path.All(p => ClearOfCamps(m, p, 30)))));
         CheckAll(all, "features belong to the stage whose area they are in", m => m.Stages.All(s =>
             s.Boulders.Select(b => b.Position).Concat(s.Shortcuts.SelectMany(c => c.Path)).Concat(s.Ravines.SelectMany(Along)).All(p => p.Z > s.MinZ && p.Z < s.MaxZ)));
+
+        CheckAll(all, "animals start on open grass, clear of the trail, camps, ravines and each other", m => m.Stages.All(s => s.Herds.All(h =>
+            h.Animals.Length >= Config.minHerd && h.Animals.Length <= Config.maxHerd && h.Animals.All(p =>
+                m.SurfaceAt(p.X, p.Z) == Surface.Grass && TrailDistance(m, p) > Config.trailHalfWidth + 3 && ClearOfCamps(m, p, 30) && p.Z > s.MinZ && p.Z < s.MaxZ &&
+                s.Ravines.All(r => p.DistanceTo(r.A, r.B, out _) > r.HalfWidth + 6) && h.Animals.Count(o => o.DistanceTo(p) < 3) == 1))));
+        CheckAll(all, "rockslides wait above the trail with a clear way down to it", m => m.Stages.All(s => s.Rockslides.All(r =>
+        {
+            var on = m.Trail.PointAt(r.Station);
+            return r.Station > s.StartStation + 80 && r.Station < s.EndStation && ClearOfCamps(m, r.Source, 30) && TrailDistance(m, r.Source) > Config.trailHalfWidth + 3
+                && Math.Abs(on.X - r.Source.X) < 1e-6 && m.HeightAt(r.Source.X, r.Source.Z) - m.HeightAt(on.X, on.Z) >= Config.minSlideDrop
+                && r.Radii.All(size => size >= Config.minSlideRock && size <= Config.maxSlideRock)
+                && s.Boulders.All(b => Math.Abs(b.Position.X - on.X) > Config.slideHalfWidth || b.Position.Z < r.Source.Z || b.Position.Z > on.Z);
+        })));
+        var stagesNow = all.SelectMany(m => m.Stages).ToList();
+        Check(stagesNow.Count(s => s.Herds.Count > 0) > stagesNow.Count * 0.9, $"nearly every stage has animals (average {stagesNow.Average(s => s.Herds.Sum(h => h.Animals.Length)):F1})");
+        Check(all.All(m => m.Stages.Any(s => s.Rockslides.Count > 0)), $"every mountain has somewhere for rocks to fall (average {stagesNow.Average(s => s.Rockslides.Count):F1} a stage)");
 
         CheckAll(all, "shortcuts start and end on the trail and are shorter than what they skip", m => m.Stages.All(s => s.Shortcuts.All(c =>
         {

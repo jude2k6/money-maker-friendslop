@@ -139,6 +139,14 @@ static class WorldTests
         Check(stages.All(s => s.Props.Count(p => p.Kind == PropKind.Tree) == s.Layout.PlaceTrees(s.Ground.Stage).Count), "every tree is there");
         Check(all.All(b => b.Props.Sum(ps => ps.Count(p => p.Kind == PropKind.Arch)) == 4), "every camp has an arch");
 
+        // Cliffs
+        Check(stages.All(s => s.Props.Where(p => p.Kind == PropKind.CliffFlag).All(p => s.Ground.Stage.Ravines.Any(r => new MapPoint(p.X, p.Z).DistanceTo(r.A, r.B, out _) < r.HalfWidth + 4)
+            && s.Layout.SurfaceAt(p.X, p.Z) != Surface.Cliff)), "cliff flags stand on firm ground at the edge of a ravine");
+        Check(stages.All(s => s.Ground.Stage.Ravines.All(r => s.Props.Count(p => p.Kind == PropKind.CliffFlag && new MapPoint(p.X, p.Z).DistanceTo(r.A, r.B, out _) < r.HalfWidth + 4) >= 3)), "every ravine is flagged");
+        Check(stages.All(s => s.Props.Where(p => p.Kind == PropKind.CliffFlag).All(p => s.Ground.Stage.Shortcuts.All(c => c.Path.All(q => q.DistanceTo(new MapPoint(p.X, p.Z)) > c.HalfWidth)))), "no flag stands on a jump's line");
+        Check(stages.All(s => StageProps.For(s.Layout, s.Ground, rockslides: true).Count(p => p.Kind == PropKind.SignDanger) ==
+            s.Props.Count(p => p.Kind == PropKind.SignDanger) + s.Ground.Stage.Rockslides.Count), "rockslides get a warning sign each, only when they are on");
+
         // Ramps
         double worstStep = 0, worstAngle = 0;
         bool allThere = true;

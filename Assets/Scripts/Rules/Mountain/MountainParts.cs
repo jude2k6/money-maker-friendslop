@@ -5,6 +5,8 @@ namespace Downhill.Rules.Mountain
 {
     public enum Surface : byte { Trail, Grass, Scree, Trees, Cliff }
 
+    public enum AnimalKind : byte { Goat, Cow, Pig }
+
     public enum ShortcutType { Jump, TrickyLine, CarKiller }
 
     [Flags]
@@ -59,6 +61,25 @@ namespace Downhill.Rules.Mountain
         public Ramp(MapPoint position, double dirX, double dirZ) { Position = position; DirX = dirX; DirZ = dirZ; }
     }
 
+    /// <summary>Animals of one kind that live together. Where they start: the host moves them from there.</summary>
+    public sealed class Herd
+    {
+        public AnimalKind Kind;
+        public MapPoint Home;
+        public MapPoint[] Animals;
+    }
+
+    /// <summary>
+    /// A place where rocks can come down across the trail. Every mountain has them, but nothing falls without the
+    /// Rockslides modifier.
+    /// </summary>
+    public sealed class Rockslide
+    {
+        public double Station;              // where the middle of it crosses the trail
+        public MapPoint Source;             // where the rocks wait, straight up the hill from there
+        public double[] Radii;              // one per rock
+    }
+
     public sealed class Shortcut
     {
         public ShortcutType Type;
@@ -107,6 +128,8 @@ namespace Downhill.Rules.Mountain
         public readonly List<Ravine> Ravines = new List<Ravine>();
         public readonly List<Boulder> Boulders = new List<Boulder>();
         public readonly List<Ramp> TrailRamps = new List<Ramp>();
+        public readonly List<Herd> Herds = new List<Herd>();
+        public readonly List<Rockslide> Rockslides = new List<Rockslide>();
 
         public double TrailLength => EndStation - StartStation;
         public double MaxZ => MinZ + SizeZ;

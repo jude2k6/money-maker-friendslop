@@ -111,7 +111,7 @@ namespace Downhill.Rules.Mountain
 
             var stage = StageAt(z);
             foreach (var r in stage.Ravines)
-                if (!OutsideZ(z, r.A.Z, r.B.Z, r.HalfWidth) && p.DistanceTo(r.A, r.B, out _) < r.HalfWidth) return Surface.Cliff;
+                if (!OutsideZ(z, r.A.Z, r.B.Z, r.HalfWidth + config.cliffRim) && p.DistanceTo(r.A, r.B, out _) < r.HalfWidth + config.cliffRim) return Surface.Cliff;
             foreach (var s in stage.Shortcuts)
             {
                 if (OutsideZ(z, s.Path[0].Z, s.Path[s.Path.Length - 1].Z, 25)) continue;
@@ -191,6 +191,10 @@ namespace Downhill.Rules.Mountain
                 foreach (var b in s.Boulders) { AddPoint(b.Position); Add(b.Radius); }
                 Add(s.TrailRamps.Count);
                 foreach (var r in s.TrailRamps) AddPoint(r.Position);
+                Add(s.Herds.Count);
+                foreach (var a in s.Herds) { Add((int)a.Kind); AddPoint(a.Home); Add(a.Animals.Length); foreach (var p in a.Animals) AddPoint(p); }
+                Add(s.Rockslides.Count);
+                foreach (var r in s.Rockslides) { Add(r.Station); AddPoint(r.Source); Add(r.Radii.Length); foreach (double radius in r.Radii) Add(radius); }
             }
             return h;
         }
