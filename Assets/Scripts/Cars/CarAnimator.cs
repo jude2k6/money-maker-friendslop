@@ -94,7 +94,8 @@ namespace Downhill.Cars
             foreach (var p in panels)
             {
                 if ((torn & p.flag) == 0) continue;
-                Debris.Throw(p.joint.gameObject, car, 25f, car.Velocity + transform.TransformDirection(p.outward + Vector3.up * 0.3f) * tearSpeed);
+                if ((p.flag & CarPanels.Doors) != 0)
+                    Debris.Throw(car, PartKind.Door, p.flag == CarPanels.LeftDoor ? 0 : 1, 25f, car.Velocity + transform.TransformDirection(p.outward + Vector3.up * 0.3f) * tearSpeed);
                 p.joint.gameObject.SetActive(false);
             }
         }

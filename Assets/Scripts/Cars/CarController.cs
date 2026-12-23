@@ -406,22 +406,9 @@ namespace Downhill.Cars
             if (attached != null)
             {
                 // The car keeps its own wheel, hidden, for when it is repaired.
-                Transform visual = Instantiate(attached.gameObject, attached.position, attached.rotation).transform;
+                Debris.Throw(this, PartKind.Wheel, i, 20f, Velocity + transform.right * Mathf.Sign(wheels[i].localPosition.x) * 3f,
+                    Simulate ? Body.angularVelocity : Vector3.zero);
                 attached.gameObject.SetActive(false);
-                var col = visual.GetComponentInChildren<Collider>(true);
-                if (col == null)
-                {
-                    var mesh = visual.GetComponentInChildren<MeshFilter>();
-                    col = (mesh != null ? mesh.gameObject : visual.gameObject).AddComponent<CapsuleCollider>();
-                }
-                col.enabled = true;
-                foreach (var own in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, own);
-
-                // Cosmetic on every machine: each one simulates its own copy of the loose wheel.
-                var rb = visual.gameObject.AddComponent<Rigidbody>();
-                rb.mass = 20f;
-                rb.linearVelocity = Velocity + transform.right * Mathf.Sign(wheels[i].localPosition.x) * 3f;
-                rb.angularVelocity = Simulate ? Body.angularVelocity : Vector3.zero;
             }
 
             WheelDetached?.Invoke(i);

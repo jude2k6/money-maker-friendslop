@@ -32,6 +32,8 @@ namespace Downhill.Networking
         public Transform[] cargoPoints = new Transform[0];
         [Tooltip("Holds the run: money, quota, garages. The host spawns one when it starts.")]
         public GameObject runPrefab;
+        [Tooltip("Anything lying on the mountain that isn't cargo: parts broken off cars, and things to ride.")]
+        public GameObject partPrefab;
         public string address = "127.0.0.1";
         public ushort port = 7777;
         [Tooltip("Scene the menu's solo test button loads.")]
@@ -63,6 +65,7 @@ namespace Downhill.Networking
             AddPrefab(walkerPrefab);
             foreach (var prefab in cargoPrefabs) AddPrefab(prefab);
             AddPrefab(runPrefab);
+            AddPrefab(partPrefab);
             net.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(PlayerToken());
             net.OnServerStarted += OnServerStarted;
             net.OnClientDisconnectCallback += OnClientDisconnect;
@@ -197,6 +200,7 @@ namespace Downhill.Networking
             run.Roster = roster;
             run.CargoPrefabs = cargoPrefabs;
             run.WaitingSpots = spawnPoints;
+            run.PartPrefab = partPrefab;
             run.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
         }
 

@@ -164,6 +164,37 @@ namespace Downhill.Towing
         }
 
         /// <summary>
+        /// A joint for anything else that hangs from a hitch, which only pulls past the linearLimit the caller sets. It
+        /// never breaks by itself, because Unity would tell a car's TowRope that its own rope had snapped.
+        /// </summary>
+        public static ConfigurableJoint Tie(Rigidbody on, Vector3 anchor, Rigidbody to, Transform hitch, float spring, float damper)
+        {
+            var joint = on.gameObject.AddComponent<ConfigurableJoint>();
+            joint.connectedBody = to;
+            joint.autoConfigureConnectedAnchor = false;
+            joint.anchor = anchor;
+            joint.connectedAnchor = to.transform.InverseTransformPoint(hitch.position);
+            joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Limited;
+            joint.angularXMotion = joint.angularYMotion = joint.angularZMotion = ConfigurableJointMotion.Free;
+            joint.linearLimitSpring = new SoftJointLimitSpring { spring = spring, damper = damper };
+            joint.enableCollision = true;
+            joint.breakForce = joint.breakTorque = Mathf.Infinity;
+            return joint;
+        }
+
+        /// <summary>A straight line between two points, looking like this car's rope.</summary>
+        public static LineRenderer MakeLine(string name, CarController car, float width)
+        {
+            var line = new GameObject(name).AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.widthMultiplier = width;
+            line.positionCount = 2;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (car.TryGetComponent(out TowRope rope) && rope.line != null) line.sharedMaterial = rope.line.sharedMaterial;
+            return line;
+        }
+
+        /// <summary>
         /// Removes a rope's joint, or does nothing without one. Unity only destroys things at the end of the frame, so
         /// it is made to stop pulling first: whoever cuts it may be about to move the car a long way.
         /// </summary>

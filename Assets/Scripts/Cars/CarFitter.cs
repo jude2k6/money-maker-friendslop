@@ -163,15 +163,12 @@ namespace Downhill.Cars
             BrokeOff?.Invoke(kind);
         }
 
-        /// <summary>Only the looks of a mod breaking off: a copy of it is left on the mountain. Every machine makes its own.</summary>
+        /// <summary>Leaves a copy of the mod on the mountain and hides it on the car.</summary>
         public void ThrowOff(ModKind kind)
         {
+            Debris.Throw(car, PartKind.Mod, (int)kind, 60f, car.Velocity + transform.up * 3f + UnityEngine.Random.insideUnitSphere * 1.5f);
             foreach (var m in modModels)
-            {
-                if (m.kind != kind || m.model == null) continue;
-                Debris.Throw(m.model, car, 60f, car.Velocity + transform.up * 3f + UnityEngine.Random.insideUnitSphere * 1.5f);
-                m.model.SetActive(false);
-            }
+                if (m.kind == kind && m.model != null) m.model.SetActive(false);
         }
 
         /// <summary>Mods broken off since this was last asked, for the garage's record.</summary>

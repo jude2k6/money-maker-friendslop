@@ -12,8 +12,7 @@ namespace Downhill.World
     /// MountainLife makes it and runs it.
     /// </summary>
     [DefaultExecutionOrder(-20)] // in place before its rider
-    [RequireComponent(typeof(Rigidbody))]
-    public class Animal : MonoBehaviour
+    public class Animal : Ridable
     {
         const float CastRadius = 0.12f, Stride = 0.3f; // as for PlayerWalker
         const float KnockedOver = 3.5f; // change in its speed that lays it out, m/s
@@ -27,14 +26,14 @@ namespace Downhill.World
         public int Id { get; private set; }
         public AnimalKind Kind { get; private set; }
         public AnimalSpec Spec { get; private set; }
-        public Rigidbody Body { get; private set; }
-        /// <summary>Whoever is on its back. Set by PlayerWalker.</summary>
-        public PlayerWalker Rider { get; internal set; }
-        /// <summary>Where a rider's hips go.</summary>
-        public Transform Saddle { get; private set; }
+        public override float HalfWidth => Spec.halfWidth;
+        public override float Reach => Spec.reach;
+        public override float Height => Spec.height;
+        // A leg each side, holding on to its neck.
+        public override Vector3 FootPoint => new Vector3(Spec.halfWidth + 0.08f, -0.42f, 0.1f);
+        public override Vector3 HoldPoint => new Vector3(0f, 0.18f, 0.36f);
         /// <summary>Its legs' outlines, for finding how near someone is.</summary>
         public CapsuleCollider[] Shapes { get; private set; }
-        public bool Grounded { get; private set; }
         public bool Dazed { get; private set; }
         /// <summary>It isn't where it started, so clients need telling.</summary>
         public bool Moved { get; private set; }
@@ -127,8 +126,7 @@ namespace Downhill.World
 
         // ---------- On the host ----------
 
-        /// <summary>What its rider wants: a world direction, at most 1 long, and how much they carry.</summary>
-        public void Steer(float x, float z, bool jumpNow, float loadKg)
+        public override void Steer(float x, float z, bool jumpNow, float loadKg)
         {
             steerX = x;
             steerZ = z;

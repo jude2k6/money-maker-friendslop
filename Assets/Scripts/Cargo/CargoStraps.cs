@@ -103,32 +103,16 @@ namespace Downhill.Cargo
         public bool TryStrap(CarController car)
         {
             if (!cargo.IsLoose || !FindEnd(car, out int end, out var hitch)) return false;
+            cargo.Body.solverIterations = 20; // it hangs between two things much heavier than it is
             var s = straps[end];
             s.car = car;
             s.hitch = hitch;
             s.length = Mathf.Max(length, Vector3.Distance(transform.TransformPoint(EndPoint(end)), hitch.position));
-            s.joint = Tie(cargo.Body, EndPoint(end), car.Body, hitch, spring, damper);
+            s.joint = TowRope.Tie(cargo.Body, EndPoint(end), car.Body, hitch, spring, damper);
             SetLength(s.joint, s.length);
             TieCars();
             cargo.Body.WakeUp();
             return true;
-        }
-
-        /// <summary>Free to swing and turn, and only pulls once it is stretched past its length, as TowRope's does.</summary>
-        static ConfigurableJoint Tie(Rigidbody on, Vector3 anchor, Rigidbody to, Transform hitch, float spring, float damper)
-        {
-            var joint = on.gameObject.AddComponent<ConfigurableJoint>();
-            joint.connectedBody = to;
-            joint.autoConfigureConnectedAnchor = false;
-            joint.anchor = anchor;
-            joint.connectedAnchor = to.transform.InverseTransformPoint(hitch.position);
-            joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Limited;
-            joint.angularXMotion = joint.angularYMotion = joint.angularZMotion = ConfigurableJointMotion.Free;
-            joint.linearLimitSpring = new SoftJointLimitSpring { spring = spring, damper = damper };
-            joint.enableCollision = true;
-            // Never breaks by itself: Unity would tell the car's TowRope that its own rope had snapped. See Overloaded.
-            joint.breakForce = joint.breakTorque = Mathf.Infinity;
-            return joint;
         }
 
         static void SetLength(ConfigurableJoint joint, float metres) => joint.linearLimit = new SoftJointLimit { limit = metres, contactDistance = 0.1f };
@@ -138,7 +122,7 @@ namespace Downhill.Cargo
             if (between != null || straps[0].car == null || straps[1].car == null) return;
             var (a, b) = (straps[0], straps[1]);
             var rope = a.car.GetComponent<TowRope>();
-            between = Tie(a.car.Body, a.car.transform.InverseTransformPoint(a.hitch.position), b.car.Body, b.hitch,
+            between = TowRope.Tie(a.car.Body, a.car.transform.InverseTransformPoint(a.hitch.position), b.car.Body, b.hitch,
                 rope != null ? rope.ropeSpring : 25000f, rope != null ? rope.ropeDamper : 1500f);
             SetLength(between, ItemLength + a.length + b.length);
         }
@@ -197,24 +181,13 @@ namespace Downhill.Cargo
             {
                 var s = straps[i];
                 bool on = s.car != null && s.hitch != null;
-                if (s.line == null && on) s.line = MakeLine(s.car);
+                if (s.line == null && on) s.line = TowRope.MakeLine(name + " strap", s.car, 0.09f);
                 if (s.line == null) continue;
                 s.line.enabled = on;
                 if (!on) continue;
                 s.line.SetPosition(0, transform.TransformPoint(EndPoint(i)));
                 s.line.SetPosition(1, s.hitch.position);
             }
-        }
-
-        LineRenderer MakeLine(CarController car)
-        {
-            var line = new GameObject(name + " strap").AddComponent<LineRenderer>();
-            line.useWorldSpace = true;
-            line.widthMultiplier = 0.09f;
-            line.positionCount = 2;
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            if (car.TryGetComponent(out TowRope rope) && rope.line != null) line.sharedMaterial = rope.line.sharedMaterial;
-            return line;
         }
     }
 }

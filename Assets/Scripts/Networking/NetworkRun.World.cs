@@ -331,6 +331,7 @@ namespace Downhill.Networking
                 if (other.TryGetComponent(out TowRope rope) && rope.IsAttached && (other == car || rope.Towed == car)) rope.Detach();
             if (car.TryGetComponent(out Winch winch)) winch.Release(); // or it would pull the car back
             Unstrap(car);
+            RopeGrab.LetGoOf(car);
             car.Body.linearVelocity = car.Body.angularVelocity = Vector3.zero;
             car.Body.position = position;
             car.Body.rotation = rotation;
