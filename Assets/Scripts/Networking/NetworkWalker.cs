@@ -81,7 +81,7 @@ namespace Downhill.Networking
             linked = true;
             walker.Car = boarding;
             if (target.TryGetComponent(out NetworkCar netCar)) netCar.OnFoot = walker;
-            if (target.TryGetComponent(out CarPaint paint)) walker.SetColor(paint.Color);
+            if (target.TryGetComponent(out CarPaint paint)) walker.Wear(paint);
             if (IsOwner) gameObject.AddComponent<LocalWalkerInput>().Begin(Send);
         }
 

@@ -5,16 +5,30 @@ namespace Downhill.Cars
     /// <summary>Paintable panels. Model materials are called Paint (the body) and Paint_Roof and so on. Saved by number, so only add to the end.</summary>
     public enum PaintPanel { Body, Bonnet, Roof, Boot, LeftDoor, RightDoor, LeftRear, RightRear }
 
+    /// <summary>What the paint is like, over whatever colour it is. Saved by number, so only add to the end, up to 8.</summary>
+    public enum PaintFinish { Factory, Polished, Matte, Metallic, Chrome, Rusty }
+
     /// <summary>
-    /// A colour choice for every panel, packed into one number (a byte per panel) so it is trivial to save and
-    /// send. 0 means the panel's default colour, and anything else is a place in <see cref="Palette"/>, from 1.
+    /// A colour and a finish for every panel, packed into one number (a byte per panel) so it is trivial to save and
+    /// send. The low 5 bits are the colour: 0 means the panel's default, and anything else is a place in
+    /// <see cref="Palette"/>, from 1. The top 3 bits are the <see cref="PaintFinish"/>, so jobs saved before there
+    /// were finishes read as they did.
     /// </summary>
     [Serializable]
     public struct PaintJob : IEquatable<PaintJob>
     {
         public const int PanelCount = 8;
+        public const int FinishCount = 6;
+        const int ColorBits = 5, ColorMask = (1 << ColorBits) - 1;
 
-        /// <summary>Name and 0xRRGGBB. Saved by position, so only add to the end.</summary>
+        /// <summary>How metallic and how smooth each finish is, in PaintFinish order. Factory is left as the model has it.</summary>
+        public static readonly (string name, float metallic, float smoothness)[] Finishes =
+        {
+            ("Factory", 0f, 0f), ("Polished", 0f, 0.75f), ("Matte", 0f, 0f),
+            ("Metallic", 0.65f, 0.6f), ("Chrome", 1f, 0.92f), ("Rusty", 0f, 0.12f),
+        };
+
+        /// <summary>Name and 0xRRGGBB. Saved by position, so only add to the end, up to 31.</summary>
         public static readonly (string name, int rgb)[] Palette =
         {
             ("Red", 0xBF261F), ("Orange", 0xEB6B14), ("Yellow", 0xEDBD1F), ("Lime", 0x9CCB3B),
@@ -29,25 +43,38 @@ namespace Downhill.Cars
 
         public int this[PaintPanel panel]
         {
-            get => (int)(packed >> 8 * (int)panel & 0xFF);
+            get => (int)(packed >> 8 * (int)panel) & ColorMask;
             set
             {
                 if (value < 0 || value > Palette.Length) throw new ArgumentOutOfRangeException(nameof(value));
                 int shift = 8 * (int)panel;
-                packed = packed & ~(0xFFUL << shift) | (ulong)value << shift;
+                packed = packed & ~((ulong)ColorMask << shift) | (ulong)value << shift;
             }
         }
 
-        /// <summary>The same job with any colour that doesn't exist put back to the default. For saves and other players' choices.</summary>
+        public PaintFinish Finish(PaintPanel panel) => (PaintFinish)((int)(packed >> 8 * (int)panel + ColorBits) & 7);
+
+        public void SetFinish(PaintPanel panel, PaintFinish finish)
+        {
+            if ((int)finish < 0 || (int)finish >= FinishCount) throw new ArgumentOutOfRangeException(nameof(finish));
+            int shift = 8 * (int)panel + ColorBits;
+            packed = packed & ~(7UL << shift) | (ulong)finish << shift;
+        }
+
+        /// <summary>The same job with any colour or finish that doesn't exist put back to the default. For saves and other players' choices.</summary>
         public PaintJob Checked()
         {
             var ok = this;
             for (int i = 0; i < PanelCount; i++)
-                if (ok[(PaintPanel)i] > Palette.Length) ok[(PaintPanel)i] = 0;
+            {
+                var panel = (PaintPanel)i;
+                if (ok[panel] > Palette.Length) ok.packed &= ~((ulong)ColorMask << 8 * i);
+                if ((int)ok.Finish(panel) >= FinishCount) ok.SetFinish(panel, PaintFinish.Factory);
+            }
             return ok;
         }
 
-        /// <summary>Every panel a different colour from the ones before it, as if from eight different scrapped cars.</summary>
+        /// <summary>Every panel a different colour from the ones before it, some of them matte or rusty, as if from eight different scrapped cars.</summary>
         public static PaintJob Random(Random random)
         {
             var colors = new int[Palette.Length];
@@ -58,6 +85,8 @@ namespace Downhill.Cars
                 int pick = random.Next(i, colors.Length);
                 (colors[i], colors[pick]) = (colors[pick], colors[i]);
                 job[(PaintPanel)i] = colors[i];
+                int wear = random.Next(4);
+                if (wear < 2) job.SetFinish((PaintPanel)i, wear == 0 ? PaintFinish.Matte : PaintFinish.Rusty);
             }
             return job;
         }

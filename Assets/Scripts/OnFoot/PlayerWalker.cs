@@ -66,6 +66,7 @@ namespace Downhill.OnFoot
         WalkInputState input;
         RaycastHit ground;
         float limpTime, airTime, noGroundUntil;
+        CarPaint wardrobe;
 
         void Awake()
         {
@@ -79,6 +80,7 @@ namespace Downhill.OnFoot
         // While limp the model isn't a child, so it has to be cleared up by hand.
         void OnDestroy()
         {
+            if (wardrobe != null) wardrobe.Changed -= Redress;
             if (model != null && model.transform.parent != transform) Destroy(model.gameObject);
         }
 
@@ -91,9 +93,18 @@ namespace Downhill.OnFoot
             input = state;
         }
 
-        public void SetColor(Color color)
+        /// <summary>Looks like the driver of this car, and changes when they do.</summary>
+        public void Wear(CarPaint paint)
         {
-            if (model != null) model.SetColor(color);
+            if (wardrobe != null) wardrobe.Changed -= Redress;
+            wardrobe = paint;
+            wardrobe.Changed += Redress;
+            Redress();
+        }
+
+        void Redress()
+        {
+            if (model != null) model.Dress(wardrobe.Look, wardrobe.Color);
         }
 
         void FixedUpdate()

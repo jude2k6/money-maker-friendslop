@@ -85,7 +85,7 @@ namespace Downhill.OnFoot
             Walker = Instantiate(walkerPrefab, at, facing);
             Walker.name = name + " (on foot)";
             Walker.Car = this;
-            if (TryGetComponent(out CarPaint paint)) Walker.SetColor(paint.Color);
+            if (TryGetComponent(out CarPaint paint)) Walker.Wear(paint);
             GotOut?.Invoke(Walker);
 
             // After spawning, which resets the body.

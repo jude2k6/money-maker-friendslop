@@ -27,6 +27,17 @@ PALETTE = {
     "Paint_RightRear": (0.52, 0.50, 0.46),  # never painted
     "Outfit": (0.72, 0.16, 0.12),      # the player's clothes; the game recolours this per player
     "Skin": (0.80, 0.58, 0.42),
+    # The player's other parts, each recoloured on its own (see PlayerAnimator.Dress).
+    "Nose": (0.92, 0.55, 0.62),
+    "TeamScarf": (0.62, 0.20, 0.22),
+    "Trim": (0.93, 0.74, 0.12),
+    "Gloves": (0.92, 0.42, 0.08),
+    "Boots": (0.34, 0.22, 0.13),
+    "Hat": (0.93, 0.83, 0.62),
+    "Hat_Hard": (0.93, 0.74, 0.12),
+    "Hat_Bobble": (0.62, 0.20, 0.22),
+    "Hat_Cap": (0.16, 0.36, 0.68),
+    "Hair": (0.30, 0.18, 0.10),
     "Primer": (0.52, 0.50, 0.46),      # mismatched replacement panels
     "Rust": (0.42, 0.22, 0.11),
     "Metal": (0.55, 0.57, 0.60),
