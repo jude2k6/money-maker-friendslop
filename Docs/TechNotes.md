@@ -46,11 +46,12 @@ Last updated: 2026-12-23
 ## Input and rebinding
 
 - **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F12 debug keys. Active Input Handling stays "Both".
-- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights, Talk, Use and Sprint are optional. On foot the same actions walk and jump, and Sprint is only for walking. Held on the keyboard, but on a gamepad one click lasts until they stop. The sticks and mouse are read directly there and can't be rebound.
+- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights, Talk, Use, Sprint and Menu are optional. On foot the same actions walk and jump, and Sprint is only for walking. Held on the keyboard, but on a gamepad one click lasts until they stop. The sticks and mouse are read directly there and can't be rebound.
 - **One profile** (`Controls/ControlBindings.cs`): WASD and arrows, plus whichever gamepad was used last. There is one player per machine, with no split-screen (decided 2026-12-22).
 - **Binding IDs are fixed** (`BindingRules.StableId`, an MD5 of a name like `Steer/kb-wasd/negative`). `LoadBindingOverridesFromJson` matches overrides to bindings by ID only, and a binding made in code gets a new random ID on every run, so saved rebinds wouldn't load without fixed IDs. Don't rename those slot names, or saved rebinds stop matching.
 - **The steering curve** (`sign(x)*|x|^1.6`) is a custom processor, `SteerCurveProcessor`, on the stick binding only. The D-pad and keys stay linear, and the curve stays on that binding when it's rebound.
 - **One-shots:** tow, flip and lights use `WasPressedThisFrame()`, read from `Update`. That relies on the default update mode (dynamic update).
+- **The run's screens** (`Menus/`) are IMGUI, like the debug panels, with their looks in `MenuStyle`. `MenuGui` adds keyboard and gamepad focus, and its fixed controls (`MenuControls`) can't be rebound. While one is open `DriverControls.MenuOpen` holds the handbrake and stops a walker, but talking still works.
 - **Rebinding** uses `PerformInteractiveRebinding` with the action map disabled, Escape to cancel, and the mouse, pointer, F-keys and Escape excluded. Keyboard bindings only accept keys, and gamepad bindings only accept gamepad controls. If the new control is used by another binding in the same family, the two swap.
 - **Saving:** `~/.config/unity3d/DefaultCompany/money-maker-friendslop/Controls.json` (`Application.persistentDataPath`) holds a versioned envelope, `{"format":"downhill-controls","version":1,"profiles":{"Driver":"<SaveBindingOverridesAsJson>"}}`. It's written to a `.tmp` file and swapped in. The envelope parser (`ControlsFile.cs`) is plain C#. A corrupt, foreign or newer-version file is ignored with a warning, and defaults are used. If the overrides fail to load, defaults are used.
 - **Required bindings:** `BindingRules.FindMissing` (plain C#, tested) checks the keyboard and gamepad separately. A path that is empty or `<none>` is unbound. A composite with an empty part (steer left) doesn't count, but another complete binding for the same action does (for example the D-pad when the stick is cleared, or the arrows). Save is refused while anything required is missing, so the file on disk is always drivable. Closing the Controls screen saves valid changes, and if anything is invalid it reverts to the last saved controls. On load, a required action the file leaves unbound gets its defaults back, for that action and device only, with a warning.
@@ -72,7 +73,8 @@ Last updated: 2026-12-23
 - `[ServerRpc]` is replaced by `[Rpc(SendTo.Server, InvokePermission = ...)]`.
 - `Object.GetInstanceID()` is a compile error in Unity 6.7. Use `GetEntityId` or your own IDs.
 - `Tools/check-compile.sh` type-checks networking code against signature stubs copied from the 3.2.1 source (`Tools/compile-stubs`). It doesn't run NGO's code generator, so some RPC and NetworkVariable rule violations only show up in Unity.
-- On 2026-12-23 the game was also compiled against the real 3.2.1 source and put through its code generator, with no errors. That was a one-off, not part of the tools.
+- On 2026-12-23 the game was also compiled against the real 3.2.1 source and put through its code generator, with no errors, after each of the two rounds of merges. That isn't part of the tools.
+- A `NetworkObjectReference` made from an object that isn't spawned throws. A leaving player's car is despawned a moment before it is gone, so check `IsSpawned` first.
 - Set NetworkVariables in `OnNetworkSpawn`, not before `Spawn()`. The spawn message goes out after it, so clients still get the values, and setting them earlier logs a warning.
 
 **How the model works:**
@@ -113,26 +115,42 @@ Sources:
 - **Ragdolls aren't synced.** Everyone is told when someone goes limp and how fast they were thrown, and each machine tumbles its own copy. The host's decides where they stand up, so on a client they may snap a little as they rise.
 - The model is taken out of the walker while limp, because moving a parent drags the tumbling bodies with it.
 - **Riding:** the animal's body carries the rider, whose own capsule is off. `NetworkWalker` syncs which animal, and each machine seats them on its own copy.
+- **Everyone's own car stands for them**, wherever they are: input, voice, paint and look go through it, and nothing changes owner when a car is borrowed. The host passes a borrower's input on. In `CarBoarding`, `Walker` and `Driving` are about a car's player, and `Driver` is about its seat.
+- **A driver's look comes from their own car**, not the one they sit in. `CarPaint.DressDriver` is the one place that decides.
+- **Borrowing in a run:** cargo, damage and totalling belong to the car's owner. Someone who arrives in a borrowed car has left their own behind, and gets a loaner. `KeepInCamp` never fetches a car whose driver is still on the way.
+- **Sleds and animals** are both `Ridable`. `Sled` does its own friction (`SledMath`), so its physics material has none while ridden.
+- **Holding a car's rope** (`RopeGrab`) is a soft joint made by `TowRope.Tie`. Those never break by themselves, because Unity would tell the car's `TowRope` that its own rope had snapped.
 - `CarController.Driverless` makes a car ignore all driver input. It is the one place that is checked.
 
 ## Cargo in the world
 
 - **Held cargo isn't parented to its holder.** Netcode only lets a network object be the child of another network object, and a Rigidbody under a Rigidbody misbehaves. Instead its own collider and physics go off and every machine places it on its own copy of the holder each frame. That also hides lag between the two.
 - **An item in someone's arms is solid** through a box on the walker (`WalkerHands`, child `HeldShape`), so it bumps into things with them and knocks can damage it. The box starts higher for items that stick out far, or they would catch on the ground going uphill. It is on the Ignore Raycast layer, which still collides, so the walker's own checks can skip it (`WalkerHands.NotHeld`).
-- Stowed cargo can't catch on branches or be hit directly: it takes the car's knocks, through `CarDamage.Impact`. Its weight reaches the car through `CarLoad`.
+- Stowed cargo can't be hit directly: it takes the car's knocks, through `CarDamage.Impact`. Its weight reaches the car through `CarLoad`.
 - **The host owns all cargo**, even while a client carries it. Picking up is a button press on the player's `NetworkWalker`, and `NetworkCargo` syncs the holder and place together.
 - `CarCargo` remembers the car's speed from before each physics step, so cargo shaken off flies on at the speed the car had before it hit.
 - **Cargo places** are numbered the same on every build (`CargoPlaces`), because the number is synced. A long car and a cargo rack each open two more on the roof.
 - **In a run**, `NetworkRun.World` keeps world cargo and `RunState` the same: who holds an item is read from the world, and what follows is decided by the rules. Items in both share one `CargoItem`, so damage needs no copying.
-- Cargo for two cars (the log and sofa) can't be picked up yet.
+- **On a cargo rack, what is on the roof catches on branches.** Branches have no collider: `CarCargo` looks for `Branches` close by and `CargoSnag` does the sums.
+- **Cargo for two cars** (the log and sofa) is never held. `CargoStraps` ties each end to a car's hitch while it stays a loose body, with a third joint between the cars so that hauling doesn't go through the sofa. It can only be handed in while on both cars, and pays them half each. Anything that teleports a car or swaps its body must take the straps off.
+- In a camp it waits behind the tents (`StopZone.LongCargoSpot`). A test keeps every spot for cars and cargo clear of the camp's props.
+
+## Loose parts and scavenging
+
+- **The run's record counts, not the object.** A `LoosePart` only shows a lost mod, wheel or door, and is gone the moment someone has it. `NetworkRun.Salvage` links mods to the garage's list by id.
+- Each machine copies a part's look from its own copy of the car it came off, or from the prefab if that car has left.
+- Spare wheels and doors are only counted, up to two of each per player. They are worth no money.
+- `Leftovers` decides what is cleared away. Never anything within 60 m of a player.
 
 ## Models and paint
 
 - **Export axes:** `kit.py` builds in FBX axes and exports with `use_space_transform=False`. Blender's own axis conversion twisted parts nested two or more deep.
 - **Joints** travel as a text property called `joint` on each FBX part, and the importer turns it into a `ModelJoint`. A model's lone root part can't have one, because the placed prop would jump. The build script refuses it.
 - **Names the game looks for:** `CBLamp`, `CBMic`, `LightPoint_L` and `LightPoint_R`, plus materials starting `Paint`, `Headlight`, `Taillight` and `Glass` (made see-through on import).
-- **Panel colours** are a `PaintJob`: one 64-bit number with a byte per panel, where 0 means the default colour. Panels and palette colours are stored by position, so only add to the end of each list.
-- The paint shop (F12) picks the colours, saves them and syncs them online. Rust and other finishes aren't designed yet.
+- **Panel paint** is a `PaintJob`: one 64-bit number with a byte per panel, the low 5 bits for the colour (0 means the default) and the top 3 for the finish. Jobs saved before there were finishes read the same. Everything is stored by position, so only add to the end of each list.
+- **Finishes** only set numbers and a texture that URP's Lit shader always reads, so there is no shader variant for a build to strip. Rust is a texture made in code (`RustPattern`), on coordinates that `ModelImportSettings` adds to vehicles.
+- **A player's look** is a `PlayerLook`, packed the same way. Every hat is on the model and all but one are hidden. The scarf is always the team colour.
+- The paint shop and wardrobe (F12) saves both and syncs them online.
 - **Scale:** life-size, set by the player: 1.62 m tall in the helmet. The junk car's roof was raised 15 cm (its cabin collider too) and the loaners got lower cab floors so a driver fits.
 - **Animation is in code, not clips,** wherever it reacts to something: feet that match any speed, hands on a turning wheel, doors swinging. It is also testable without Unity. Fixed performances such as emotes should be Unity animation clips. The parts are plain transforms, so clips can drive them, but switch `PlayerAnimator` off while one plays and turn animation import back on in `ModelImportSettings` if it comes from Blender.
 - Player poses are plain C# in `Animation/PlayerPose.cs`. Its limb lengths must match `Tools/blender/characters.py`.
@@ -144,7 +162,8 @@ Sources:
 - **Always worked out from stock.** `CarFitter` never multiplies what is on the car, so builds can't compound. The F10 panel changes the stock numbers and the build goes back on top.
 - **A build is one 32-bit number** (`CarBuild`), where 0 is the stock car. Clients get it in the spawn message, so late joiners see it, and fit the same build for looks. Mods are stored by their place in `ModKind`, so only add to the end.
 - **Rolling over** depends on how far below the balance point the tyres pull. `rolloverResistance` moves that point. The stock car can't tip from cornering alone on flat ground (it would need about 3.7 g and the tyres give 1.1), but a short car with a lift kit can (about 1.0 g).
-- **Loose ground:** `MountainBuilder` sets `CarController.SurfaceUnder` to say which `Surface` a wheel is on. It answers only for its own terrain, as the online scene has another where players wait. In the hand-made test scenes nothing sets it, so everything grips like the trail. On an icy mountain it also sets `CarController.Icy`, which makes every surface slippery, the trail most of all. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
+- **Loose ground:** `MountainBuilder` sets `CarController.SurfaceUnder` to say which `Surface` a wheel is on. It gives null for anything that isn't part of the mountain, as the online scene has another slope where players wait, which must stay dry when the mountain is icy. In the hand-made test scenes nothing sets it, so everything grips like the trail. On an icy mountain it also sets `CarController.Icy`, which makes every surface slippery, the trail most of all. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
+- **A loaner is a build too**, with its body in the top four bits and nothing else. Every body is on the car's prefab and `CarBody` shows one. Most part names are on all of them, so find parts with `CarBody.Parts`, and again on `CarBody.Changed`. Measurements and colliders are in `BodyShape`. Loaners are in one piece: no doors to lose.
 - **The body bends to fit the wheelbase** (`BodyStretch`), which needs readable meshes, so `ModelImportSettings` imports vehicles that way. Anything given in the stock car's space goes through `StretchMap`.
 - **A new car gets its old damage a moment after it spawns.** `CarDamageState.restores` goes up when that takes a wheel or door off it, and clients then hide the part instead of throwing it.
 - **Lost mods** leave the car at once. `CarFitter.TakeLostMods` hands them to the garage, which must happen before builds are put back on the cars.
@@ -158,6 +177,7 @@ Sources:
 - **Player ids survive a reconnect.** Netcode client ids don't, so each machine makes up a token once, keeps it in PlayerPrefs and sends it when joining, and `PlayerRoster` turns it into a player id. Only the host sees tokens, because knowing one is enough to take that player's place. A second copy of the game on one machine sends the same token and gets the next seat. Someone who rejoins before the host has noticed they dropped (up to 30 s) also looks like a second copy: on a mountain they are refused until then, and at the garage they come in as a new player.
 - **Loaners are tracked twice:** `RunState` (`Ride`) and `PlayerGarage` (`hasLoaner`). `TeamRun` owns both and keeps them in step, so change the run through it. A test plays 200 random runs to check.
 - **Online, clients get the whole run**, packed by `RunCodec` (about 1 KB at most), whenever anything in it changes. They unpack it into their own `TeamRun`, so screens can ask it for prices and quotes without a round trip. A new field in the rules must be added to `RunCodec`, or clients won't see it. The stage clock is sent separately, once a second.
+- **Everything the screens say about the run** is in `RunText`, with tests that fail when a new enum value has no words.
 - **Changing the run on the host** goes through `NetworkRun.Change`, which reads the damage off the cars first and puts builds and damage back on them afterwards. Clients ask with `NetworkRun.Request`, and the host works out who is asking from the connection.
 - **Mountain numbers differ:** `RunState.mountain` starts at 0 and `MountainGenerator.Build` counts from 1.
 - **Par and storm times** are each stage's `DriveSeconds` times a multiplier in `EconomyConfig`. The host passes the drive times to `RunState.TryStartMountain`, so the economy rules don't depend on the generator.
@@ -184,10 +204,10 @@ Sources:
 - **Forward+**, because plain Forward limits the lamps on each object, and four cars have eight headlights shining on the same terrain.
 - **Lamps fade with the square of the distance** in URP, so their intensities are much higher than they were (headlights 120, campfire 4). These are estimates.
 - Colours set from code use `_BaseColor`, not the built-in pipeline's `_Color`.
-- **Fog and night** (`MountainWeather`) change the scene's fog, sun, ambient light and camera background. Builds only keep fog shaders if a scene is saved with fog on, so `MountainSceneBuilder` saves MountainTest that way.
+- **Fog and night** (`MountainWeather`) change the scene's fog, sun, ambient light and camera background, on each machine while its camera is on the mountain. Builds only keep fog shaders if a scene is saved with fog on, so `MountainSceneBuilder` saves MountainTest that way.
 
 ## Not done yet
 
-- Cargo strapped between two cars, sleds and being dragged. The run is played online on a generated mountain, but the cargo board and the garage have only a test panel.
-- Any driving effect from a loose door, finding lost mods again, and the cargo rack snagging on branches.
-- Gamepad navigation of the Controls screen (it is mouse-only for now), which matters for the Steam Deck.
+- What the storm does, Steam, emotes and the crash replay.
+- Any driving effect from a loose door.
+- Gamepad navigation of the Controls and paint screens (they are mouse-only for now), which matters for the Steam Deck.

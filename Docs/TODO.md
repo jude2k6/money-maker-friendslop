@@ -97,20 +97,26 @@ Last updated: 2026-12-23
 - [x] Body panels are separate paint materials with default colours
 - [x] Paint shop (F12): 8 panels, 16 colours, saved and synced (compiles, not run yet)
 - [ ] Try the paint shop alone and online: colours show at once, come back after a restart, and reach a client who joins later
-- [ ] Decide whether paint is free, bought at the garage, or unlocked
-- [ ] Rust and other paint finishes
+- [x] Rust and other paint finishes: polished, matte, metallic, chrome and rusty (compiles, packing and rust pattern tested, not run yet)
+- [ ] Look at each finish on every panel, on a loaner and in a Linux build: does the rust show, and does chrome have anything to reflect?
+- [ ] Check that paint saved before there were finishes still loads the same
 - [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every player's junk car (compiles, poses tested and drawn in Blender, not run yet)
 - [ ] Check the player in Unity: ragdoll tumbling and getting up (gallery > Play, last row), driver's hands on the wheel, camera view with the higher roof
-- [ ] Put a driver in the loaners once they can be driven (seats, pedals and headroom are ready)
+- [x] Put a driver in the loaners (`CarDriver`, `CarBody`; compiles, not run yet)
+- [ ] Look at the driver in each loaner: seat, hands on the wheel, feet, headroom
 - [x] Walk about on foot: a controller, a camera, getting in and out of the car, syncing (compiles, sums tested, not run yet)
 - [ ] Tune sprinting: speed, and whether it needs a limit
 - [ ] Try walking in both scenes: slopes, jumping, riding on a roof, being hit by a car, bailing out at speed, and a client joining while someone is on foot
 - [ ] Walking over real lag (`Tools/lag.sh on 60`): is the delay bearable without client prediction?
-- [ ] Getting into other cars (only your own works now), which loaners will need
+- [x] Driving other people's cars: any empty one, and an owner can take theirs back below 18 km/h (`CarBoarding`, `BoardingRules`; compiles, rules tested, not run yet)
+- [ ] Try it online: drive each other's cars, swap cars, take yours back, talk on the CB, total a borrowed car, and leave the game while someone drives yours. Does the driver look like the right person on every machine?
+- [ ] Reach a camp in a borrowed car while its owner walks, and the other way round: is everyone in the right place, with the right car?
 - [ ] Emotes and set pieces (wave, dance, payday) as Unity animation clips
-- [ ] Player customisation: skin, helmets, clothes
+- [x] Player customisation: skin, headgear and clothes, on the second tab of F12 (`PlayerLook`; compiles, packing tested, not run yet)
+- [ ] Rebuild the test scenes and try it: one hat at a time, on foot and at the wheel, after a restart, and for a client who joins later
 - [x] Show the fitted mods on the car (not seen in Unity yet)
-- [ ] Loaner bodies and stats on the car
+- [x] Loaner bodies and stats on the car (`CarBody`, `BodyShape`; compiles, measurements tested, not run yet)
+- [ ] Try each loaner from F10 and in a run: colliders, wheels, lights, cargo places, hitches, and nothing jumping when the body changes
 - [x] Ramp width: the model and its collider are now 5 m wide, as `MountainConfig` plans for
 
 ### Features
@@ -122,13 +128,20 @@ Last updated: 2026-12-23
 - [ ] Check in Unity that hands line up with carried items, and that a sprung boot lid doesn't swing through the item on it
 - [x] Connect world cargo to `RunState`: ids, carrier, destination, delivery (`NetworkRun.World`; compiles, rules tested, not run yet)
 - [ ] Take cargo off the board and deliver it in a car and by hand. Total the car on the way, and leave the game while carrying some: nothing may vanish or pay twice
-- [ ] Stowed cargo catching on branches, for the cargo rack
-- [ ] Shared cargo strapped between two cars
-- [ ] On foot: improvised sleds, being dragged behind a car
-- [ ] Checkpoint camps, the cargo board and loaner cars: scenes and UI
+- [x] Stowed cargo catching on branches, for the cargo rack (`CargoSnag`; compiles, sums tested, not run yet, placeholder numbers)
+- [ ] Drive a loaded cargo rack through trees: is it clear why something came off?
+- [x] Shared cargo strapped between two cars: the log and the sofa (`CargoStraps`; compiles, rules tested, not run yet)
+- [ ] Try it with two cars: are the joints stable, does it hang clear of the ground, does it come off when a car is totalled or its player leaves, and does it pay both once?
+- [ ] Check that two cars can get to the log behind the tents in a camp
+- [x] On foot: improvised sleds, being dragged behind a car (`Sled`, `RopeGrab`; compiles, sums tested, not run yet, placeholder numbers)
+- [ ] Ride a cart, a sled, a tray and a door, on the host and on a client, and hold a car's rope on foot and on a sled
+- [x] Checkpoint camps and the cargo board: scenes and UI (`CampShapes`, `RunScreens`; compiles, placing tested, not run yet)
+- [ ] Walk and drive round every camp: props on the ground, nothing in the way of cars or cargo
+- [ ] Use every screen by mouse, keyboard and gamepad, at several window sizes, on the host and a client. Opening one at speed puts the handbrake on: is that right?
 - [ ] The storm in the world, and what it does when it catches someone
-- [ ] Quota check and payout screens
-- [ ] Base garage: scene and UI
+- [x] Quota check and payout screens (`RunScreens.Results`; compiles, texts tested, not run yet)
+- [x] Base garage: scene and UI, including handing mods and spares to teammates (`RunScreens.Places`; compiles, rules tested, not run yet)
+- [ ] Play a whole mountain with the screens alone, without the **Run** test panel
 - [x] Mod effects: rollover, tow strength, rocket misfires, and a grip hook for loose ground (compiles, not run yet)
 - [x] Wheelbase visuals: the body bends to fit the axles (`BodyStretch`, `StretchMap`; compiles, sums tested, not run yet)
 - [x] Extra cargo places, up to six with a long car and a cargo rack, and winch self-recovery (`CargoPlaces`, `Winch`; compiles, sums tested, not run yet)
@@ -140,14 +153,17 @@ Last updated: 2026-12-23
 - [ ] Hear and see the rocket misfire, on both machines
 - [ ] Try Shift+F4, F5 and F6: can you still see through the cracks, and does the garage charge for the door and forget the mod?
 - [ ] Make a loose door or bonnet affect driving. It is only for looks so far
-- [ ] Scavenging parts from wrecks
+- [x] Scavenging: pick up lost wheels, doors and mods, strip wrecks, fit or hand over spares (`LoosePart`, `TeamRun.Salvage`; compiles, rules tested, not run yet)
+- [ ] Try it with two players: take a part someone else lost, strip a wreck and a wrecked loaner, fit a wheel, and hand over a spare. Nothing may double or vanish, for someone who joined late too
 - [x] Animals in the world: where they appear, wandering, fleeing cars, being ridden (`MountainLife`, `AnimalMind`; compiles, tested, not run yet)
 - [ ] Ride each animal, alone and as a client: steering, getting off, being thrown, and riding into a camp with cargo
 - [x] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs (`GroundPaint`, `GroundCover`; compiles, sums tested, not seen yet)
 - [ ] Check them at speed, in fog and in a Linux build, and the frame rate with all the ground cover
-- [ ] Clear away knocked-off wheels, doors and mods, which stay until the scene ends
-- [ ] Take fog and night away when the team is back at the waiting slope
-- [ ] Season and Endless: mode select, win and fired screens
+- [x] Clear away knocked-off wheels, doors and mods, once they are old and nobody is near (`Leftovers`; compiles, tested, not run yet)
+- [x] Take fog and night away when the team is back at the waiting slope (`MountainWeather`; compiles, not run yet)
+- [ ] Check that fog, night and ice end at the waiting slope and come back on the mountain
+- [x] Season and Endless: mode select, win and fired screens (compiles, not run yet)
+- [ ] Win a Season and get fired, both ways, and start another run after each
 
 ## Linux and polish
 
@@ -159,7 +175,9 @@ Last updated: 2026-12-23
 - [ ] Try rebinding in both scenes, and check that saved rebinds come back after a restart
 - [ ] Test on Wayland and X11, and on AMD and NVIDIA drivers
 - [ ] Steam integration with Linux support (lobbies, invites)
-- [ ] End-of-run awards and a best-crash replay
+- [x] End-of-run awards (`RunAwards`; compiles, tested, not run yet)
+- [ ] A best-crash replay
+- [ ] Gamepad and keyboard navigation of the Controls and paint screens, as the run's screens have
 
 ## Decisions needed
 
@@ -173,7 +191,9 @@ Last updated: 2026-12-23
 - [ ] What the storm does when it catches the team
 - [ ] Which shortcuts get signs (for now, the easier ones to spot: visibility 0.5 and up)
 - [ ] Whether crewmates can load and unload each other's cars (only the owner can now)
-- [ ] Whether a mod knocked off is lost for good. It is until parts can be scavenged
+- [ ] Whether a mod knocked off should ever be lost for good. Anyone can pick it up now, until it is cleared away (nobody within 60 m for 10 minutes) or the mountain ends
+- [ ] Whether totalling a borrowed car should charge its owner. It does now: they lose the car and pay for the repairs
+- [ ] Whether paint and clothes are free, bought at the garage, or unlocked (free for now)
 - [ ] What happens to cargo lost off the mountain (it goes back to where it started for now)
 - [ ] Whether a straggler quitting should let the others keep the full crew bonus (right now it does)
 - [ ] The placeholder prices and quotas in `EconomyConfig` and `GarageConfig`
