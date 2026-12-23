@@ -1,4 +1,5 @@
 using System;
+using Downhill.Animation;
 using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
@@ -96,6 +97,7 @@ namespace Downhill.Networking
 
         readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
         readonly NetworkVariable<ulong> paintJob = new NetworkVariable<ulong>(); // PaintJob.packed
+        readonly NetworkVariable<ulong> playerLook = new NetworkVariable<ulong>(); // PlayerLook.packed
         readonly NetworkVariable<bool> driverOut = new NetworkVariable<bool>();
         readonly NetworkVariable<uint> build = new NetworkVariable<uint>(); // CarBuild.packed
         readonly NetworkVariable<byte> rocketState = new NetworkVariable<byte>(); // RocketState.packed
@@ -176,13 +178,20 @@ namespace Downhill.Networking
                     ? playerColors[(int)(OwnerClientId % (ulong)playerColors.Length)]
                     : unownedColor;
                 paintJob.OnValueChanged += OnPaintChanged;
+                playerLook.OnValueChanged += OnLookChanged;
                 if (IsOwner && NetworkObject.IsPlayerObject)
                 {
                     paint.Claim();
                     paint.Repainted += SendPaint;
                     SendPaint(paint.Job);
+                    paint.Redressed += SendLook;
+                    SendLook(paint.Look);
                 }
-                else paint.Job = new PaintJob(paintJob.Value);
+                else
+                {
+                    paint.Job = new PaintJob(paintJob.Value);
+                    paint.Look = new PlayerLook(playerLook.Value);
+                }
             }
 
             // Nobody drives the wreck.
@@ -244,7 +253,12 @@ namespace Downhill.Networking
             if (fitter != null) fitter.BrokeOff -= SendModBrokeOff;
             driverOut.OnValueChanged -= OnDriverOutChanged;
             paintJob.OnValueChanged -= OnPaintChanged;
-            if (paint != null) paint.Repainted -= SendPaint;
+            playerLook.OnValueChanged -= OnLookChanged;
+            if (paint != null)
+            {
+                paint.Repainted -= SendPaint;
+                paint.Redressed -= SendLook;
+            }
             if (boarding != null) boarding.GotOut -= SpawnWalker;
             if (radio != null) radio.Transmit = null;
             if (mine == this) mine = null;
@@ -298,6 +312,20 @@ namespace Downhill.Networking
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         void SubmitPaintRpc(ulong packed) => paintJob.Value = new PaintJob(packed).Checked().packed;
+
+        void OnLookChanged(ulong previous, ulong current)
+        {
+            if (paint != null && !paint.IsMine) paint.Look = new PlayerLook(current);
+        }
+
+        void SendLook(PlayerLook look)
+        {
+            if (IsServer) playerLook.Value = look.packed;
+            else SubmitLookRpc(look.packed);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitLookRpc(ulong packed) => playerLook.Value = new PlayerLook(packed).Checked().packed;
 
         void OnTowChanged<T>(T previous, T current) => ApplyTowVisual();
 

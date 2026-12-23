@@ -1,4 +1,5 @@
 using System;
+using Downhill.Cars;
 using UnityEngine;
 
 namespace Downhill.Animation
@@ -143,21 +144,55 @@ namespace Downhill.Animation
                 joints[i].Set(Slots[i].mirrored ? -pose.values[i] : pose.values[i], Slots[i].axis);
         }
 
-        /// <summary>Colours the player's clothes.</summary>
-        public void SetColor(Color color)
+        /// <summary>Puts on a look. The team colour is for the scarf, and for the overalls if no other was picked.</summary>
+        public void Dress(PlayerLook look, Color team)
         {
+            ShowHat(transform, look[LookSlot.Hat]);
             var block = new MaterialPropertyBlock();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    if (mats[i] == null || !mats[i].name.StartsWith("Outfit")) continue;
-                    r.GetPropertyBlock(block, i);
-                    block.SetColor("_BaseColor", color);
+                    if (mats[i] == null || !TryColor(mats[i].name, look, team, out Color? color)) continue;
+                    if (color == null)
+                    {
+                        r.SetPropertyBlock(null, i); // as the model was made
+                        continue;
+                    }
+                    block.SetColor("_BaseColor", color.Value);
                     r.SetPropertyBlock(block, i);
                 }
             }
         }
+
+        /// <summary>Shows one of the model's hats and hides the rest.</summary>
+        public static void ShowHat(Transform model, int hat)
+        {
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Hat_", StringComparison.Ordinal)) t.gameObject.SetActive(t.name == "Hat_" + PlayerLook.HatParts[hat]);
+        }
+
+        // Which of the model's materials a look colours, and what. A null colour is the material's own.
+        static bool TryColor(string material, PlayerLook look, Color team, out Color? color)
+        {
+            color = null;
+            if (material.StartsWith("Outfit")) color = Picked(look[LookSlot.Overalls], PaintJob.Palette) ?? team;
+            else if (material.StartsWith("TeamScarf")) color = team;
+            else if (material.StartsWith("Skin")) color = Picked(look[LookSlot.Skin], PlayerLook.SkinTones);
+            else if (material.StartsWith("Nose"))
+            {
+                Color? skin = Picked(look[LookSlot.Skin], PlayerLook.SkinTones);
+                if (skin != null) color = Color.Lerp(skin.Value, CarPaint.FromRgb(0xEB8C9E), 0.45f);
+            }
+            else if (material.StartsWith("Hat")) color = Picked(look[LookSlot.HatColor], PaintJob.Palette);
+            else if (material.StartsWith("Trim")) color = Picked(look[LookSlot.Trim], PaintJob.Palette);
+            else if (material.StartsWith("Gloves")) color = Picked(look[LookSlot.Gloves], PaintJob.Palette);
+            else if (material.StartsWith("Boots")) color = Picked(look[LookSlot.Boots], PaintJob.Palette);
+            else return false;
+            return true;
+        }
+
+        static Color? Picked(int pick, (string name, int rgb)[] colors) => pick > 0 ? CarPaint.FromRgb(colors[pick - 1].rgb) : (Color?)null;
     }
 }

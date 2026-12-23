@@ -58,7 +58,7 @@ namespace Downhill.OnFoot
             Walker = Instantiate(walkerPrefab, FreeSpot(), heading.sqrMagnitude > 0.01f ? Quaternion.LookRotation(heading) : Quaternion.identity);
             Walker.name = name + " (on foot)";
             Walker.Car = this;
-            if (TryGetComponent(out CarPaint paint)) Walker.SetColor(paint.Color);
+            if (TryGetComponent(out CarPaint paint)) Walker.Wear(paint);
 
             Vector3 velocity = Car.Velocity;
             SetDriverOut(true);

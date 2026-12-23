@@ -26,7 +26,7 @@ rows = [tall + list(big),  # the back row first
 
 
 def place(name, at):
-    parts = models[name][1]()
+    parts = [p for p in models[name][1]() if not p.name.startswith("Hat_") or p.name == "Hat_Crash"]  # one hat at a time
     verts = [v for p in parts for v in p.verts]
     left, right = min(v.x for v in verts), max(v.x for v in verts)
     for p in parts:

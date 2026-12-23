@@ -26,6 +26,7 @@ namespace Downhill.EditorTools
             }
             var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
             go.name = Path.GetFileName(name);
+            PlayerAnimator.ShowHat(go.transform, 0); // the player model has every hat on at once
             return go;
         }
 
@@ -128,7 +129,7 @@ namespace Downhill.EditorTools
     class ModelImportSettings : AssetPostprocessor
     {
         // Raise this when the settings change, or models that are already imported keep the old ones.
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         void OnPreprocessModel()
         {
@@ -184,8 +185,35 @@ namespace Downhill.EditorTools
             if (i >= 0) go.AddComponent<ModelJoint>().axes = ModelJoint.Parse((string)values[i]);
         }
 
+        // Rusty paint is a texture, and the models are made without coordinates to lay one on. Each face takes them
+        // from the two axes it lies across, so patches stay the same size everywhere. Added here, so they are still
+        // there on meshes bent to a wheelbase.
+        static void AddPaintCoordinates(GameObject root)
+        {
+            const float metres = 1.6f; // across one copy of the texture
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh mesh = filter.sharedMesh;
+                if (mesh == null) continue;
+                Matrix4x4 toRoot = root.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                Vector3[] vertices = mesh.vertices, normals = mesh.normals;
+                if (normals.Length != vertices.Length) continue;
+                var uv = new Vector2[vertices.Length];
+                for (int i = 0; i < uv.Length; i++)
+                {
+                    Vector3 p = toRoot.MultiplyPoint3x4(vertices[i]) / metres, n = toRoot.MultiplyVector(normals[i]);
+                    n = new Vector3(Mathf.Abs(n.x), Mathf.Abs(n.y), Mathf.Abs(n.z));
+                    // Shifted from side to side, so the two sides of a car don't rust alike.
+                    uv[i] = n.x >= n.y && n.x >= n.z ? new Vector2(p.z + p.x, p.y)
+                        : n.y >= n.z ? new Vector2(p.x, p.z) : new Vector2(p.x + p.z, p.y);
+                }
+                mesh.uv = uv;
+            }
+        }
+
         void OnPostprocessModel(GameObject root)
         {
+            if (assetPath.StartsWith(Models.Folder + "/Vehicles/")) AddPaintCoordinates(root);
             foreach (var joint in root.GetComponentsInChildren<ModelJoint>(true)) joint.CaptureRest();
         }
     }
