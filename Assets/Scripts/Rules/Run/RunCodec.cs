@@ -33,6 +33,7 @@ namespace Downhill.Rules.Run
                 w.Write((byte)p.ride);
                 w.Write(p.wallet.balance);
                 WriteGarage(w, run.garages[p.id]);
+                WriteTally(w, run.tallies[p.id]);
             });
             WriteList(w, s.cargo, c => WriteCargo(w, c));
             WriteList(w, s.board, c => WriteCargo(w, c));
@@ -82,6 +83,7 @@ namespace Downhill.Rules.Run
                     ride = (Ride)r.ReadByte(), wallet = new Wallet(r.ReadInt32()),
                 };
                 run.garages.Add(p.id, ReadGarage(r));
+                run.tallies.Add(p.id, ReadTally(r));
                 return p;
             });
             s.cargo = ReadList(r, () => ReadCargo(r));
@@ -106,6 +108,20 @@ namespace Downhill.Rules.Run
             if (r.ReadBoolean()) run.lastSettlement = ReadSettlement(r);
             return run;
         }
+
+        static void WriteTally(BinaryWriter w, PlayerTally t)
+        {
+            w.Write(t.delivered);
+            w.Write(t.helped);
+            w.Write(t.wrecks);
+            w.Write(t.firstIn);
+            w.Write(t.walkedIn);
+        }
+
+        static PlayerTally ReadTally(BinaryReader r) => new PlayerTally
+        {
+            delivered = r.ReadInt32(), helped = r.ReadInt32(), wrecks = r.ReadInt32(), firstIn = r.ReadInt32(), walkedIn = r.ReadInt32(),
+        };
 
         static void WriteGarage(BinaryWriter w, PlayerGarage g)
         {

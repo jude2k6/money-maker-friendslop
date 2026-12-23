@@ -42,6 +42,8 @@ namespace Downhill.Rules.Run
         public Settlement lastSettlement;
         /// <summary>Picks the next loaner's body, so that each one is a new roll.</summary>
         public int loanersIssued;
+        /// <summary>What each player has done all run, for the awards at the end. By player id.</summary>
+        public readonly Dictionary<int, PlayerTally> tallies = new Dictionary<int, PlayerTally>();
 
         public TeamRun(RunMode mode, ulong seed, IEnumerable<int> playerIds, EconomyConfig economy = null, GarageConfig prices = null)
             : this(new RunState(mode, seed, playerIds, economy), new RunGarage(), prices)
@@ -100,7 +102,11 @@ namespace Downhill.Rules.Run
         public bool TryArrive(int playerId, bool leftCarBehind = false)
         {
             var ride = state.FindPlayer(playerId)?.ride;
+            // Someone alone would always be first.
+            bool first = state.players.Count(p => p.connected) > 1 && !state.players.Any(p => p.arrived);
             if (!Step(() => state.TryArrive(playerId))) return false;
+            if (first) tallies[playerId].firstIn++;
+            if (leftCarBehind || ride == Ride.OnFoot) tallies[playerId].walkedIn++;
             if (!leftCarBehind || ride == Ride.OnFoot) return true; // Step has given a walker theirs
             var player = state.FindPlayer(playerId);
             MustWork(IssueLoaner(player, arrivedOnFoot: true, state.AtFinalStop ? GaragePlace.Base : GaragePlace.Camp) == GarageResult.Ok);
@@ -115,6 +121,7 @@ namespace Downhill.Rules.Run
             Settlement settlement = null;
             if (!Step(() => state.TrySettle(out settlement))) return false;
             lastSettlement = settlement;
+            CountDeliveries();
             rules.LeaveMountain();
             return true;
         }
@@ -123,7 +130,15 @@ namespace Downhill.Rules.Run
         {
             if (!state.TryTotalCar(playerId)) return false;
             DamageInWorld(playerId).totalled = true;
+            tallies[playerId].wrecks++;
+            if (state.IsOver) CountDeliveries(); // nobody will settle this mountain
             return true;
+        }
+
+        /// <summary>Once per mountain, when it ends one way or the other.</summary>
+        void CountDeliveries()
+        {
+            foreach (var player in state.players) tallies[player.id].delivered += state.ledger.DeliveredBy(player.id);
         }
 
         /// <summary>
@@ -164,7 +179,10 @@ namespace Downhill.Rules.Run
                 case RunRequestKind.Remove: return rules.Remove(mine, request.a, place);
                 case RunRequestKind.ChangeWheelbase: return rules.ChangeWheelbase(mine, player.wallet, (Wheelbase)request.a, place);
                 case RunRequestKind.TakeLoaner: return TakeLoaner(player, place);
-                case RunRequestKind.ChipIn: return state.TryChipIn(playerId, request.a) ? GarageResult.Ok : GarageResult.InvalidRequest;
+                case RunRequestKind.ChipIn:
+                    if (!state.TryChipIn(playerId, request.a)) return GarageResult.InvalidRequest;
+                    tallies[playerId].helped += request.a;
+                    return GarageResult.Ok;
                 case RunRequestKind.Give:
                     if (!Together(playerId, request.target)) return GarageResult.InvalidRequest;
                     return rules.Give(mine, garages[request.target], request.a, place);
@@ -222,7 +240,10 @@ namespace Downhill.Rules.Run
         void AddGarages()
         {
             foreach (var player in state.players)
+            {
                 if (!garages.ContainsKey(player.id)) garages.Add(player.id, new PlayerGarage());
+                if (!tallies.ContainsKey(player.id)) tallies.Add(player.id, new PlayerTally());
+            }
         }
 
         bool Together(int a, int b) => PlaceOf(b) != GaragePlace.Mountain && PlaceOf(a) == PlaceOf(b);

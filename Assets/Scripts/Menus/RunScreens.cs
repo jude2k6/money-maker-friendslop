@@ -1,0 +1,306 @@
+using System.Collections.Generic;
+using System.Linq;
+using Downhill.Controls;
+using Downhill.Networking;
+using Downhill.Rules.Economy;
+using Downhill.Rules.Garage;
+using Downhill.Rules.Run;
+using UnityEngine;
+
+namespace Downhill.Menus
+{
+    /// <summary>
+    /// The run's screens for the player on this machine: choosing a mode, the garage, the camps, the quota check, the
+    /// payout and the end, plus a line at the top while driving. Which one shows follows from the run, so there is one
+    /// button to open and close them all. NetworkRun adds this to itself. The pages are in the other RunScreens files,
+    /// and how they look is in MenuStyle.
+    /// </summary>
+    public partial class RunScreens : MonoBehaviour
+    {
+        enum Page { PickMode, Garage, Payout, Camp, OnTheWay, Quota, Over }
+
+        struct Notice { public string text; public bool bad; public float until; }
+
+        const float NoticeSeconds = 6f, PopUpDeafSeconds = 0.7f;
+
+        public NetworkRun run;
+
+        readonly MenuGui gui = new MenuGui();
+        readonly List<Notice> notices = new List<Notice>();
+        bool open, payoutUnread, pickingMode, sure;
+        int tab;
+        Page shown;
+        Notice answer; // to the last request, for the foot of the page
+
+        TeamRun Team => run.Run;
+        RunState State => run.Run.state;
+        int Me => run.LocalPlayer;
+        /// <summary>Null for someone who joined after the run ended, and waits for the next.</summary>
+        RunPlayer Player => Team?.state.FindPlayer(Me);
+
+        /// <summary>We are somewhere this machine hasn't built yet. The host has, so our car is safe there.</summary>
+        bool Blind
+        {
+            get
+            {
+                var cam = Camera.main;
+                return cam != null && run.Mountain != null && run.Mountain.GroundMissingAt(cam.transform.position);
+            }
+        }
+
+        Page Current
+        {
+            get
+            {
+                if (Team == null || (State.IsOver && pickingMode)) return Page.PickMode;
+                switch (State.phase)
+                {
+                    case RunPhase.Garage: return payoutUnread && Team.lastSettlement != null ? Page.Payout : Page.Garage;
+                    case RunPhase.AtCamp: return Page.Camp;
+                    case RunPhase.QuotaCheck: return Page.Quota;
+                    case RunPhase.Driving: return Player != null && Player.arrived && !State.AtFinalStop ? Page.Camp : Page.OnTheWay;
+                    default: return Page.Over;
+                }
+            }
+        }
+
+        void Start()
+        {
+            run.Answered += OnAnswer;
+            run.PhaseChanged += OnPhase;
+            run.PlayerArrived += OnArrived;
+            run.CarTotalled += OnTotalled;
+            run.CargoDelivered += OnDelivered;
+        }
+
+        void OnDestroy()
+        {
+            DriverControls.MenuOpen = false;
+            if (run == null) return;
+            run.Answered -= OnAnswer;
+            run.PhaseChanged -= OnPhase;
+            run.PlayerArrived -= OnArrived;
+            run.CarTotalled -= OnTotalled;
+            run.CargoDelivered -= OnDelivered;
+        }
+
+        // ---------- News ----------
+
+        void OnAnswer(GarageResult result)
+        {
+            if (result == GarageResult.Ok) { answer = default; return; }
+            answer = new Notice { text = RunText.Refusal(run.LastAnswered, result), bad = true, until = Time.unscaledTime + NoticeSeconds };
+            if (!open) notices.Add(answer);
+        }
+
+        void OnPhase(RunPhase phase)
+        {
+            if (phase == RunPhase.Garage) payoutUnread = true; // the only way there mid-run is from the quota check
+            if (phase == RunPhase.Driving) SetOpen(false);
+            // Camps don't open by themselves, as people roll into them at speed.
+            else if (phase != RunPhase.AtCamp) SetOpen(true, poppedUp: true);
+        }
+
+        void OnArrived(int id)
+        {
+            if (id != Me) Tell($"{RunText.Player(id)} has reached {RunText.Stop(State.stop)}.");
+        }
+
+        void OnTotalled(int id) => Tell(id == Me ? "Your car is totalled. Carry on down on foot." : $"{RunText.Player(id)} has totalled their car.", bad: true);
+        void OnDelivered(Delivery d) => Tell($"{RunText.Player(d.playerId, Me)} delivered ${d.amount}.");
+
+        void Tell(string text, bool bad = false) => notices.Add(new Notice { text = text, bad = bad, until = Time.unscaledTime + NoticeSeconds });
+
+        // ---------- Opening, closing and controls ----------
+
+        void SetOpen(bool on, bool poppedUp = false)
+        {
+            open = on;
+            answer = default;
+            sure = false;
+            if (!on) pickingMode = false;
+            shown = Current;
+            tab = 0;
+            gui.Reset(poppedUp ? PopUpDeafSeconds : 0f);
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        static bool ControlsOpen => ControlsScreen.IsOpen;
+#else
+        static bool ControlsOpen => false;
+#endif
+
+        void Update()
+        {
+            if (run == null || !run.IsSpawned) return;
+            notices.RemoveAll(n => Time.unscaledTime > n.until);
+            if (Time.unscaledTime > answer.until) answer = default;
+            if (Team == null || !State.IsOver) pickingMode = false;
+
+            bool blind = Blind;
+            if (!ControlsOpen && !blind)
+            {
+                if (DriverControls.MenuPressed) SetOpen(!open);
+                else if (open) UseMenu();
+            }
+            DriverControls.MenuOpen = open || blind;
+        }
+
+        void UseMenu()
+        {
+            var input = MenuControls.Read();
+            if (input.cancelPressed) { SetOpen(false); return; }
+            gui.Update(input);
+            if (!open || Current == shown) return;
+            // The run has moved on, here or on the host.
+            shown = Current;
+            tab = 0;
+            sure = false;
+            gui.Reset(PopUpDeafSeconds);
+        }
+
+        void Ask(RunRequestKind kind, int a = 0, int target = 0, int b = 0) => run.Request(new RunRequest { kind = kind, a = a, target = target, b = b });
+
+        // ---------- Drawing ----------
+
+        void OnGUI()
+        {
+            if (run == null || !run.IsSpawned) return;
+            MenuStyle.Prepare();
+            GUI.depth = -1; // over the debug overlays and prompts
+            var before = GUI.matrix;
+            float scale = MenuStyle.Scale;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float width = Screen.width / scale, height = Screen.height / scale;
+            if (Blind) DrawBlind(width, height);
+            else if (open) DrawPage(width, height);
+            else DrawHud(width);
+            GUI.matrix = before;
+        }
+
+        void DrawBlind(float width, float height)
+        {
+            // Not over NetSession's corner, which has the Leave button.
+            GUI.Box(new Rect(0f, 0f, width, height - 160f / MenuStyle.Scale), run.Mountain.TakingTooLong
+                ? "Your game still hasn't built this part of the mountain. Something may be wrong.\nLeave and join again to get your seat, money and car back."
+                : "Your game is still building this part of the mountain.\nYour car is safe, with its handbrake on.", MenuStyle.Cover);
+        }
+
+        void DrawPage(float width, float height)
+        {
+            var size = new Vector2(Mathf.Min(MenuStyle.PanelWidth, width - 20f), Mathf.Min(MenuStyle.PanelHeight, height - 20f));
+            GUILayout.BeginArea(new Rect((width - size.x) / 2f, (height - size.y) / 2f, size.x, size.y), MenuStyle.Panel);
+            gui.Begin();
+            var page = Current;
+            GUILayout.BeginHorizontal();
+            gui.Title(TitleOf(page));
+            GUILayout.FlexibleSpace();
+            if (Player != null) gui.Text($"${Player.wallet.balance}", GUILayout.ExpandWidth(false));
+            GUILayout.EndHorizontal();
+            switch (page)
+            {
+                case Page.PickMode: DrawPickMode(); break;
+                case Page.Garage: DrawGarage(); break;
+                case Page.Payout: DrawPayout(); break;
+                case Page.Camp: DrawCamp(); break;
+                case Page.OnTheWay: DrawOnTheWay(); break;
+                case Page.Quota: DrawQuota(); break;
+                case Page.Over: DrawOver(); break;
+            }
+            gui.End();
+            GUILayout.EndArea();
+        }
+
+        string TitleOf(Page page)
+        {
+            switch (page)
+            {
+                case Page.PickMode: return "Start a run";
+                case Page.Garage: return "Base garage";
+                case Page.Payout: return "Payday";
+                case Page.Camp: return State.stop == 0 ? "The start line" : $"Camp {State.stop}";
+                case Page.Quota: return "Quota check";
+                case Page.Over: return State.phase == RunPhase.Won ? "Season complete!" : "You're fired!";
+                default: return $"On the way to {RunText.Stop(State.stop)}";
+            }
+        }
+
+        /// <summary>What went wrong with the last request, then the host's buttons and Close.</summary>
+        void DrawFooter(System.Action hostButtons = null)
+        {
+            if (answer.text != null) GUILayout.Label(answer.text, MenuStyle.Warning);
+            GUILayout.BeginHorizontal();
+            if (run.IsServer) hostButtons?.Invoke();
+            GUILayout.FlexibleSpace();
+            gui.Button("Close", () => SetOpen(false), GUILayout.ExpandWidth(false));
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawHud(float width)
+        {
+            var lines = new List<string>();
+            if (Team != null && !State.IsOver && State.phase != RunPhase.Garage)
+            {
+                lines.Add($"Quota: ${State.ledger.TeamTotal(State.config)} of ${State.ledger.quota}");
+                string clock = ClockLine();
+                if (clock != null) lines.Add(clock);
+            }
+            if (Team != null && run.Preparing) lines.Add("Building the next mountain...");
+            string hint = Hint();
+            if (hint != null) lines.Add($"{DriverControls.MenuHelp()}: {hint}");
+
+            GUILayout.BeginArea(new Rect((width - MenuStyle.HudWidth) / 2f, 8f, MenuStyle.HudWidth, 400f));
+            if (lines.Count > 0) GUILayout.Label(string.Join("\n", lines), MenuStyle.Hud);
+            foreach (var n in notices) GUILayout.Label(n.text, n.bad ? MenuStyle.Warning : MenuStyle.Success);
+            GUILayout.EndArea();
+        }
+
+        /// <summary>The stage's clock against par and the storm. What the storm does is undecided, so this only says when.</summary>
+        string ClockLine()
+        {
+            if (State.stop == 0 || State.phase == RunPhase.QuotaCheck) return null;
+            float toCamp = State.StormSecondsToCamp;
+            string camp = float.IsInfinity(toCamp) ? "" : toCamp <= 0f ? "The storm has reached the camp" : $"Storm reaches the camp in {RunText.Clock(toCamp)}";
+            if (State.phase == RunPhase.AtCamp) return camp;
+            float behind = State.StormSeconds - State.stageSeconds;
+            string storm = behind <= 0f ? "The storm has caught up" : $"Storm in {RunText.Clock(behind)}";
+            return $"{RunText.Clock(State.stageSeconds)} (par {RunText.Clock(State.ParSeconds)}).  {storm}" + (behind <= 0f && camp.Length > 0 ? ".  " + camp : "");
+        }
+
+        string Hint()
+        {
+            if (run.Preparing) return null;
+            switch (Current)
+            {
+                case Page.PickMode: return run.IsServer ? "start a run" : "about the run (the host starts it)";
+                case Page.Garage: return "garage";
+                case Page.Camp: return State.stop == 0 ? "cargo board" : "cargo board and repairs";
+                case Page.OnTheWay: return "crew";
+                case Page.Quota: return "quota check";
+                case Page.Payout: return "payout";
+                default: return "how it went";
+            }
+        }
+
+        // ---------- Used by several pages ----------
+
+        string Cargo(int id)
+        {
+            string cargo = string.Join(", ", State.cargo.Where(c => c.IsCarriedBy(id)).Select(c => $"{c.Type.name} ({c.condition:P0})"));
+            return cargo.Length == 0 ? "nothing on board" : "carrying " + cargo;
+        }
+
+        string RideOf(RunPlayer p)
+        {
+            if (!p.connected) return "gone";
+            string ride = p.ride == Ride.OnFoot ? "on foot" : p.ride == Ride.Loaner ? "in a loaner " + RunText.Loaner(Team.garages[p.id].loanerBody) : "in their own car";
+            return State.phase == RunPhase.Driving ? ride + (p.arrived ? ", arrived" : ", on the way") : ride;
+        }
+
+        void DrawCrewList()
+        {
+            foreach (var p in State.players)
+                gui.Line($"{RunText.Player(p.id, Me)}: {RideOf(p)}, {Cargo(p.id)}", $"${p.wallet.balance}");
+        }
+    }
+}

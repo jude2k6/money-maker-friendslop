@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Downhill.Rules.Mountain;
@@ -47,7 +48,8 @@ namespace Downhill.Networking
         int started; // the build this machine is on
         float startedAt;
         Task<ulong> summing;
-        bool summed, saidReady;
+        bool summed;
+        int saidReady; // stages the host has been told about
 
         /// <summary>On the host: a client built a different mountain and was sent home. Gives their client id.</summary>
         public event Action<ulong> Mismatched;
@@ -63,6 +65,16 @@ namespace Downhill.Networking
             (agreement.AllReady(NetworkManager.ConnectedClientsIds.Where(IsClientOnly)) || Time.time - startedAt > waitForClients);
         /// <summary>On the host: it isn't going to be built.</summary>
         public bool Failed => started > 0 && !(summed && StagesReady > 0) && Time.time - startedAt > giveUpAfter;
+
+        /// <summary>On the host: clients whose own copy doesn't have this many stages yet. They would see cars driving on nothing.</summary>
+        public IEnumerable<ulong> Behind(int stages) => started == 0
+            ? Enumerable.Empty<ulong>()
+            : NetworkManager.ConnectedClientsIds.Where(c => IsClientOnly(c) && !agreement.HasStages(c, stages));
+
+        /// <summary>This place is on the mountain, but this machine hasn't built that part yet.</summary>
+        public bool GroundMissingAt(Vector3 world) => started > 0 && builder != null && builder.Covers(world) && !builder.HasGroundAt(world);
+        /// <summary>This machine has spent longer building than any mountain should take.</summary>
+        public bool TakingTooLong => started > 0 && Time.time - startedAt > giveUpAfter;
 
         public override void OnNetworkSpawn() => builder = FindAnyObjectByType<MountainBuilder>();
 
@@ -80,7 +92,8 @@ namespace Downhill.Networking
             started = m.build;
             startedAt = Time.time;
             summing = null;
-            summed = saidReady = false;
+            summed = false;
+            saidReady = 0;
             if (CanBuild) builder.Build(m.seed, m.number);
             else
             {
@@ -110,10 +123,10 @@ namespace Downhill.Networking
                 if (IsServer) agreement.SetHost(sum);
                 else ReportRpc(started, sum);
             }
-            if (!IsServer && !saidReady && StagesReady > 0)
+            if (!IsServer && StagesReady > saidReady)
             {
-                saidReady = true;
-                ReadyRpc(started);
+                saidReady = StagesReady;
+                ReadyRpc(started, saidReady);
             }
             if (IsServer) SendHomeMismatches();
         }
@@ -122,7 +135,7 @@ namespace Downhill.Networking
         void ReportRpc(int build, ulong checksum, RpcParams rpc = default) => agreement.Report(rpc.Receive.SenderClientId, build, checksum);
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        void ReadyRpc(int build, RpcParams rpc = default) => agreement.SetReady(rpc.Receive.SenderClientId, build);
+        void ReadyRpc(int build, int stages, RpcParams rpc = default) => agreement.SetReady(rpc.Receive.SenderClientId, build, stages);
 
         void SendHomeMismatches()
         {
@@ -152,11 +165,5 @@ namespace Downhill.Networking
 
         /// <summary>Facing down the mountain.</summary>
         public Quaternion Downhill => builder.transform.rotation;
-
-        void OnGUI()
-        {
-            if (IsSpawned && started > 0 && CanBuild && StagesReady == 0)
-                GUI.Label(new Rect(Screen.width / 2f - 100f, 10f, 200f, 24f), "Building the mountain...");
-        }
     }
 }

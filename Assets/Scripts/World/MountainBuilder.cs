@@ -66,13 +66,34 @@ namespace Downhill.World
 
         void OnDestroy() => FreeAssets();
 
-        /// <summary>What a wheel is on. Anything that isn't this mountain's ground, such as a ramp or the slope where players wait, grips like the trail.</summary>
-        Surface SurfaceUnder(RaycastHit hit)
+        /// <summary>
+        /// What a wheel is on. Things standing on the mountain, such as ramps, grip like its trail. Null for anything
+        /// that isn't part of it, such as the slope where players wait, which must stay dry when the mountain is icy.
+        /// </summary>
+        Surface? SurfaceUnder(RaycastHit hit)
         {
-            if (Layout == null || !(hit.collider is TerrainCollider) || !hit.collider.transform.IsChildOf(transform)) return Surface.Trail;
+            if (Layout == null || !hit.collider.transform.IsChildOf(transform)) return null;
+            if (!(hit.collider is TerrainCollider)) return Surface.Trail;
             Vector3 p = transform.InverseTransformPoint(hit.point);
             return Layout.SurfaceAt(p.x, p.z);
         }
+
+        /// <summary>
+        /// Whether this place is on the mountain, or will be once it is built. Only goes by how far across it is,
+        /// which is enough to tell it from the slope where players wait.
+        /// </summary>
+        public bool Covers(Vector3 world)
+        {
+            const float margin = 200f; // a camera can be a little way outside
+            float x = transform.InverseTransformPoint(world).x, width = (float)(Layout?.Config ?? DefaultConfig).width;
+            return x > -margin && x < width + margin;
+        }
+
+        static readonly MountainConfig DefaultConfig = new MountainConfig();
+
+        /// <summary>Whether the stage at this place has been built. Only means anything where Covers is true.</summary>
+        public bool HasGroundAt(Vector3 world) =>
+            Layout != null && StagesReady > 0 && (StagesReady == Layout.Stages.Length || transform.InverseTransformPoint(world).z < Layout.Stages[StagesReady - 1].MaxZ);
 
         /// <summary>Starts building, replacing any mountain that is already there.</summary>
         public void Build(ulong newSeed, int number)
@@ -361,6 +382,9 @@ namespace Downhill.World
                     break;
                 case PropKind.Campfire:
                     if (go.transform.childCount > 0) go.AddComponent<CampfireAnimator>();
+                    break;
+                default:
+                    CampShapes.AddTo(go, kind);
                     break;
             }
         }

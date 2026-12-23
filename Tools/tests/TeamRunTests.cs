@@ -21,7 +21,7 @@ static class TeamRunTests
     static readonly JsonSerializerOptions Fields = new JsonSerializerOptions { IncludeFields = true, IgnoreReadOnlyProperties = true };
 
     static string Save(TeamRun run) =>
-        JsonSerializer.Serialize(new object[] { run.state, run.garage, run.garages, run.lastSettlement, run.loanersIssued, run.repairs }, Fields);
+        JsonSerializer.Serialize(new object[] { run.state, run.garage, run.garages, run.lastSettlement, run.loanersIssued, run.repairs, run.tallies }, Fields);
 
     static TeamRun NewRun(int players = 2) => new TeamRun(RunMode.Endless, 42, Enumerable.Range(0, players));
 
@@ -65,6 +65,8 @@ static class TeamRunTests
         LeftBehind();
         Carriers();
         News();
+        Awards();
+        Texts();
         RandomPlay();
         Roster();
         return failures;
@@ -288,6 +290,69 @@ static class TeamRunTests
         watcher.Look(null);
         watcher.Look(NewRun());
         Check(!watcher.PhaseChanged && watcher.Totalled.Count == 0, "a new run starts afresh");
+    }
+
+    static void Awards()
+    {
+        Console.WriteLine("Run and garage: awards");
+        Award Find(TeamRun r, AwardKind kind) => RunAwards.For(r).Find(a => a.kind == kind);
+        bool Won(TeamRun r, AwardKind kind, int amount, params int[] who) => Find(r, kind) is Award a && a.amount == amount && a.playerIds.SequenceEqual(who);
+        void Deliver(TeamRun r, int player, int value)
+        {
+            r.state.cargo.Add(new CargoItem { id = 700, typeId = "crate", value = value, destinationStop = r.state.stop, carrierId = player });
+            Check(r.state.TryDeliver(player, 700), "(delivered)");
+        }
+
+        Check(RunAwards.For(NewRun()).Count == 0, "nobody gets an award for nothing");
+        var run = OnFirstStage(3);
+        run.TryArrive(2);
+        Deliver(run, 2, 300);
+        run.TryTotalCar(0);
+        run.TryArrive(0);
+        run.TryArrive(1, leftCarBehind: true);
+        Check(Won(run, AwardKind.LeadFoot, 1, 2), "the first to a stop has a lead foot");
+        Check(Won(run, AwardKind.WorstDriver, 1, 0), "wrecking a car makes the worst driver");
+        Check(Won(run, AwardKind.Hiker, 1, 0, 1), "walking in counts with or without a wreck, and a tie is shared");
+        Check(Find(run, AwardKind.MostValuableDriver) == null, "deliveries count once the mountain is over");
+        FinishMountain(run);
+        Check(Won(run, AwardKind.MostValuableDriver, 300, 2), "and only once");
+
+        foreach (var p in run.state.players) p.wallet = new Wallet(1000);
+        run.garages[2].damage.brakeFade = 1f; // $80
+        Ask(run, 2, RunRequestKind.PledgeRepair, 30, target: 2);
+        Ask(run, 1, RunRequestKind.PledgeRepair, 50, target: 2);
+        Check(Won(run, AwardKind.SoftTouch, 50, 1), "paying for someone else's repair is a soft touch, and for your own isn't");
+        run.TryStartMountain(DriveTimes);
+        run.TryLeaveCamp();
+        run.TryArrive(1);
+        Deliver(run, 1, 500);
+        run.TryDisconnect(1);
+        run.TryTotalCar(0);
+        run.TryTotalCar(2);
+        Check(run.state.phase == RunPhase.Fired && Won(run, AwardKind.MostValuableDriver, 500, 1), "a run that ends in wrecks still counts its last deliveries");
+        Check(Save(RunCodec.Read(RunCodec.Write(run))) == Save(run), "clients get the tallies too");
+
+        run = OnFirstStage(1);
+        run.TryArrive(0);
+        Check(Find(run, AwardKind.LeadFoot) == null, "nobody races themselves");
+        while (run.state.phase != RunPhase.QuotaCheck) { run.TryLeaveCamp(); run.TryArrive(0); }
+        Check(Ask(run, 0, RunRequestKind.ChipIn, 100) == GarageResult.Ok && Won(run, AwardKind.SoftTouch, 100, 0), "chipping in helps the crew");
+    }
+
+    static void Texts()
+    {
+        Console.WriteLine("Run and garage: words");
+        T[] All<T>() => (T[])Enum.GetValues(typeof(T));
+        // Those without a text throw.
+        bool Said(System.Collections.Generic.IEnumerable<string> texts) => texts.All(t => t.Length > 0);
+        Check(Said(All<RepairPart>().Select(RunText.Part)) && Said(All<LoanerBody>().Select(RunText.Loaner)) && Said(All<Wheelbase>().Select(RunText.About))
+              && Said(All<ModKind>().Select(RunText.About)) && Said(All<AwardKind>().Select(RunText.Title))
+              && Said(All<AwardKind>().Select(k => RunText.Reason(new Award { kind = k, amount = 3 }))), "every part, loaner, wheelbase, mod and award has its words");
+        Check(All<RunRequestKind>().All(k => Said(All<GarageResult>().Where(r => r != GarageResult.Ok).Select(r => RunText.Refusal(k, r)))) && RunText.Refusal(RunRequestKind.Buy, GarageResult.Ok) == "",
+            "every refusal says why");
+        string vague = RunText.Refusal((RunRequestKind)200, GarageResult.InvalidRequest);
+        Check(All<GarageResult>().Where(r => r != GarageResult.Ok && r != GarageResult.InvalidRequest).All(r => RunText.Refusal(RunRequestKind.Buy, r) != vague), "and none falls back on the vague one");
+        Check(RunText.Clock(125f) == "2:05" && RunText.Clock(-3f) == "0:00" && RunText.Clock(59.2f) == "1:00" && RunText.Clock(float.PositiveInfinity).Length > 0, "clocks read as minutes and seconds");
     }
 
     /// <summary>Players do anything at any time. The two halves must stay in step, and a client's copy must match.</summary>

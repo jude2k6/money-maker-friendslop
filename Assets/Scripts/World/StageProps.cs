@@ -5,7 +5,7 @@ using Downhill.Rules.Mountain;
 
 namespace Downhill.World
 {
-    public enum PropKind { Tree, Boulder, Ramp, TrailMarker, SignJump, SignDanger, SignLeft, SignRight, Arch, Tent, Campfire, CliffFlag }
+    public enum PropKind { Tree, Boulder, Ramp, TrailMarker, SignJump, SignDanger, SignLeft, SignRight, Arch, Tent, Campfire, CliffFlag, CargoBoard, RepairBench, CampLantern, OilDrum, Generator, TyreStack, ScrapPile, Shack }
 
     /// <summary>One thing to place on the mountain, in world metres.</summary>
     public struct Prop
@@ -85,9 +85,19 @@ namespace Downhill.World
         void AddCamps()
         {
             // An arch to drive out through at the top, and one to arrive through at every camp below.
-            if (stage.Index == 0) AddCamp(layout.Camps[0], layout.Camps[0].EndZ - ArchInset);
+            if (stage.Index == 0)
+            {
+                AddCamp(layout.Camps[0], layout.Camps[0].EndZ - ArchInset);
+                AddCargoBoard(layout.Camps[0]);
+            }
             var next = layout.Camps[stage.Index + 1];
             AddCamp(next, next.StartZ + ArchInset);
+            if (stage.Index + 1 < layout.Camps.Length - 1)
+            {
+                AddCargoBoard(next);
+                AddRepairs(next);
+            }
+            else AddGarage(next);
         }
 
         void AddCamp(Camp camp, double archZ)
@@ -97,6 +107,34 @@ namespace Downhill.World
             Add(PropKind.Tent, new MapPoint(camp.X + 16, camp.StartZ + 20), -1, 0);
             Add(PropKind.Tent, new MapPoint(camp.X + 15, camp.StartZ + 27), -1, 0);
             Add(PropKind.Campfire, new MapPoint(camp.X + 11, camp.StartZ + 23.5), -1, 0);
+        }
+
+        // All of these stay in the camp's top half too, and clear of StopZone's places for cars and cargo.
+
+        /// <summary>Facing up the hill, towards whoever is arriving.</summary>
+        void AddCargoBoard(Camp camp)
+        {
+            Add(PropKind.CargoBoard, new MapPoint(camp.X - 14.5, camp.StartZ + 31), 0, -1);
+            Add(PropKind.CampLantern, new MapPoint(camp.X - 12.5, camp.StartZ + 31.5), 0, -1);
+        }
+
+        void AddRepairs(Camp camp)
+        {
+            Add(PropKind.RepairBench, new MapPoint(camp.X + 14, camp.StartZ + 34), -1, 0);
+            Add(PropKind.CampLantern, new MapPoint(camp.X + 13.5, camp.StartZ + 31.5), -1, 0);
+            Add(PropKind.OilDrum, new MapPoint(camp.X + 13.5, camp.StartZ + 36), -1, 0);
+        }
+
+        /// <summary>The base garage: a shack to work in and a yard full of parts, across from the tents.</summary>
+        void AddGarage(Camp camp)
+        {
+            Add(PropKind.Shack, new MapPoint(camp.X - 22, camp.StartZ + 34), 1, 0);
+            Add(PropKind.RepairBench, new MapPoint(camp.X - 16, camp.StartZ + 37), 0, -1);
+            Add(PropKind.CampLantern, new MapPoint(camp.X - 14, camp.StartZ + 36.5), 0, -1);
+            Add(PropKind.TyreStack, new MapPoint(camp.X - 18.5, camp.StartZ + 29), 1, 0);
+            Add(PropKind.OilDrum, new MapPoint(camp.X - 19.5, camp.StartZ + 28), 1, 0);
+            Add(PropKind.Generator, new MapPoint(camp.X - 22, camp.StartZ + 29), 1, 0);
+            Add(PropKind.ScrapPile, new MapPoint(camp.X - 23, camp.StartZ + 23), 1, 0);
         }
 
         void AddRamps()

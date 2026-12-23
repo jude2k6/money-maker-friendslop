@@ -1,4 +1,5 @@
 using Downhill.Cars;
+using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -29,6 +30,24 @@ namespace Downhill.Controls
         /// <summary>Stick steering response: 1 is linear, higher gives finer control near the centre. Read live by <see cref="SteerCurveProcessor"/>.</summary>
         public static float SteerCurve = 1.6f;
 
+        static bool menuOpen;
+        static int menuClosedFrame = -1;
+
+        /// <summary>
+        /// A full-screen menu has the controls. The car holds its handbrake and a walker stands still, but talking
+        /// still works. Stays true for the rest of the frame it closes in, or the button that closed it would also
+        /// get the player out of their car.
+        /// </summary>
+        public static bool MenuOpen
+        {
+            get => menuOpen || Time.frameCount == menuClosedFrame;
+            set
+            {
+                if (menuOpen && !value) menuClosedFrame = Time.frameCount;
+                menuOpen = value;
+            }
+        }
+
         /// <summary>
         /// This frame's input.
         /// Tow, flip and lights are one-shots: true on exactly the frame the control is pressed, so call
@@ -37,6 +56,7 @@ namespace Downhill.Controls
         public static CarInputState Read()
         {
 #if ENABLE_INPUT_SYSTEM
+            if (MenuOpen) return new CarInputState { handbrake = true, talk = TalkHeld };
             return ControlBindings.Driver.Read(CurrentGamepad);
 #else
             return default;
@@ -47,6 +67,7 @@ namespace Downhill.Controls
         public static OnFootControls ReadOnFoot(bool useMouse)
         {
 #if ENABLE_INPUT_SYSTEM
+            if (MenuOpen) return default;
             return ControlBindings.Driver.ReadOnFoot(CurrentGamepad, useMouse);
 #else
             return default;
@@ -66,6 +87,15 @@ namespace Downhill.Controls
             return $"{p.Display(p.use, DeviceFamily.Keyboard)} or {p.Display(p.use, DeviceFamily.Gamepad)}";
         }
 
+        /// <summary>The button that opens and closes the run's screens.</summary>
+        public static bool MenuPressed => ControlBindings.Driver.MenuPressed(CurrentGamepad);
+
+        public static string MenuHelp()
+        {
+            var p = ControlBindings.Driver;
+            return $"{p.Display(p.menu, DeviceFamily.Keyboard)} or {p.Display(p.menu, DeviceFamily.Gamepad)}";
+        }
+
         /// <summary>Whichever gamepad was used last, or null.</summary>
         public static Gamepad CurrentGamepad => Gamepad.current;
 
@@ -78,6 +108,8 @@ namespace Downhill.Controls
         public static bool TalkHeld => false;
         public static bool EscapePressed => false;
         public static string UseHelp() => "";
+        public static bool MenuPressed => false;
+        public static string MenuHelp() => "";
         public static string KeyboardHelp() => "driving needs the Input System package";
         public static string GamepadHelp() => "";
 #endif

@@ -35,6 +35,14 @@ namespace Downhill.EditorTools
             (PropKind.Tent, new[] { "Camp/Tent" }),
             (PropKind.Campfire, new[] { "Camp/Campfire" }),
             (PropKind.CliffFlag, new[] { "Scenery/CliffFlag" }),
+            (PropKind.CargoBoard, new[] { "Camp/CargoBoard" }),
+            (PropKind.RepairBench, new[] { "Camp/RepairBench" }),
+            (PropKind.CampLantern, new[] { "Camp/CampLantern" }),
+            (PropKind.OilDrum, new[] { "Camp/OilDrum" }),
+            (PropKind.Generator, new[] { "Camp/Generator" }),
+            (PropKind.TyreStack, new[] { "Camp/TyreStack" }),
+            (PropKind.ScrapPile, new[] { "Camp/ScrapPile" }),
+            (PropKind.Shack, new[] { "Camp/Shack" }),
         };
 
         [MenuItem("Downhill/Build Mountain Scene")]

@@ -26,6 +26,7 @@ namespace Downhill.World
         float sunIntensity;
         Color ambient;
         AmbientMode ambientMode;
+        MountainModifiers shown;
 
         void Awake()
         {
@@ -36,16 +37,21 @@ namespace Downhill.World
             Show(MountainModifiers.None);
         }
 
-        void OnEnable() => mountain.StageReady += OnStageReady;
-        void OnDisable() => mountain.StageReady -= OnStageReady;
-
-        void OnStageReady(int stage)
+        /// <summary>
+        /// The weather goes with whoever is looking, not with the mountain: online the team waits on another slope
+        /// between mountains, where it is always a clear day. Each machine works it out for itself.
+        /// </summary>
+        void LateUpdate()
         {
-            if (stage == 0) Show(mountain.Modifiers);
+            var cam = Camera.main;
+            bool there = cam != null && mountain.StagesReady > 0 && mountain.Covers(cam.transform.position);
+            var now = there ? mountain.Modifiers : MountainModifiers.None;
+            if (now != shown) Show(now);
         }
 
         void Show(MountainModifiers modifiers)
         {
+            shown = modifiers;
             bool fog = (modifiers & MountainModifiers.Fog) != 0, night = (modifiers & MountainModifiers.Night) != 0;
 
             RenderSettings.fog = fog;

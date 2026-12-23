@@ -10,6 +10,7 @@ using Downhill.Radio;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
 using Downhill.Towing;
+using Downhill.World;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using Unity.Netcode.Transports.UTP;
@@ -100,6 +101,7 @@ namespace Downhill.EditorTools
                 spawns[i] = TrailMarker(terrain, points, "Spawn" + i, 24f - i * 7f, i % 2 == 0 ? -2f : 2f);
             Transform wreckPoint = TrailMarker(terrain, points, "WreckPoint", 150f, 4f);
             MountainSceneBuilder.AddForOnline(GameObject.Find("Sun").GetComponent<Light>());
+            BuildGarage(terrain);
 
             var netGo = new GameObject("NetworkManager");
             var net = netGo.AddComponent<NetworkManager>();
@@ -129,6 +131,30 @@ namespace Downhill.EditorTools
             debug.AddComponent<TuningPanel>();
 
             EditorSceneManager.SaveScene(scene, NetScenePath);
+        }
+
+        // Where the crew starts a run, and waits while a mountain is built. Beside the trail, next to the spawn points.
+        const float GarageZ = 14f, GarageOffset = -15f, GarageHalfSize = 6f, GarageBlend = 4f;
+
+        /// <summary>The base garage at the top of the test slope. The same props stand at the bottom of every mountain (StageProps.AddGarage).</summary>
+        static void BuildGarage(Terrain terrain)
+        {
+            var root = new GameObject("Garage").transform;
+            float x = TrailCenterX(GarageZ) + GarageOffset;
+            void Put(PropKind kind, float across, float along, float yaw)
+            {
+                var go = Models.Add("Camp/" + kind, root);
+                if (go == null) go = new GameObject(kind.ToString());
+                go.transform.SetParent(root);
+                go.transform.SetPositionAndRotation(GroundPoint(terrain, x + across, GarageZ + along), Quaternion.Euler(0f, yaw, 0f));
+                CampShapes.AddTo(go, kind);
+            }
+            Put(PropKind.Shack, -1.5f, 0f, 90f); // open towards the trail
+            Put(PropKind.RepairBench, 3f, 4.5f, 180f);
+            Put(PropKind.CampLantern, 5f, 4.5f, 180f);
+            Put(PropKind.TyreStack, 2f, -4f, 90f);
+            Put(PropKind.OilDrum, 3f, -4.5f, 90f);
+            Put(PropKind.Generator, -1.5f, -4.5f, 90f);
         }
 
         static Transform TrailMarker(Terrain terrain, Transform parent, string name, float z, float xOffset)
@@ -205,6 +231,10 @@ namespace Downhill.EditorTools
             float along = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(150f, 190f, z)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(410f, 450f, z)));
             float across = 1f - Mathf.Clamp01(Mathf.Abs(x - ravineX) / 9f);
             h -= along * Mathf.SmoothStep(0f, 1f, across) * 30f;
+
+            // Level ground for the garage, as high as the trail beside it.
+            float away = Mathf.Max(Mathf.Abs(x - TrailCenterX(GarageZ) - GarageOffset), Mathf.Abs(z - GarageZ)) - GarageHalfSize;
+            h = Mathf.Lerp(BaseHeight(GarageZ), h, Mathf.SmoothStep(0f, 1f, away / GarageBlend));
 
             return Mathf.Clamp(h, 0f, MaxHeight);
         }
