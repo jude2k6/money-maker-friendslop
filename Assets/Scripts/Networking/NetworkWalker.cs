@@ -40,7 +40,11 @@ namespace Downhill.Networking
         readonly NetworkVariable<NetworkObjectReference> carObject = new NetworkVariable<NetworkObjectReference>();
         readonly NetworkVariable<TumbleSync> tumble = new NetworkVariable<TumbleSync>();
 
-        readonly NetworkVariable<ushort> mount = new NetworkVariable<ushort>(); // the animal they are on: its id plus 1
+        readonly NetworkVariable<ushort> mount = new NetworkVariable<ushort>(); // the animal they are on: its id plus 1. Or OnSled
+        readonly NetworkVariable<NetworkObjectReference> sled = new NetworkVariable<NetworkObjectReference>();
+        const ushort OnSled = ushort.MaxValue;
+        readonly NetworkVariable<bool> roped = new NetworkVariable<bool>(); // holding on to a car's rope
+        readonly NetworkVariable<NetworkObjectReference> ropeCar = new NetworkVariable<NetworkObjectReference>();
 
         PlayerWalker walker;
         bool linked;
@@ -91,9 +95,15 @@ namespace Downhill.Networking
         // Checked every frame rather than on change: someone who just joined may not have built the mountain yet.
         void ShowMount()
         {
-            var animal = mount.Value > 0 && MountainLife.Current != null ? MountainLife.Current.FindAnimal(mount.Value - 1) : null;
-            if (animal != null) walker.Ride(animal);
+            Ridable on = null;
+            if (mount.Value == OnSled) { if (sled.Value.TryGet(out NetworkObject o) && o.TryGetComponent(out LoosePart part) && part.Shown && part.Rideable) on = part.Sled; }
+            else if (mount.Value > 0 && MountainLife.Current != null) on = MountainLife.Current.FindAnimal(mount.Value - 1);
+            if (on != null) walker.Ride(on);
             else if (walker.Riding) walker.GetOff();
+
+            CarController car = null;
+            if (roped.Value && ropeCar.Value.TryGet(out NetworkObject towing)) towing.TryGetComponent(out car);
+            walker.Rope.ShowRemote(car);
         }
 
         void FixedUpdate()
@@ -101,7 +111,12 @@ namespace Downhill.Networking
             if (!IsSpawned || !IsServer) return;
             Vector3 v = walker.ThrownAt;
             tumble.Value = walker.Limp ? new TumbleSync { limp = true, x = v.x, y = v.y, z = v.z } : default;
-            mount.Value = (ushort)(walker.Mount != null ? walker.Mount.Id + 1 : 0);
+            bool riding = walker.Mount is Sled && walker.Mount != null;
+            mount.Value = riding ? OnSled : walker.Mount is Animal animal && animal != null ? (ushort)(animal.Id + 1) : (ushort)0;
+            if (riding && walker.Mount.TryGetComponent(out NetworkObject its) && its.IsSpawned) sled.Value = its;
+            else if (riding) mount.Value = 0;
+            roped.Value = walker.Rope.IsHeld;
+            if (walker.Rope.IsHeld && walker.Rope.Car.TryGetComponent(out NetworkObject car)) ropeCar.Value = car;
         }
 
         void OnTumble(TumbleSync previous, TumbleSync now)

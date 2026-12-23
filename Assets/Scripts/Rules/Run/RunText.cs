@@ -38,6 +38,7 @@ namespace Downhill.Rules.Run
                 case GarageResult.SharesDontMatchPrice: return "The price has just changed. Try again.";
                 case GarageResult.NotEligibleForLoaner: return "Loaners are for players who arrive on foot or can't pay for their repairs.";
                 case GarageResult.NeedsTwoCars: return "That is too big for one car.";
+                case GarageResult.NoRoomForSpare: return asked == RunRequestKind.GiveSpare ? "They can't carry any more of those." : "You can't carry any more of those.";
                 default: return Invalid(asked);
             }
         }
@@ -53,6 +54,7 @@ namespace Downhill.Rules.Run
                 case RunRequestKind.Repair:
                 case RunRequestKind.Give: return "They aren't here with you.";
                 case RunRequestKind.ChangeWheelbase: return "That is the wheelbase you have.";
+                case RunRequestKind.GiveSpare: return "They aren't here with you, or you have none left.";
                 default: return "That can't be done right now.";
             }
         }

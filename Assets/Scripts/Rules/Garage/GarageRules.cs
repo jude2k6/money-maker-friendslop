@@ -173,6 +173,9 @@ namespace Downhill.Rules.Garage
             return Take(player, owner.fitted, modId);
         }
 
+        /// <summary>A lost mod that nobody can get to any more. False if it had already been picked up.</summary>
+        public bool ForgetLostMod(int modId) => run.lostMods.RemoveAll(m => m.id == modId) > 0;
+
         /// <summary>Call when the team moves on to the next mountain: whatever nobody picked up is gone.</summary>
         public void LeaveMountain() => run.lostMods.Clear();
 
@@ -222,6 +225,8 @@ namespace Downhill.Rules.Garage
             if (spec.cursed) run.cursedModAppeared = true;
             return new ModInstance { id = ++run.lastModId, kind = spec.kind, condition = CarDamageSummary.Clamp01(condition) };
         }
+
+        public int ShedCapacity => config.shedCapacity;
 
         bool ShedFull(PlayerGarage player) => player.shed.Count >= config.shedCapacity;
 

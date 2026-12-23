@@ -55,5 +55,8 @@ namespace Downhill.Rules.Run
 
         /// <summary>Where cargo from the board is put when nobody has room to hold it.</summary>
         public MapPoint CargoSpot(int i) => new MapPoint(X - 12 - i % 3 * 2.5, StartZ + 18 + i / 3 % 3 * 2.5);
+
+        /// <summary>The same for cargo that goes between two cars: further in, with room to drive up to both ends. They lie along the camp.</summary>
+        public MapPoint LongCargoSpot(int i) => new MapPoint(X - 12 - i % 4 * 5, StartZ + 29 + i / 4 % 2 * 6);
     }
 }

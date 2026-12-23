@@ -7,18 +7,18 @@ using Downhill.Rules.Garage;
 namespace Downhill.Rules.Run
 {
     /// <summary>What a player can ask the host for. Sent by number.</summary>
-    public enum RunRequestKind : byte { Buy, Sell, Fit, Remove, Give, ChangeWheelbase, Repair, TakeLoaner, ChipIn, PledgeRepair, TakeCargo }
+    public enum RunRequestKind : byte { Buy, Sell, Fit, Remove, Give, ChangeWheelbase, Repair, TakeLoaner, ChipIn, PledgeRepair, TakeCargo, GiveSpare }
 
     /// <summary>One request. The host fills in who sent it, so nobody can ask in someone else's name.</summary>
     public struct RunRequest
     {
         public RunRequestKind kind;
-        /// <summary>Give: who gets the mod. Repair, PledgeRepair: whose car. Not used by the rest.</summary>
+        /// <summary>Give, GiveSpare: who gets it. Repair, PledgeRepair: whose car. Not used by the rest.</summary>
         public int target;
         /// <summary>
         /// Buy: the ModKind. Sell, Fit, Remove, Give: the mod's id. ChangeWheelbase: the Wheelbase.
         /// Repair: a bit for each RepairPart, or 0 for everything. ChipIn: dollars. PledgeRepair: the most to
-        /// pay, or 0 to back out. TakeCargo: the id of an item on the board.
+        /// pay, or 0 to back out. TakeCargo: the id of an item on the board. GiveSpare: the SparePart.
         /// </summary>
         public int a;
         /// <summary>Fit: the id of the fitted mod to swap out, or 0 for none. PledgeRepair: the parts, as Repair's a.</summary>
@@ -154,6 +154,25 @@ namespace Downhill.Rules.Run
             return playerId == CargoItem.Nobody || state.TryPickUp(playerId, cargoId);
         }
 
+        /// <summary>
+        /// The same for a two-car item, which can be strapped to one car, two or none. It doesn't matter which
+        /// of them is named first.
+        /// </summary>
+        public bool TrySetCarriers(int cargoId, int a, int b)
+        {
+            var item = state.FindCargo(cargoId);
+            if (item == null || !item.Type.twoCar) return false;
+            if (a == b) b = CargoItem.Nobody;
+            if (a == CargoItem.Nobody) (a, b) = (b, a);
+            if (item.carrierId == a && item.partnerId == b || item.carrierId == b && item.partnerId == a) return true;
+            // Someone who only gains a partner stays the carrier.
+            if (b != CargoItem.Nobody && item.carrierId == b) (a, b) = (b, a);
+            if (item.carrierId == a && item.partnerId == CargoItem.Nobody) return state.TryJoinTwoCarCargo(b, cargoId);
+            if (item.carrierId != CargoItem.Nobody && !state.TryDrop(item.carrierId, cargoId)) return false;
+            if (a == CargoItem.Nobody) return true;
+            return state.TryPickUp(a, cargoId) && (b == CargoItem.Nobody || state.TryJoinTwoCarCargo(b, cargoId));
+        }
+
         // ---- Players' requests
 
         /// <summary>Does what a player asked, if the rules allow it. Anything but Ok changed nothing.</summary>
@@ -192,6 +211,9 @@ namespace Downhill.Rules.Run
                 case RunRequestKind.PledgeRepair:
                     if (!Together(playerId, request.target)) return GarageResult.InvalidRequest;
                     return Pledge(player, request.target, place, request.a, request.b);
+                case RunRequestKind.GiveSpare:
+                    if (!Together(playerId, request.target)) return GarageResult.InvalidRequest;
+                    return rules.GiveSpare(mine, garages[request.target], (SparePart)request.a, place);
                 case RunRequestKind.TakeCargo: return TakeCargo(playerId, request.a);
                 default: return GarageResult.InvalidRequest;
             }
@@ -200,8 +222,8 @@ namespace Downhill.Rules.Run
         GarageResult TakeCargo(int playerId, int cargoId)
         {
             var item = state.board.Find(c => c.id == cargoId);
-            // Nothing can strap an item between two cars yet, so taking one would only lose it.
-            if (item != null && item.Type.twoCar) return GarageResult.NeedsTwoCars;
+            // Alone they could only ever lose it. Everyone at a stop has a car, so it is enough to count players.
+            if (item != null && item.Type.twoCar && state.players.Count(p => p.connected) < 2) return GarageResult.NeedsTwoCars;
             return state.TryTakeFromBoard(playerId, cargoId) ? GarageResult.Ok : GarageResult.InvalidRequest;
         }
 

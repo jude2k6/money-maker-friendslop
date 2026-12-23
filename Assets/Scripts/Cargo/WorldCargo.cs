@@ -36,6 +36,8 @@ namespace Downhill.Cargo
         public CarCargo Car { get; private set; }
         public int Slot { get; private set; }
         public bool IsLoose { get; private set; } = true;
+        /// <summary>For cargo that needs two cars, and null for the rest. Strapped on, it is still loose.</summary>
+        public CargoStraps Straps { get; private set; }
 
         Vector3 home;
         Quaternion homeRotation;
@@ -49,6 +51,7 @@ namespace Downhill.Cargo
             Body.mass = Type.weightKg;
             home = transform.position;
             homeRotation = transform.rotation;
+            if (Type.twoCar) Straps = gameObject.AddComponent<CargoStraps>();
         }
 
         void OnEnable() => all.Add(this);
@@ -120,6 +123,7 @@ namespace Downhill.Cargo
         void SetHolder(WalkerHands hands, CarCargo car, int slot)
         {
             LeaveHolder();
+            if (Straps != null) Straps.ReleaseAll();
             Carrier = hands;
             Car = car;
             Slot = slot;

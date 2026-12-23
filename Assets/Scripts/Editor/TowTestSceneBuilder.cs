@@ -58,8 +58,8 @@ namespace Downhill.EditorTools
             GameObject netWalker = BuildWalkerPrefab(mats, NetWalkerPath, network: true);
             GameObject netPrefab = BuildCarPrefab(mats, NetPrefabPath, netWalker, network: true);
 
-            BuildNetScene(mountain, mats, netPrefab, netWalker, BuildCargoPrefabs(mats, network: true), BuildRunPrefab());
-            BuildLocalScene(mountain, mats, localPrefab, BuildCargoPrefabs(mats, network: false));
+            BuildNetScene(mountain, mats, netPrefab, netWalker, BuildCargoPrefabs(mats, network: true), BuildRunPrefab(), BuildPartPrefab(network: true));
+            BuildLocalScene(mountain, mats, localPrefab, BuildCargoPrefabs(mats, network: false), BuildPartPrefab(network: false));
 
             // NetTest first: it's what the Linux build opens into.
             var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>
@@ -90,7 +90,7 @@ namespace Downhill.EditorTools
             return terrain;
         }
 
-        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab, GameObject netWalker, GameObject[] cargo, GameObject run)
+        static void BuildNetScene(TerrainData mountain, Materials mats, GameObject netPrefab, GameObject netWalker, GameObject[] cargo, GameObject run, GameObject part)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Terrain terrain = BuildEnvironment(mountain, mats);
@@ -116,6 +116,7 @@ namespace Downhill.EditorTools
             session.walkerPrefab = netWalker;
             session.cargoPrefabs = cargo;
             session.runPrefab = run;
+            session.partPrefab = part;
             session.cargoPoints = CargoMarkers(terrain, points);
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -166,7 +167,7 @@ namespace Downhill.EditorTools
             return t;
         }
 
-        static void BuildLocalScene(TerrainData mountain, Materials mats, GameObject prefab, GameObject[] cargo)
+        static void BuildLocalScene(TerrainData mountain, Materials mats, GameObject prefab, GameObject[] cargo, GameObject part)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Terrain terrain = BuildEnvironment(mountain, mats);
@@ -196,6 +197,17 @@ namespace Downhill.EditorTools
 
             var points = CargoMarkers(terrain, new GameObject("Cargo").transform);
             for (int i = 0; i < cargo.Length; i++) PrefabUtility.InstantiatePrefab(cargo[i], points[i]);
+
+            // One of each thing to ride, across the trail just below the start.
+            var rides = new GameObject("Rides").transform;
+            for (int i = 0; i < 3; i++) // the car door comes off a car
+            {
+                var ride = ((GameObject)PrefabUtility.InstantiatePrefab(part, TrailMarker(terrain, rides, "Ride" + i, 26f, (i - 1) * 2.5f))).GetComponent<LoosePart>();
+                ride.transform.parent.position += Vector3.down * 1.05f;
+                ride.kind = PartKind.Ride;
+                ride.index = i;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(ride);
+            }
 
             BuildCamera(player);
 
@@ -325,6 +337,10 @@ namespace Downhill.EditorTools
                 trunk.transform.position = GroundPoint(terrain, x, z) + Vector3.up * (h - 0.3f);
                 trunk.GetComponent<Renderer>().sharedMaterial = mats.bark;
                 trunk.isStatic = true;
+                var branches = trunk.AddComponent<Branches>(); // from the middle of the trunk, which stands h - 0.3 up
+                branches.reach = CargoSnag.BranchReach * h / 4f;
+                branches.from = 1.2f * h / 4f - (h - 0.3f);
+                branches.to = 5f * h / 4f - (h - 0.3f);
 
                 var model = Models.Add("Scenery/" + treeModels[looks.Next(treeModels.Length)], trees);
                 if (model == null) continue;
@@ -591,10 +607,11 @@ namespace Downhill.EditorTools
 
         // ---------- Cargo ----------
 
-        // Each kind that one person can carry, and its model.
+        // Each kind and its model. The last two go between two cars.
         static readonly (string type, string model)[] CargoKinds =
         {
             ("crate", "Crate"), ("china", "China"), ("fridge", "Fridge"), ("wedding_cake", "WeddingCake"), ("piano", "Piano"),
+            ("log", "Log"), ("sofa", "Sofa"),
         };
 
         static GameObject[] BuildCargoPrefabs(Materials mats, bool network)
@@ -636,6 +653,26 @@ namespace Downhill.EditorTools
             {
                 AddNetworkBody(root);
                 root.AddComponent<NetworkCargo>();
+            }
+            return SavePrefab(root, path, network);
+        }
+
+        /// <summary>Anything lying about that isn't cargo. LoosePart gives it its look and shape in play.</summary>
+        static GameObject BuildPartPrefab(bool network)
+        {
+            string path = $"Assets/Prefabs/LoosePart{(network ? "Net" : "")}.prefab";
+            var root = new GameObject(System.IO.Path.GetFileNameWithoutExtension(path));
+            root.AddComponent<Rigidbody>().interpolation = RigidbodyInterpolation.Interpolate;
+            root.AddComponent<BoxCollider>();
+            root.AddComponent<Sled>();
+            var rides = new GameObject[4]; // in RideKind order
+            foreach (var (kind, model) in new[] { (RideKind.ShoppingCart, "ShoppingCart"), (RideKind.Sled, "Sled"), (RideKind.TeaTray, "TeaTray"), (RideKind.CarDoor, "CarDoorSled") })
+                rides[(int)kind] = AssetDatabase.LoadAssetAtPath<GameObject>($"{Models.Folder}/Rides/{model}.fbx");
+            root.AddComponent<LoosePart>().rides = rides;
+            if (network)
+            {
+                AddNetworkBody(root);
+                root.AddComponent<NetworkLoosePart>();
             }
             return SavePrefab(root, path, network);
         }

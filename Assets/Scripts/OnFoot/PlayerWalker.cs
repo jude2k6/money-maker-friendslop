@@ -1,7 +1,6 @@
 using System;
 using Downhill.Animation;
 using Downhill.Cars;
-using Downhill.World;
 using UnityEngine;
 
 namespace Downhill.OnFoot
@@ -54,9 +53,13 @@ namespace Downhill.OnFoot
             ? ragdoll.Hips.position + Vector3.up * 0.4f
             : transform.position + Vector3.up * 1.3f;
 
-        /// <summary>The animal they are on, if any.</summary>
-        public Animal Mount { get; private set; }
+        /// <summary>The animal or sled they are on, if any.</summary>
+        public Ridable Mount { get; private set; }
         public bool Riding { get; private set; }
+        /// <summary>The way they faced before they got on.</summary>
+        public Vector3 Facing { get; private set; } = Vector3.forward;
+        /// <summary>For being dragged behind a car.</summary>
+        public RopeGrab Rope { get; private set; }
 
         CapsuleCollider capsule;
         PlayerRagdoll ragdoll;
@@ -69,6 +72,7 @@ namespace Downhill.OnFoot
             Body = GetComponent<Rigidbody>();
             capsule = GetComponent<CapsuleCollider>();
             Hands = GetComponent<WalkerHands>();
+            Rope = gameObject.AddComponent<RopeGrab>();
             if (model != null) ragdoll = model.GetComponent<PlayerRagdoll>();
         }
 
@@ -98,14 +102,14 @@ namespace Downhill.OnFoot
             bool jump = input.jumpPressed, use = input.usePressed;
             input.jumpPressed = input.usePressed = false;
             if (Limp) { Tumble(); return; }
-            if (Riding && (use || Mount == null)) { GetOff(); return; }
+            if (Riding && Mount == null) { GetOff(); return; }
+            if (use && Hands.Use()) return; // got in the car, or on or off something
             if (Riding)
             {
                 Mount.Steer(input.moveX, input.moveZ, jump, Hands.Held != null ? Hands.Held.Type.weightKg : 0f);
                 SitOnMount();
                 return;
             }
-            if (use && Hands.Use()) return; // got in the car
 
             FindGround();
             Move(jump, Time.fixedDeltaTime);
@@ -134,7 +138,10 @@ namespace Downhill.OnFoot
                 Vector3 carried = GroundVelocity();
                 velocity -= carried;
                 Vector3 alongSlope = Vector3.ProjectOnPlane(wanted, ground.normal).normalized * wanted.magnitude;
-                Vector3 along = Vector3.MoveTowards(Vector3.ProjectOnPlane(velocity, ground.normal), alongSlope, acceleration * dt);
+                // Dragged by a car they can lean against it, but not stop it.
+                float grip = Rope.IsHeld ? SledMath.DraggedGrip : acceleration;
+                Vector3 along = Vector3.MoveTowards(Vector3.ProjectOnPlane(velocity, ground.normal), alongSlope, grip * dt);
+                if (Rope.IsHeld && along.magnitude > SledMath.TripSpeed) { KnockDown(Body.linearVelocity); return; }
                 if (jump)
                 {
                     along.y = Mathf.Max(along.y, 0f) + jumpSpeed;
@@ -180,6 +187,7 @@ namespace Downhill.OnFoot
         public void KnockDown(Vector3 velocity)
         {
             if (Limp || ragdoll == null) return;
+            Rope.LetGo();
             if (Riding)
             {
                 LeaveMount();
@@ -252,11 +260,13 @@ namespace Downhill.OnFoot
 
         const float HipHeight = 0.66f;
 
-        /// <summary>Climbs on. The host decides; clients are told, and each sits them on its own copy of the animal.</summary>
-        public void Ride(Animal animal)
+        /// <summary>Climbs on an animal or a sled. The host decides; clients are told, and each sits them on its own copy of it.</summary>
+        public void Ride(Ridable animal)
         {
             if (Limp || animal == null || Mount == animal || Simulate && animal.Rider != null) return;
             LeaveMount();
+            Rope.LetGo();
+            Facing = transform.forward;
             Mount = animal;
             Riding = true;
             animal.Rider = this;
@@ -278,8 +288,8 @@ namespace Downhill.OnFoot
             LeaveMount();
             if (!Simulate || animal == null) return;
             Vector3 velocity = animal.Body.linearVelocity;
-            float side = animal.Spec.halfWidth + 0.45f, behind = animal.Spec.reach + animal.Spec.halfWidth + 0.5f;
-            Vector3 to = animal.transform.position + Vector3.up * (animal.Spec.height + 0.1f); // on its back, if nowhere else
+            float side = animal.HalfWidth + 0.45f, behind = animal.Reach + animal.HalfWidth + 0.5f;
+            Vector3 to = animal.transform.position + Vector3.up * (animal.Height + 0.1f); // on its back, if nowhere else
             foreach (var spot in new[] { new Vector3(-side, 0f, 0f), new Vector3(side, 0f, 0f), new Vector3(0f, 0f, -behind) })
             {
                 Vector3 above = animal.transform.TransformPoint(spot) + Vector3.up * 1.2f;
@@ -297,6 +307,7 @@ namespace Downhill.OnFoot
         void LeaveMount()
         {
             if (!Riding) return;
+            Rope.LetGo(); // it was tied to what they sat on
             Riding = false;
             if (Mount != null && Mount.Rider == this) Mount.Rider = null;
             Mount = null;
@@ -316,17 +327,17 @@ namespace Downhill.OnFoot
             model.transform.localRotation = Quaternion.identity;
         }
 
-        /// <summary>Moves with the animal, a leg each side, holding on to its neck or to what they carry.</summary>
+        /// <summary>Moves with the animal, holding on to it or to what they carry.</summary>
         void SitOnMount()
         {
             Transform saddle = Mount.Saddle;
             transform.SetPositionAndRotation(saddle.position - saddle.up * HipHeight, saddle.rotation);
             if (model == null) return;
-            float leg = Mount.Spec.halfWidth + 0.08f;
-            model.leftFoot = saddle.TransformPoint(new Vector3(-leg, -0.42f, 0.1f));
-            model.rightFoot = saddle.TransformPoint(new Vector3(leg, -0.42f, 0.1f));
+            Vector3 foot = Mount.FootPoint;
+            model.leftFoot = saddle.TransformPoint(new Vector3(-foot.x, foot.y, foot.z));
+            model.rightFoot = saddle.TransformPoint(foot);
             float reach = 0.13f;
-            Vector3 hold = saddle.TransformPoint(new Vector3(0f, 0.18f, 0.36f));
+            Vector3 hold = saddle.TransformPoint(Mount.HoldPoint);
             if (Hands.Held != null)
             {
                 reach = Mathf.Min(0.3f, Hands.Held.Box.size.x * 0.5f);
@@ -345,6 +356,7 @@ namespace Downhill.OnFoot
         {
             GetUp();
             LeaveMount();
+            Rope.LetGo();
             transform.position = Body.position = position;
             Body.linearVelocity = Vector3.zero;
         }

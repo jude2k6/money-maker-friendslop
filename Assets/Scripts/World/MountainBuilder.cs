@@ -342,6 +342,11 @@ namespace Downhill.World
             {
                 case PropKind.Tree:
                     Post(go, 0f, 0.25f, 5f);
+                    var branches = go.AddComponent<Branches>();
+                    float size = go.transform.localScale.y;
+                    branches.reach = Downhill.Cargo.CargoSnag.BranchReach * size;
+                    branches.from = 1.2f * size;
+                    branches.to = 5f * size;
                     break;
                 case PropKind.Boulder:
                     // Scaled to the layout's radius. The models are lumpy and mostly a little smaller than that, and

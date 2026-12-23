@@ -101,7 +101,8 @@ namespace Downhill.OnFoot
 
         void OnGUI()
         {
-            string prompt = view != null ? walker.Hands.Prompt() : null;
+            bool isHint = false;
+            string prompt = view != null ? walker.Hands.Prompt(out isHint) : null;
             if (prompt == null) return;
             // Sized for a 1080p screen and scaled up from there, but never too small to read.
             float scale = Mathf.Max(0.75f, Screen.height / 1080f);
@@ -112,7 +113,7 @@ namespace Downhill.OnFoot
                 padding = new RectOffset(side, side, top, top),
             };
             style.normal.textColor = Color.white;
-            var text = new GUIContent($"{DriverControls.UseHelp()}: {prompt}");
+            var text = new GUIContent(isHint ? prompt : $"{DriverControls.UseHelp()}: {prompt}");
             Vector2 size = style.CalcSize(text);
             float most = Screen.width * 0.9f; // a narrow window gets two lines instead of a cut-off one
             if (size.x > most)

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Downhill.Rules.Mountain;
+using Downhill.OnFoot;
 using Downhill.World;
 
 static class WorldTests
@@ -42,9 +43,32 @@ static class WorldTests
         GroundRules(all);
         Ledges();
         PropRules(all);
+        Sleds(all);
         double Seen(double metres) => Math.Exp(-Math.Pow(WeatherMath.FogDensity(80f) * metres, 2));
         Check(Math.Abs(Seen(80) - 0.02) < 1e-4 && Seen(20) > 0.7, "80 m fog hides things at 80 m and leaves 20 m clear");
         return failures;
+    }
+
+    static void Sleds(List<Built> all)
+    {
+        bool enough = true, placed = true, apart = true, same = true;
+        var kinds = new HashSet<RideKind>();
+        foreach (var b in all)
+        foreach (var stage in b.Layout.Stages)
+        {
+            var spots = SledSpots.For(b.Layout, stage);
+            same &= spots.SequenceEqual(SledSpots.For(b.Layout, stage));
+            enough &= spots.Count >= stage.TrailLength / 600 && spots.Count <= 12;
+            foreach (var s in spots)
+            {
+                kinds.Add(s.kind);
+                placed &= b.Layout.Trail.Nearest(s.at, out double d, out _, out _) && d > b.Layout.Config.trailHalfWidth && d < 20 && s.at.Z > stage.MinZ && s.at.Z < stage.MaxZ;
+                foreach (var prop in b.Props[stage.Index])
+                    if (prop.Kind == PropKind.Tree || prop.Kind == PropKind.Boulder) apart &= s.at.DistanceTo(new MapPoint(prop.X, prop.Z)) > 1;
+            }
+        }
+        Check(enough && kinds.Count == 4, "there is something to ride every few hundred metres, of every kind");
+        Check(placed && apart && same, "just off the trail, clear of trees and rocks, and in the same places each time");
     }
 
     static bool InRange(float[,] band)

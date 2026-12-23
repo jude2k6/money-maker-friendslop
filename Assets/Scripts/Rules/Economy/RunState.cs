@@ -306,11 +306,15 @@ namespace Downhill.Rules.Economy
             return true;
         }
 
-        /// <summary>Hands in cargo at the stop it is bound for. Anywhere else it pays nothing and stays with its carrier.</summary>
+        /// <summary>
+        /// Hands in cargo at the stop it is bound for. Anywhere else it pays nothing and stays with its carrier. A
+        /// two-car item has to still be on both cars.
+        /// </summary>
         public bool TryDeliver(int playerId, int cargoId)
         {
             var item = FindCargo(cargoId);
             if (PlayerAtStop(playerId) == null || item == null || !item.IsCarriedBy(playerId) || item.destinationStop != stop) return false;
+            if (item.Type.twoCar && item.partnerId == CargoItem.Nobody) return false;
             ledger.RecordDelivery(item);
             cargo.Remove(item);
             return true;

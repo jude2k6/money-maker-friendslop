@@ -27,8 +27,8 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Cars/CarDamageState.cs"
   "$ROOT/Assets/Scripts/Cars/CarDamageCopy.cs"
   "$ROOT/Assets/Scripts/Cars/SurfaceGrip.cs"
-  "$ROOT"/Assets/Scripts/Cars/{StretchMap,BodyShape,CrackPattern,RocketState,RocketSound}.cs
-  "$ROOT/Assets/Scripts/Cargo/CargoPlaces.cs"
+  "$ROOT"/Assets/Scripts/Cars/{StretchMap,BodyShape,CrackPattern,RocketState,RocketSound,Leftovers}.cs
+  "$ROOT"/Assets/Scripts/Cargo/{CargoPlaces,CargoSnag}.cs
   "$ROOT/Assets/Scripts/Towing/WinchMath.cs"
   "$ROOT/Assets/Scripts/Animation/Swing.cs"
   "$ROOT/Assets/Scripts/Animation/PlayerPose.cs"
@@ -40,7 +40,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Menus/MenuFocus.cs"
 )
 # Unity-free, and built on Rules/Mountain, so they are tested with it.
-WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps,WeatherMath,TruckRoute,SlideClock,AnimalMind,LifeCodec,LifeSounds,GroundPaint}.cs)
+WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps,WeatherMath,TruckRoute,SlideClock,AnimalMind,LifeCodec,LifeSounds,GroundPaint,SledSpots}.cs "$ROOT/Assets/Scripts/OnFoot/SledMath.cs")
 TESTS=("$ROOT"/Tools/tests/*.cs)
 if [[ $# -gt 0 ]]; then
   mapfile -t SOURCES < <(find "$ROOT/Assets/Scripts/Rules/Core" "$ROOT/Assets/Scripts/Rules/$1" -name '*.cs')

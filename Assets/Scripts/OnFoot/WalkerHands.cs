@@ -7,13 +7,14 @@ using UnityEngine;
 namespace Downhill.OnFoot
 {
     /// <summary>
-    /// What a player on foot does with the Use button: get in, ride an animal, or pick up, stow and put
-    /// down cargo, one item at a time. The same choice makes the prompt on the player's screen and the action on the
-    /// host, so they agree. Any car can be driven, but only its owner loads and unloads it. PlayerWalker adds it.
+    /// What a player on foot does with the Use button: get in, ride something, take parts, hold on to a car's rope, or
+    /// pick up, stow and put down cargo, one item at a time. The same choice makes the prompt on the player's screen and
+    /// the action on the host, so they agree. Any car can be driven, but only its owner loads, unloads and mends it.
+    /// PlayerWalker adds it.
     /// </summary>
     public class WalkerHands : MonoBehaviour
     {
-        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff }
+        public enum Action { None, GetIn, PickUp, Unload, Stow, PutDown, Ride, GetOff, Strap, Unstrap, BringCar, Take, Strip, FitSpare, GrabRope, LetGoOfRope }
 
         [Tooltip("How far away cargo can be picked up from, metres.")]
         public float reach = 1.2f;
@@ -39,8 +40,15 @@ namespace Downhill.OnFoot
         PlayerWalker walker;
 
         BoxCollider solid;
-        Animal beast; // the one Next meant by Ride
-        CarBoarding ride; // and by GetIn
+        // What Next meant, by GetIn, Ride, Take, Strip and GrabRope.
+        CarBoarding seat;
+        Ridable ride;
+        LoosePart part;
+        CarController other;
+        string what;
+
+        /// <summary>Where scavenged parts go. Null where there is no run to keep them in.</summary>
+        public static ISalvage Salvage { get; set; }
 
         void Awake()
         {
@@ -58,7 +66,7 @@ namespace Downhill.OnFoot
         /// </summary>
         internal void Reshape()
         {
-            solid.enabled = held != null && !walker.Riding; // on an animal it would push the animal
+            solid.enabled = held != null && !walker.Riding; // it would push what they ride
             // Picking something up against a wall eases them back from it instead of flinging them.
             walker.Body.maxDepenetrationVelocity = held != null ? 2f : Physics.defaultMaxDepenetrationVelocity;
             if (held == null) return;
@@ -78,10 +86,14 @@ namespace Downhill.OnFoot
         {
             cargo = Held;
             slot = 0;
-            beast = null;
+            seat = null;
             ride = null;
+            part = null;
             if (walker.Limp) return Action.None;
-            if (walker.Riding) return Action.GetOff;
+            if (walker.Rope.IsHeld) return Action.LetGoOfRope;
+            other = walker.Rope.FindCar();
+            if (walker.Riding) return other != null && walker.Mount is Sled ? Action.GrabRope : Action.GetOff;
+            var towing = other;
             var boarding = walker.Car;
             bool atCar = boarding != null && boarding.CanReach(walker);
             CarCargo stowage = null;
@@ -99,8 +111,23 @@ namespace Downhill.OnFoot
                     if (gap > reach || r >= rank || Held != null && r > gap - 0.2f) continue;
                     rank = r;
                     best = Action.Ride;
-                    beast = animal;
+                    ride = animal;
                 }
+            }
+
+            foreach (var loose in LoosePart.All)
+            {
+                if (loose.Gone || (loose.transform.position - transform.position).sqrMagnitude > 16f || loose.Sled != null && loose.Sled.Rider != null) continue;
+                bool canTake = Held == null && Salvage != null && Salvage.CanTake(walker, loose);
+                // A door is worth keeping, unless there is no car to put it on.
+                bool canRide = loose.Rideable && !(canTake && boarding != null && !boarding.Wrecked);
+                if (!canTake && !canRide) continue;
+                float r = Rank(loose.Shape, out float gap);
+                if (gap > reach || r >= rank || Held != null && r > gap - 0.2f) continue;
+                rank = r;
+                best = canRide ? Action.Ride : Action.Take;
+                ride = loose.Sled;
+                part = loose;
             }
 
             if (Held != null)
@@ -108,31 +135,71 @@ namespace Downhill.OnFoot
 
             foreach (var car in CarController.All)
             {
-                if (!car.TryGetComponent(out CarBoarding seat) || !seat.CanReach(walker)) continue;
-                var carAction = seat.CanBoard(walker) ? Action.GetIn : Action.None;
+                if (!car.TryGetComponent(out CarBoarding door) || !door.CanReach(walker)) continue;
+                var carAction = door.CanBoard(walker) ? Action.GetIn : Action.None;
                 WorldCargo load = null;
                 int from = 0;
-                if (seat == boarding && stowage != null && stowage.IsAtBack(transform.position) && stowage.FindCargo(out from))
+                if (door == boarding && stowage != null && stowage.IsAtBack(transform.position) && stowage.FindCargo(out from))
                 {
                     carAction = Action.Unload;
                     load = stowage.At(from);
                 }
+                else if (door == boarding && Salvage != null && Salvage.SpareToFit(walker) is string spare)
+                {
+                    carAction = Action.FitSpare;
+                    what = spare;
+                }
                 if (carAction == Action.None) continue;
-                float carRank = float.MaxValue;
-                car.GetComponentsInChildren(found);
-                foreach (var c in found)
-                    if (c.enabled && !c.isTrigger) carRank = Mathf.Min(carRank, Rank(c, out _));
+                float carRank = RankCar(car, out _);
                 if (best != Action.None && carRank >= rank) continue;
-                (best, rank, cargo, slot, ride) = (carAction, carRank, load, from, seat);
+                (best, rank, cargo, slot, seat) = (carAction, carRank, load, from, door);
             }
-            foreach (var other in WorldCargo.All)
+            foreach (var car in CarController.All)
             {
-                if (!other.IsLoose || other.Type.twoCar) continue; // too big for one person
-                float r = Rank(other.Box, out float gap);
+                if (Salvage == null || (car.transform.position - transform.position).sqrMagnitude > 36f) continue;
+                if (!car.TryGetComponent(out CarBoarding wreck) || !wreck.Wrecked) continue;
+                float r = RankCar(car, out float gap);
+                if (gap > reach || r >= rank || !(Salvage.NextOnWreck(walker, car) is string next)) continue;
+                rank = r;
+                best = Action.Strip;
+                other = car;
+                what = next;
+            }
+            foreach (var item in WorldCargo.All)
+            {
+                if (!item.IsLoose) continue;
+                float r = Rank(item.Box, out float gap);
                 if (gap > reach || r >= rank) continue;
                 rank = r;
-                best = Action.PickUp;
-                cargo = other;
+                best = item.Straps == null ? Action.PickUp : StrapAction(item.Straps); // too big for one person
+                cargo = item;
+            }
+            if (best == Action.None && towing != null) // anything they could pick up beside the car comes first
+            {
+                other = towing;
+                return Action.GrabRope;
+            }
+            return best;
+        }
+
+        /// <summary>Two-car cargo goes on their own car, if it is close enough to an end that is free.</summary>
+        Action StrapAction(CargoStraps straps)
+        {
+            if (walker.Car == null || walker.Car.Wrecked || straps.Count == CargoStraps.Ends && !straps.IsOn(walker.Car.Car)) return Action.None;
+            return straps.IsOn(walker.Car.Car) ? Action.Unstrap : straps.FindEnd(walker.Car.Car, out _, out _) ? Action.Strap : Action.BringCar;
+        }
+
+        float RankCar(CarController car, out float gap)
+        {
+            float best = gap = float.MaxValue;
+            car.GetComponentsInChildren(found);
+            foreach (var c in found)
+            {
+                if (!c.enabled || c.isTrigger) continue;
+                float r = Rank(c, out float g);
+                if (r >= best) continue;
+                best = r;
+                gap = g;
             }
             return best;
         }
@@ -148,17 +215,25 @@ namespace Downhill.OnFoot
             return CarryMath.Rank(gap, gap > 0.01f ? Vector3.Dot(to / gap, transform.forward) : 1f);
         }
 
-        /// <summary>Does it. True if they got in a car, which removes them, or on an animal.</summary>
+        /// <summary>Does it. True if they got in a car, which removes them, or on or off something.</summary>
         public bool Use()
         {
             switch (Next(out var cargo, out int slot))
             {
-                case Action.GetIn: return ride.GetIn(walker);
+                case Action.GetIn: return seat.GetIn(walker);
                 case Action.PickUp:
                 case Action.Unload: cargo.PutInHands(this); break;
                 case Action.Stow: cargo.PutOnCar(walker.Car.GetComponent<CarCargo>(), slot); break;
                 case Action.PutDown: PutDown(); break;
-                case Action.Ride: walker.Ride(beast); return true;
+                case Action.Strap: cargo.Straps.TryStrap(walker.Car.Car); break;
+                case Action.Unstrap: cargo.Straps.Release(walker.Car.Car); break;
+                case Action.Ride: walker.Ride(ride); return true;
+                case Action.GetOff: walker.GetOff(); return true;
+                case Action.Take: Salvage.Take(walker, part); break;
+                case Action.Strip: Salvage.Strip(walker, other); break;
+                case Action.FitSpare: Salvage.FitSpare(walker); break;
+                case Action.GrabRope: walker.Rope.Grab(other); break;
+                case Action.LetGoOfRope: walker.Rope.LetGo(); break;
             }
             return false;
         }
@@ -198,17 +273,28 @@ namespace Downhill.OnFoot
             new Vector3(0f, CarryMath.HoldHeight(cargo.Box.size.y), 0.25f + cargo.Box.size.z * 0.5f);
 
         /// <summary>What Use would do, in words for the player. Null for nothing.</summary>
-        public string Prompt()
+        /// <param name="isHint">It is advice, and Use does nothing yet.</param>
+        public string Prompt(out bool isHint)
         {
-            switch (Next(out var cargo, out int slot))
+            var next = Next(out var cargo, out int slot);
+            isHint = next == Action.BringCar;
+            switch (next)
             {
-                case Action.GetIn: return ride != walker.Car ? "drive this car" : ride.Car.Driverless ? "get in" : "take the wheel back";
+                case Action.GetIn: return seat != walker.Car ? "drive this car" : seat.Car.Driverless ? "get in" : "take the wheel back";
                 case Action.PickUp: return "pick up " + cargo.Describe();
                 case Action.Unload: return "unload " + cargo.Describe();
                 case Action.Stow: return "put on the " + walker.Car.GetComponent<CarCargo>().NameOf(slot);
                 case Action.PutDown: return "put down " + cargo.Describe();
-                case Action.Ride: return "ride the " + beast.Kind.ToString().ToLowerInvariant();
+                case Action.Ride: return "ride the " + (part != null && ride == part.Sled ? part.Describe() : ((Animal)ride).Kind.ToString().ToLowerInvariant());
+                case Action.Take: return "take the " + part.Describe();
+                case Action.Strip: return $"take the {what} off the wreck";
+                case Action.FitSpare: return $"put your spare {what} on";
+                case Action.GrabRope: return "hold on to the tow rope";
+                case Action.LetGoOfRope: return "let go of the rope";
                 case Action.GetOff: return "get off";
+                case Action.Strap: return $"strap the {cargo.Describe()} to your car" + (cargo.Straps.Count == 0 ? ", then a teammate's goes on the other end" : "");
+                case Action.Unstrap: return $"unstrap the {cargo.Type.name} from your car";
+                case Action.BringCar: return $"Bring the front or back of your car up to one end of the {cargo.Type.name}";
                 default: return null;
             }
         }

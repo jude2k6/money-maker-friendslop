@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Downhill.Animation;
+using Downhill.Cargo;
+using Downhill.OnFoot;
 using Downhill.Rules.Garage;
 using Downhill.Towing;
 using UnityEngine;
@@ -168,6 +170,8 @@ namespace Downhill.Cars
             if (load != null) load.Remeasure();
             if (!car.Simulate || car.Body == null) return; // still waking up
             TowRope.DetachAll(car); // tied to a hitch that has moved
+            foreach (var straps in CargoStraps.On(car)) straps.Release(car);
+            RopeGrab.LetGoOf(car);
             GetComponent<Winch>().Release();
             car.Body.position += Vector3.up * 0.3f; // the new body may be longer or lower than the ground here allows
         }
@@ -186,15 +190,12 @@ namespace Downhill.Cars
             BrokeOff?.Invoke(kind);
         }
 
-        /// <summary>Only the looks of a mod breaking off: a copy of it is left on the mountain. Every machine makes its own.</summary>
+        /// <summary>Leaves a copy of the mod on the mountain and hides it on the car.</summary>
         public void ThrowOff(ModKind kind)
         {
+            Debris.Throw(car, PartKind.Mod, (int)kind, 60f, car.Velocity + transform.up * 3f + UnityEngine.Random.insideUnitSphere * 1.5f);
             foreach (var m in modModels)
-            {
-                if (m.kind != kind || m.model == null) continue;
-                Debris.Throw(m.model, car, 60f, car.Velocity + transform.up * 3f + UnityEngine.Random.insideUnitSphere * 1.5f);
-                m.model.SetActive(false);
-            }
+                if (m.kind == kind && m.model != null) m.model.SetActive(false);
         }
 
         /// <summary>Mods broken off since this was last asked, for the garage's record.</summary>

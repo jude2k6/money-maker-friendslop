@@ -45,14 +45,19 @@ static class StopTests
         {
             var spots = Enumerable.Range(0, 4).Select(z.CarSpot).ToArray();
             var cargo = Enumerable.Range(0, 9).Select(z.CargoSpot).ToArray();
-            inside &= spots.Concat(cargo).All(z.Contains);
+            var logs = Enumerable.Range(0, 8).Select(z.LongCargoSpot).ToArray();
+            inside &= spots.Concat(cargo).Concat(logs).All(z.Contains);
+            // Two metres each way along the camp, and a car has to fit between them.
+            apart &= logs.All(a => logs.All(b => a.X == b.X ? a.Z == b.Z || Math.Abs(a.Z - b.Z) >= 5 : Math.Abs(a.X - b.X) >= 5))
+                     && logs.All(a => cargo.All(c => a.Z - c.Z > 3) && spots.All(s => Math.Abs(a.X - s.X) > 4));
             for (int i = 0; i < 4; i++)
             for (int j = 0; j < i; j++) apart &= spots[i].DistanceTo(spots[j]) >= 5;
             apart &= cargo.All(c => spots.All(s => s.DistanceTo(c) > 4));
         }
         Check(inside && apart, "cars and cargo are put down inside the camp, clear of each other");
         // The next stage's ground may not be there yet.
-        Check(Enumerable.Range(1, 3).All(i => Enumerable.Range(0, 4).All(n => zones[i].CarSpot(n).Z < layout.Stages[i - 1].MaxZ)), "and on the ground of the stage they came down");
+        Check(Enumerable.Range(1, 3).All(i => Enumerable.Range(0, 4).All(n => zones[i].CarSpot(n).Z < layout.Stages[i - 1].MaxZ)
+              && Enumerable.Range(0, 8).All(n => zones[i].LongCargoSpot(n).Z + 2 < layout.Stages[i - 1].MaxZ)), "and on the ground of the stage they came down");
     }
 
     static void Camps()
