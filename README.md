@@ -21,7 +21,7 @@ This is the first prototype from the spec. It tests whether two cars tied togeth
 **Set up:** open the project and wait for the packages and scripts to import. Then choose **Downhill > Build Test Scenes** from the menu bar. This generates two scenes, their car prefabs (`JunkCar` and `JunkCarNet`) and `Assets/Generated/`:
 
 - `Assets/Scenes/NetTest.unity`: online. Host or join from the menu at the bottom left, and each player drives their own car. This is the scene the Linux build opens into.
-- `Assets/Scenes/TowTest.unity`: one player and the wreck, with no networking, for tuning and trying things alone. The **Solo test** button in the NetTest menu also opens it.
+- `Assets/Scenes/TowTest.unity`: one player and the wreck, with no networking, for tuning and trying things alone. The **Solo test** button in the NetTest menu also opens it. Once the mountain scene is built, a **Mountain** button opens that.
 
 Running it again rebuilds everything from code. Make any tweaks you want to keep to the prefab or the scripts, not to the generated scene.
 
@@ -62,7 +62,7 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 | Get out or in | F | Enter |
 | On foot | WASD, hold Left Shift to sprint, Space jumps, mouse looks round | Arrow keys, hold Right Alt to sprint, Right Ctrl jumps, mouse looks round |
 
-**On foot:** the camera swings back behind you if you don't look round for 3 seconds. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can only get into your own car.
+**On foot:** the camera swings back behind you if you don't look round for 3 seconds. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Sprinting has its own button and no limit, and heavy cargo slows it as much as running. On a gamepad, one click lasts until you stop. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can only get into your own car.
 
 **Cargo:** five items wait beside the trail just below the start: a crate, a box of china, a fridge, a wedding cake and a piano. On foot, the same button that gets you in the car (F, Enter or B) picks up the nearest one, and a prompt says what it will do. You carry one item at a time, the heavier the slower. It is solid, so it bumps into things and can be damaged, and drop it if you are knocked over. With your arms full, press it at your own car to stow the item: on the boot lid if you stand behind the car, or on the roof from anywhere else. Each holds one item. Away from the car, or if it is full, you put the item down. To unload, stand behind the car with empty arms. Hard knocks lower an item's condition, and a hard crash shakes it off the car, the roof first. You can't get in while carrying something.
 
@@ -100,7 +100,10 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 
 **Downhill > Build Mountain Scene** makes `Assets/Scenes/MountainTest.unity`: press Play and it builds a full three-stage mountain, then sets a junk car down at the start camp. Change **Seed** and **Mountain Number** on the `Mountain` object. It doesn't rebuild the junk car prefab if there already is one.
 
+Each mountain rolls one or more modifiers from its seed. Fog cuts how far you can see, ice makes every surface slippery and pale, and night dims the light and switches the test car's headlights on. Rockslides and the logging truck do nothing yet. To try some, tick them in **Extra Modifiers** on the `Mountain` object before pressing Play.
+
 - `World/StageGround` and `World/StageProps` turn a `MountainLayout` into height and surface samples and a list of props. They are plain C# with tests (`Tools/run-tests.sh Mountain`).
+- `World/MountainWeather` shows fog and night. `MountainBuilder` does ice, through `SurfaceGrip`.
 - `World/MountainBuilder` makes the terrains, colliders and props from those while the game runs. Models come from `Assets/Generated/MountainCatalogue.asset`, which the menu item fills in.
 
 ## Game rules

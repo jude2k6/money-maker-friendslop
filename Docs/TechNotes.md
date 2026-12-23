@@ -2,7 +2,7 @@
 
 Technical decisions and research for the downhill delivery game. The game design is in [DesignSpec.md](DesignSpec.md).
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
 ## Decided
 
@@ -10,7 +10,7 @@ Last updated: 2026-12-22
 | --- | --- | --- |
 | Engine | Unity 6.7 (6000.7.1f1) | Already installed and used to create the project |
 | Main platform | Linux, native build (not Windows through Proton) | It's the main OS for development and play |
-| Render pipeline | Built-in | It keeps the prototype simple |
+| Render pipeline | URP 17.7, Forward+, linear colour (since 2026-12-23) | Unity has deprecated the built-in pipeline, and there was little art to convert yet |
 | Input | Input System 6.7.0 and the legacy Input Manager ("Both") | All driving input comes from the Input System, and the debug F-keys use legacy `Input`. Driving ends up in one `CarInputState` struct (`DriverControls`) |
 | Rumble | Linux kernel evdev force feedback on Linux; Input System `SetMotorSpeeds` elsewhere; Steam Input later | Unity's Input System has no rumble on Linux (its gamepad-haptics docs list only Windows, macOS, consoles and mobile) |
 | Scripting backend | Mono | It's the only Linux backend installed. IL2CPP needs the "Linux Build Support (IL2CPP)" module |
@@ -25,7 +25,7 @@ Last updated: 2026-12-22
 
 ## Linux build
 
-- `Tools/check-compile.sh` compiles every script with the Roslyn compiler that ships inside the Unity editor, as both the Linux player and the editor. It needs no license, so run it after any code change. It's not a full Unity compile: there are no packages, asmdefs or Unity analyzers.
+- `Tools/check-compile.sh` compiles every script with the Roslyn compiler that ships inside the Unity editor, as both the Linux player and the editor. It needs no license, so run it after any code change. It's not a full Unity compile: Netcode and URP are replaced by stubs, and there are no asmdefs or Unity analyzers.
 - `Tools/build-linux.sh [-dev]` builds headless to `Builds/Linux/money-maker-friendslop.x86_64`. The same build is in the editor under **Downhill > Build Linux Player**. It needs an activated license.
 - `BuildScript.ApplyLinuxPlayerSettings()` enforces these on every build:
   - **Run in background: on.** A host that pauses when unfocused freezes everyone else's game.
@@ -46,7 +46,7 @@ Last updated: 2026-12-22
 ## Input and rebinding
 
 - **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F12 debug keys. Active Input Handling stays "Both".
-- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights, Talk and Use are optional. On foot the same actions walk and jump. The sticks and mouse are read directly there and can't be rebound.
+- **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights, Talk, Use and Sprint are optional. On foot the same actions walk and jump, and Sprint is only for walking. Held on the keyboard, but on a gamepad one click lasts until they stop. The sticks and mouse are read directly there and can't be rebound.
 - **One profile** (`Controls/ControlBindings.cs`): WASD and arrows, plus whichever gamepad was used last. There is one player per machine, with no split-screen (decided 2026-12-22).
 - **Binding IDs are fixed** (`BindingRules.StableId`, an MD5 of a name like `Steer/kb-wasd/negative`). `LoadBindingOverridesFromJson` matches overrides to bindings by ID only, and a binding made in code gets a new random ID on every run, so saved rebinds wouldn't load without fixed IDs. Don't rename those slot names, or saved rebinds stop matching.
 - **The steering curve** (`sign(x)*|x|^1.6`) is a custom processor, `SteerCurveProcessor`, on the stick binding only. The D-pad and keys stay linear, and the curve stays on that binding when it's rebound.
@@ -57,9 +57,10 @@ Last updated: 2026-12-22
 
 ## Status
 
-- As of 2026-12-22, the Unity license isn't activated. `Unity -batchmode` fails with "No valid Unity Editor license found", so nothing has run in play mode or been built yet.
-- All scripts pass `Tools/check-compile.sh` with no errors and no warnings.
-- A review agent found no compile errors. It did find tuning and logic bugs (downforce, rolling resistance, the wreck rolling away, prefab overrides not saving), and those are fixed.
+- As of 2026-12-23 the project opens and plays in Unity on the user's machine. Walking and cargo have been tried by hand. TODO.md lists what still needs checking.
+- The machine these notes are written on has the editor but no activated license, so there scripts are only compiled and tested outside Unity.
+- All scripts pass `Tools/check-compile.sh`, and `Tools/run-tests.sh` passes.
+- Not confirmed yet: how URP looks, online play, and a Linux build.
 
 ## Networking
 
@@ -71,6 +72,8 @@ Last updated: 2026-12-22
 - `[ServerRpc]` is replaced by `[Rpc(SendTo.Server, InvokePermission = ...)]`.
 - `Object.GetInstanceID()` is a compile error in Unity 6.7. Use `GetEntityId` or your own IDs.
 - `Tools/check-compile.sh` type-checks networking code against signature stubs copied from the 3.2.1 source (`Tools/compile-stubs`). It doesn't run NGO's code generator, so some RPC and NetworkVariable rule violations only show up in Unity.
+- On 2026-12-23 the game was also compiled against the real 3.2.1 source and put through its code generator, with no errors. That was a one-off, not part of the tools.
+- Set NetworkVariables in `OnNetworkSpawn`, not before `Spawn()`. The spawn message goes out after it, so clients still get the values, and setting them earlier logs a warning.
 
 **How the model works:**
 - The host simulates every car. Clients send `CarInputState`: axes as unreliable RPCs with a sequence number, button presses as reliable RPCs.
@@ -97,7 +100,7 @@ Sources:
 ## CB radio
 
 - **Our own voice code, not Steam's or Photon's**, for the CB only. It needs no SDK and works on Linux and Mono. A CB should sound bad, so 8 kHz IMA ADPCM is enough. Proximity voice on foot needs better sound and is still to be decided.
-- `RadioCodec`, `RadioTransmitter` and `RadioReceiver` are plain C# with tests. `MicrophoneInput` and `RadioSpeaker` connect them to Unity and have not been run.
+- `RadioCodec`, `RadioTransmitter` and `RadioReceiver` are plain C# with tests. `MicrophoneInput` and `RadioSpeaker` connect them to Unity and have not been checked with a real microphone.
 - Packets are 163 bytes, 25 a second, sent unreliably: driver to host, then host to everyone else. The host checks the size, and only a car's owner can talk on its radio.
 - Lenses glow through the `Headlight` and `Taillight` materials, which the model importer sets up so that builds keep the emissive shader.
 
@@ -112,8 +115,9 @@ Sources:
 
 ## Cargo in the world
 
-- **Held cargo isn't parented to its holder.** Netcode only lets a network object be the child of another network object, and a Rigidbody under a Rigidbody misbehaves. Instead its collider and physics go off and every machine places it on its own copy of the holder each frame. That also hides lag between the two.
-- So stowed cargo can't catch on branches or be hit directly: it takes the car's knocks, through `CarDamage.Impact`. Its weight reaches the car through `CarLoad`.
+- **Held cargo isn't parented to its holder.** Netcode only lets a network object be the child of another network object, and a Rigidbody under a Rigidbody misbehaves. Instead its own collider and physics go off and every machine places it on its own copy of the holder each frame. That also hides lag between the two.
+- **An item in someone's arms is solid** through a box on the walker (`WalkerHands`, child `HeldShape`), so it bumps into things with them and knocks can damage it. The box starts higher for items that stick out far, or they would catch on the ground going uphill. It is on the Ignore Raycast layer, which still collides, so the walker's own checks can skip it (`WalkerHands.NotHeld`).
+- Stowed cargo can't catch on branches or be hit directly: it takes the car's knocks, through `CarDamage.Impact`. Its weight reaches the car through `CarLoad`.
 - **The host owns all cargo**, even while a client carries it. Picking up is a button press on the player's `NetworkWalker`, and `NetworkCargo` syncs the holder and place together.
 - `CarCargo` remembers the car's speed from before each physics step, so cargo shaken off flies on at the speed the car had before it hit.
 - Cargo for two cars (the log and sofa) can't be picked up yet.
@@ -124,20 +128,19 @@ Sources:
 - **Joints** travel as a text property called `joint` on each FBX part, and the importer turns it into a `ModelJoint`. A model's lone root part can't have one, because the placed prop would jump. The build script refuses it.
 - **Names the game looks for:** `CBLamp`, `CBMic`, `LightPoint_L` and `LightPoint_R`, plus materials starting `Paint`, `Headlight`, `Taillight` and `Glass` (made see-through on import).
 - **Panel colours** are a `PaintJob`: one 64-bit number with a byte per panel, where 0 means the default colour. Panels and palette colours are stored by position, so only add to the end of each list.
-- The `paint-shop` branch adds a colour picker, saving and online sync. It's parked until customisation, including rust, is designed.
+- The paint shop (F12) picks the colours, saves them and syncs them online. Rust and other finishes aren't designed yet.
 - **Scale:** life-size, set by the player: 1.62 m tall in the helmet. The junk car's roof was raised 15 cm (its cabin collider too) and the loaners got lower cab floors so a driver fits.
 - **Animation is in code, not clips,** wherever it reacts to something: feet that match any speed, hands on a turning wheel, doors swinging. It is also testable without Unity. Fixed performances such as emotes should be Unity animation clips. The parts are plain transforms, so clips can drive them, but switch `PlayerAnimator` off while one plays and turn animation import back on in `ModelImportSettings` if it comes from Blender.
 - Player poses are plain C# in `Animation/PlayerPose.cs`. Its limb lengths must match `Tools/blender/characters.py`.
 - `DriverSeat` and `Pedals` are empty parts on every vehicle that say where the driver goes.
 - **Car animation is not synced.** Clients get which panels are loose (one byte in `DamageSync`) and swing them locally, since a door's exact angle never matters. The sums are plain C# in `Animation/Swing.cs`.
-- None of this has been imported into Unity yet.
 
 ## Builds on the car
 
 - **Always worked out from stock.** `CarFitter` never multiplies what is on the car, so builds can't compound. The F10 panel changes the stock numbers and the build goes back on top.
 - **A build is one 32-bit number** (`CarBuild`), where 0 is the stock car. Clients get it in the spawn message, so late joiners see it, and fit the same build for looks. Mods are stored by their place in `ModKind`, so only add to the end.
 - **Rolling over** depends on how far below the balance point the tyres pull. `rolloverResistance` moves that point. The stock car can't tip from cornering alone on flat ground (it would need about 3.7 g and the tyres give 1.1), but a short car with a lift kit can (about 1.0 g).
-- **Loose ground:** `MountainBuilder` sets `CarController.SurfaceUnder` to say which `Surface` a wheel is on. In the hand-made test scenes nothing sets it, so everything grips like the trail. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
+- **Loose ground:** `MountainBuilder` sets `CarController.SurfaceUnder` to say which `Surface` a wheel is on. In the hand-made test scenes nothing sets it, so everything grips like the trail. On an icy mountain it also sets `CarController.Icy`, which makes every surface slippery, the trail most of all. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
 - **Copying damage loses nothing** if you copy into the existing `CarDamageSummary`, not a new one: the car doesn't know about the windshield or being totalled. The garage bills all loose panels as one line, and `loosePanels` remembers which they were.
 
 ## Game rules
@@ -159,6 +162,16 @@ Sources:
 - **Shaders in builds:** the catalogue refers to a terrain material, so the terrain shader ships. Terrain is not drawn instanced, because five layers need a second hidden shader whose instanced version might be stripped. Scenery materials do have instancing on, for the trees.
 - **Far from the origin:** the bottom of a mountain is 7-8 km out, where positions are only accurate to about half a millimetre. If cars jitter there, move the world's origin.
 - **Knocked-over signs** (`KnockOver`) aren't synced. Each machine drops them itself, and they never slow a car, so a late joiner sees them standing.
+
+## Rendering
+
+- **Set up by code.** `RenderPipelineSetup` runs when the editor loads. If URP isn't the active pipeline it makes `Assets/Settings/URP.asset` and `URP_Renderer.asset`, assigns them and imports the models again. After that it does nothing, so the settings can be edited in the inspector.
+- **Models must be imported while URP is active**, because that is when they get their shader. If models are pink, reimport `Assets/Art/Models`.
+- **Linear colour**, because the Blender palette is exported as linear values. In gamma they come out too dark.
+- **Forward+**, because plain Forward limits the lamps on each object, and four cars have eight headlights shining on the same terrain.
+- **Lamps fade with the square of the distance** in URP, so their intensities are much higher than they were (headlights 120, campfire 4). These are estimates.
+- Colours set from code use `_BaseColor`, not the built-in pipeline's `_Color`.
+- **Fog and night** (`MountainWeather`) change the scene's fog, sun, ambient light and camera background. Builds only keep fog shaders if a scene is saved with fog on, so `MountainSceneBuilder` saves MountainTest that way.
 
 ## Not done yet
 

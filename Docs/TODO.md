@@ -2,12 +2,12 @@
 
 In rough order. Design is in [DesignSpec.md](DesignSpec.md), tech decisions in [TechNotes.md](TechNotes.md).
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
-## Now: blocked on the Unity license
+## Now: first runs in Unity
 
-- [ ] Activate the Unity license
-- [ ] Open the project and fix anything Unity reports on import
+- [x] Activate the Unity license and open the project (2026-12-23)
+- [ ] Commit what Unity made on first open: `.meta` files, scenes, prefabs, `Assets/Settings` and the package lock file
 - [x] Move from the deprecated built-in pipeline to URP, in linear colour (`RenderPipelineSetup`; compiles, not seen in Unity yet)
 - [ ] Check the URP look: nothing pink, see-through glass, paint colours, lamps, headlight and campfire brightness
 - [ ] Run **Downhill > Build Test Scenes** and press Play in both TowTest and NetTest
@@ -30,7 +30,7 @@ Last updated: 2026-12-22
 - [x] Networked driving: the host runs physics, clients send `CarInputState` (written, compiles, not run yet)
 - [x] Networked damage and tow rope, 4-player cap, spawn points, host-spawned wreck (written, compiles, not run yet)
 - [x] Linux test tools: `run-local-pair.sh` and `lag.sh` (netem lag on loopback; untested, needs sudo and iproute2)
-- [ ] Once licensed: build for Linux, run a host and a client, and check driving, damage and towing sync
+- [ ] Build for Linux, run a host and a client, and check driving, damage and towing sync
 - [ ] Towing over real lag (`Tools/lag.sh on 60`, about 120 ms ping): does client steering lag ruin it? If so, look at client prediction
 - [ ] Steam: Steamworks.NET and a Steam transport for NGO, lobbies and invites, internet play without port forwarding (needs a decision on App ID: test with 480 or buy one)
 - [x] CB radio with push to talk (V, or LB), and lights on a switch (Q, or RB) (compiles, sound code tested, not run yet)
@@ -93,6 +93,7 @@ Last updated: 2026-12-22
 - [ ] Check the player in Unity: ragdoll tumbling and getting up (gallery > Play, last row), driver's hands on the wheel, camera view with the higher roof
 - [ ] Put a driver in the loaners once they can be driven (seats, pedals and headroom are ready)
 - [x] Walk about on foot: a controller, a camera, getting in and out of the car, syncing (compiles, sums tested, not run yet)
+- [ ] Tune sprinting: speed, and whether it needs a limit
 - [ ] Try walking in both scenes: slopes, jumping, riding on a roof, being hit by a car, bailing out at speed, and a client joining while someone is on foot
 - [ ] Walking over real lag (`Tools/lag.sh on 60`): is the delay bearable without client prediction?
 - [ ] Getting into other cars (only your own works now), which loaners will need
@@ -105,7 +106,7 @@ Last updated: 2026-12-22
 ### Features
 
 - [x] Cargo in the world: carrying it, stowing it on the boot or roof, damage, shaking loose, syncing (compiles, sums tested, not run yet)
-- [x] Held cargo is solid, and sprinting (compiles, sums tested, not run yet)
+- [x] Held cargo is solid, sprinting, and a prompt that fits its text (compiles, sums tested, not run yet)
 - [ ] Try carrying the fridge and piano uphill, through trees and up to the car: do they catch or shove anything?
 - [ ] Try cargo in both scenes: put it down on slopes, stow and unload, drive loaded, crash it loose, get knocked over while carrying; then online with lag, someone joining while it's held, and a player leaving while holding it
 - [ ] Check in Unity that hands line up with carried items, and that a sprung boot lid doesn't swing through the item on it
@@ -131,10 +132,10 @@ Last updated: 2026-12-22
 
 - [x] Gamepad input through the Input System, merged with the keyboard (written, compiles against the real Input System source, not run yet)
 - [x] Rumble: crashes, landings, lost wheels, the rope (tying on, taut, snapping), rough ground, sliding, a loose wheel wobbling. Native Linux evdev backend with passing tests
-- [ ] Once licensed: try rumble on a real controller on Linux (F10 panel > Test heavy/light) and tune the strengths in `CarHaptics`
+- [ ] Try rumble on a real controller on Linux (F10 panel > Test heavy/light) and tune the strengths in `CarHaptics`
 - [ ] Steam Input rumble backend, used when running under Steam (Steam Deck)
 - [x] Rebindable controls and a controls screen (F11): Input System actions per player, interactive rebinding with swap on conflict, required actions that block saving, saved to `Controls.json` (written, compiles, logic tests pass, not run in Unity yet)
-- [ ] Once licensed: try rebinding in both scenes, and check that saved rebinds come back after a restart
+- [ ] Try rebinding in both scenes, and check that saved rebinds come back after a restart
 - [ ] Test on Wayland and X11, and on AMD and NVIDIA drivers
 - [ ] Steam integration with Linux support (lobbies, invites)
 - [ ] End-of-run awards and a best-crash replay
