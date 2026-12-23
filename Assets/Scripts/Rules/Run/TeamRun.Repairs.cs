@@ -56,6 +56,12 @@ namespace Downhill.Rules.Run
             bool hadLoaner = owner.hasLoaner;
             var result = rules.Repair(owner, place, shares, parts);
             if (hadLoaner && !owner.hasLoaner) MustWork(state.TryReturnLoaner(ownerId));
+            if (result != GarageResult.Ok) return result;
+            foreach (var share in shares)
+            {
+                var payer = state.players.Find(p => p.wallet == share.wallet);
+                if (payer != null && payer.id != ownerId) tallies[payer.id].helped += share.amount;
+            }
             return result;
         }
 
