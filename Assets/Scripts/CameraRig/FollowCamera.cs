@@ -125,6 +125,7 @@ namespace Downhill.CameraRig
 
         void LateUpdate()
         {
+            if (SpectateCamera.Watching) return;
             if (target == null) { FirstPerson.Show(lens, null); return; }
 
             // Velocity from movement rather than the Rigidbody, so it also works on network

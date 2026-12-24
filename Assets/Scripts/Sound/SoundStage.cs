@@ -122,8 +122,8 @@ namespace Downhill.Sound
             world = SoundSettings.World;
             engines = SoundSettings.Engines;
             horns = SoundSettings.Horns;
-            var cam = Camera.main;
-            Vector3 ear = cam != null ? cam.transform.position : Vector3.zero;
+            var ears = Ears.At;
+            Vector3 ear = ears != null ? ears.position : Vector3.zero;
 
             cargo.Update();
             for (int i = 0; i < loops.Count; i++) loops[i].Listen(this, ear);

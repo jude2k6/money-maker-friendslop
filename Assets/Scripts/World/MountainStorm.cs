@@ -149,8 +149,11 @@ namespace Downhill.World
 
             Fall(cam, eye, effect.Snow, night);
 
-            wind.volume = windVolume * effect.Wind * effect.Wind * SoundStage.Others;
-            roarAt.position = transform.TransformPoint(new Vector3(Mathf.Clamp(eyeHere.x, 0f, width), eyeHere.y, Mathf.Min(eyeHere.z, z)));
+            // Heard from where the player is, which isn't where the camera is while they watch someone else.
+            Vector3 ear = Ears.At != null ? transform.InverseTransformPoint(Ears.At.position) : eyeHere;
+            float blows = StormMath.Seen(ear.z - z, view.Strength, config).Wind;
+            wind.volume = windVolume * blows * blows * SoundStage.Others;
+            roarAt.position = transform.TransformPoint(new Vector3(Mathf.Clamp(ear.x, 0f, width), ear.y, Mathf.Min(ear.z, z)));
             roar.volume = roarVolume * view.Strength * SoundStage.Others;
         }
 

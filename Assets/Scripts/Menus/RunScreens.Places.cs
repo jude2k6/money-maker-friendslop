@@ -232,6 +232,7 @@ namespace Downhill.Menus
             else if (!run.IsServer) gui.Text("The host sets off when the crew is ready.");
             else if (!run.NextStageReady) gui.Text("The next stage is still being built.");
             else gui.Text("Cargo that nobody is carrying gets left behind." + Names(" Their game is still building the next stage: ", run.StillBuilding));
+            DrawWatch();
             DrawReady();
             DrawFooter(() =>
             {

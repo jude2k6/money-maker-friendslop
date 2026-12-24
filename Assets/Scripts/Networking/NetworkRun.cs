@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Debugging;
 using Downhill.Menus;
@@ -95,6 +96,7 @@ namespace Downhill.Networking
             gameObject.AddComponent<NetworkStorm>().run = this;
             gameObject.AddComponent<UnstuckPrompt>().run = this;
             gameObject.AddComponent<RouteStrip>().run = this;
+            gameObject.AddComponent<SpectateCamera>().run = this;
             StartSalvage();
             StartCrew();
             if (IsServer) return;

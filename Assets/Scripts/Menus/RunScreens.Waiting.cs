@@ -1,12 +1,33 @@
 using System.Collections.Generic;
 using System.Linq;
+using Downhill.CameraRig;
 using Downhill.Rules.Run;
+using UnityEngine;
 
 namespace Downhill.Menus
 {
-    // The ready check, in the garage and the camps. It is only there with two or more players, and never stops the host.
+    // Waiting for the others: watching those still on the way, and the ready check in the garage and the camps. That is
+    // only there with two or more players, and never stops the host.
     public partial class RunScreens
     {
+        /// <summary>A button for each teammate still on the way, for someone who has arrived.</summary>
+        void DrawWatch()
+        {
+            var away = WatchRules.Watchable(State, Me);
+            if (away.Count == 0) return;
+            GUILayout.BeginHorizontal();
+            foreach (int id in away)
+            {
+                int who = id;
+                gui.Button($"watch{id}", $"Watch {RunText.Player(id)}", () =>
+                {
+                    SetOpen(false);
+                    SpectateCamera.Watch(who);
+                }, Narrow);
+            }
+            GUILayout.EndHorizontal();
+        }
+
         bool AsksReady => Team != null && !run.Preparing && ReadyCheck.IsAsked(State);
 
         void DrawReady()

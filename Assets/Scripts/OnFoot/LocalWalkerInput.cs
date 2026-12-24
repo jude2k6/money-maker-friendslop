@@ -184,7 +184,7 @@ namespace Downhill.OnFoot
 
         void LateUpdate()
         {
-            if (view == null) return;
+            if (view == null || SpectateCamera.Watching) return;
             var seat = InCar;
             if (LookFromInside(seat)) return;
             // At a car's speed, easing would leave the view far behind.
@@ -213,7 +213,7 @@ namespace Downhill.OnFoot
         {
             if (view != null && wheel.IsOpen) DrawWheel(MenuStyle.PromptScale);
             bool isHint = false;
-            string prompt = view != null ? walker.Hands.Prompt(out isHint) : null;
+            string prompt = view != null && !SpectateCamera.Watching ? walker.Hands.Prompt(out isHint) : null;
             if (prompt == null) return;
             MenuStyle.Prompt(isHint ? prompt : $"{DriverControls.UseHelp()}: {prompt}", 0.78f);
         }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Networking;
@@ -53,7 +54,7 @@ namespace Downhill.Menus
             if (layout == null || !GameSettings.RouteStrip || CrashTheatre.OnScreen != null) return false;
             if (state.phase != RunPhase.Driving && state.phase != RunPhase.AtCamp) return false;
             return layout.MountainNumber == state.mountain + 1 && state.stop < layout.Camps.Length // the generator counts from 1
-                && !DriverControls.MenuOpen;
+                && (!DriverControls.MenuOpen || SpectateCamera.Watching);
         }
 
         void OnGUI()
