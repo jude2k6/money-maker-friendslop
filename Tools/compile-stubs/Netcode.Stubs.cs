@@ -177,6 +177,8 @@ namespace Unity.Netcode.Components
         public enum AuthorityModes { Server, Owner }
         public AuthorityModes AuthorityMode;
         public bool UseUnreliableDeltas = false;
+        public bool SyncPositionX = true, SyncPositionY = true, SyncPositionZ = true;
+        public bool SyncRotAngleX = true, SyncRotAngleY = true, SyncRotAngleZ = true;
         public bool SyncScaleX = true, SyncScaleY = true, SyncScaleZ = true;
         public bool InLocalSpace = false;
         public bool Interpolate = true;

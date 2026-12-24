@@ -3,6 +3,7 @@ using Downhill.Cargo;
 using Downhill.Cars;
 using Downhill.OnFoot;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 
 namespace Downhill.Networking
@@ -82,9 +83,15 @@ namespace Downhill.Networking
         readonly NetworkVariable<float> condition = new NetworkVariable<float>(1f);
 
         WorldCargo cargo;
+        NetworkTransform net;
+        bool sendsPlace = true; // host only
         bool placed; // on clients: it has been where the host says at least once, so from now on it is seen to change hands
 
-        void Awake() => cargo = GetComponent<WorldCargo>();
+        void Awake()
+        {
+            cargo = GetComponent<WorldCargo>();
+            net = GetComponent<NetworkTransform>();
+        }
 
         public override void OnNetworkSpawn()
         {
@@ -123,6 +130,7 @@ namespace Downhill.Networking
             hold.Value = held
                 ? new HoldSync { place = (byte)(cargo.Carrier != null ? InHands : FirstSlot + cargo.Slot), turn = (byte)cargo.Turn, holder = holder.GetComponent<NetworkObject>() }
                 : new HoldSync { place = cargo.LetFall ? LetFall : Loose };
+            SendPlace(!held);
             if (cargo.Straps == null) return;
             var tied = new StrapSync();
             for (int end = 0; end < CargoStraps.Ends; end++)
@@ -134,6 +142,20 @@ namespace Downhill.Networking
                 else tied.second = on;
             }
             straps.Value = tied;
+        }
+
+        /// <summary>
+        /// Held, every machine works out for itself where it is, so its place needn't be sent 30 times a second for as long
+        /// as its holder moves. Once let go it starts again from there, at once, rather than sliding over from where it was
+        /// picked up.
+        /// </summary>
+        void SendPlace(bool on)
+        {
+            if (net == null || on == sendsPlace) return;
+            sendsPlace = on;
+            net.SyncPositionX = net.SyncPositionY = net.SyncPositionZ = on;
+            net.SyncRotAngleX = net.SyncRotAngleY = net.SyncRotAngleZ = on;
+            if (on) net.Teleport(cargo.Body.position, cargo.Body.rotation, transform.localScale);
         }
 
         void Show()
