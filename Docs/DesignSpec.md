@@ -71,6 +71,7 @@ Each mountain is a rally-style descent split into 3 stages of 3–5 minutes, wit
 
 - An incoming storm is the timer: it moves down the mountain behind the team and stops them crawling down the trail.
 - Each stage has a par time for the team time bonus.
+- A strip at the side of the screen shows the camps, the storm, the crew and how far the next camp is. It gives away no shortcuts or hazards.
 - The team can't leave a checkpoint until every player has arrived, including anyone on foot. The storm limits how long that wait can last, and more tightly in Endless.
 
 **Procedural variety**
@@ -108,6 +109,7 @@ A totalled driver keeps playing on foot until the next checkpoint, where a loane
 - **Improvised sleds.** Ride whatever is lying around: a shopping cart, a sled, a tea tray, a car door.
 - **Dragged behind a car.** Grab a teammate's tow rope and get pulled down on your feet or on a door.
 - **Passengers.** Ride beside a teammate or on their roof. A passenger's weight counts, so leaning helps or hurts, and they can grab the wheel for a moment. Hard hits throw people off the roof.
+- **Footsteps** sound different on each surface, and jumps and landings can be heard.
 - **Animal rides.** On farm biomes, ride a goat, a cow or a pig. Each handles differently, and none handle well.
 
 The ride is the chaos and the carried item is the stake: a hard landing can drop it. If every car on the team is totalled, the run is over.
@@ -176,6 +178,8 @@ The game is team play: the team shares one quota and one fail state. Personal pa
 
 - Players can chip in to repair a teammate's car, which is the main social decision in the economy.
 - Players can hand scavenged parts and recovered mods to each other.
+- Players can say they are ready to set off, but the host never has to wait for them.
+- From camp, players can watch teammates who are still on the way. They go on hearing the camp.
 
 **Rivalry layer**
 
@@ -224,6 +228,8 @@ Example: a $200 crate delivered at 70% condition pays $140.
 The quota rises each mountain. Late in a run, cars are worn down and the quota is at its highest, so difficulty builds without extra design.
 
 ## Garage, checkpoints and the parts shed
+
+A Season or Endless run is saved on the host's computer at the garage, so the crew can carry on another day. The save is gone once the run is won or lost.
 
 Checkpoint camps allow only quick, expensive patch-ups; the base garage between mountains is where every real decision happens.
 

@@ -99,7 +99,7 @@ Last updated: 2026-12-24
 - [x] Animate the rest: cargo wobble, campfire, loaner parts (`RattleAnimator`, `CampfireAnimator`; compiles, sums tested, not run yet)
 - [ ] Check them in the gallery (Play, last row) and tune how much parts rattle
 - [x] Body panels are separate paint materials with default colours
-- [x] Paint shop (F12): 8 panels, 16 colours, saved and synced (compiles, not run yet)
+- [x] Paint shop (**Paint and clothes** in the menu): 8 panels, 16 colours, saved and synced (compiles, not run yet)
 - [ ] Try the paint shop alone and online: colours show at once, come back after a restart, and reach a client who joins later
 - [x] Rust and other paint finishes: polished, matte, metallic, chrome and rusty (compiles, packing and rust pattern tested, not run yet)
 - [ ] Look at each finish on every panel, on a loaner and in a Linux build: does the rust show, and does chrome have anything to reflect?
@@ -121,7 +121,11 @@ Last updated: 2026-12-24
 - [ ] Emote as a passenger in every body and on a roof, as host and client: arms through the roof or door, the other hand and the feet staying put, and grabbing the wheel stopping it
 - [ ] Meet a quota on foot, with a client: does each player paid celebrate once, seen on every machine, when they close the payout, or the last page after the replay?
 - [ ] Check that controls saved before there were emotes still load, and that Emote is left unbound if its key was already in use
-- [x] Player customisation: skin, headgear and clothes, on the second tab of F12 (`PlayerLook`; compiles, packing tested, not run yet)
+- [x] On-foot animation: jumping, landing, carrying, turning, picking up, putting down and getting up (`WalkerMotion`, `WalkerPoser`, `HandOver`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Press Play in the model gallery and look at its last row. Then as host and client with `Tools/lag.sh on`: jump with each load, pick up, put down, stow, unload, be knocked over while carrying, and get up on a slope
+- [ ] Look at the same on ice, on a moving car's roof, on the rope, and getting on and off rides. A client on a car roof is the likeliest place for twitching
+- [ ] Join while someone is carrying something: they should simply hold it, with no picking up shown. In first person, look down while running and picking up
+- [x] Player customisation: skin, headgear and clothes, on the paint shop's second tab (`PlayerLook`; compiles, packing tested, not run yet)
 - [ ] Rebuild the test scenes and try it: one hat at a time, on foot and at the wheel, after a restart, and for a client who joins later
 - [x] Show the fitted mods on the car (not seen in Unity yet)
 - [x] Loaner bodies and stats on the car (`CarBody`, `BodyShape`; compiles, measurements tested, not run yet)
@@ -171,6 +175,16 @@ Last updated: 2026-12-24
 - [ ] Ride each animal, alone and as a client: steering, getting off, being thrown, and riding into a camp with cargo
 - [x] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs (`GroundPaint`, `GroundCover`; compiles, sums tested, not seen yet)
 - [ ] Check them at speed, in fog and in a Linux build, and the frame rate with all the ground cover
+- [x] Save a Season or Endless run at the garage, and Continue (`RunSave`, `RunSaveFile`, `NetworkRun.Save`; compiles, tested, not run yet)
+- [ ] Buy something, quit at the garage, and Continue: the same money, car, damage, mods and spares? Then quit half-way down a mountain, and Continue
+- [ ] Continue with a client who was already connected, and with one who joins after: does each get their own car, name, colour and mute? Then the warning before a save is replaced, by mouse and gamepad
+- [ ] Win or be fired, and check that Continue is gone. Play a mountain of the day, and check that the save is still there. Does the game hitch when it saves?
+- [x] A strip on the left with the camps, the storm, the crew and the distance to the next camp (`RouteStrip`, `RouteProgress`; compiles, tested, not run yet, placeholder sizes)
+- [ ] Look at the strip on the way down, also at 150% text size: is it right, readable, and clear of the dashboard and the net menu?
+- [x] A ready check at the garage, the start line and the camps. The host can always set off anyway (`ReadyCheck`; compiles, tested, not run yet)
+- [ ] Try it with two or more players, with one leaving and one joining late. The host must never have to wait
+- [x] Watching teammates from camp, with your ears staying in camp (`SpectateCamera`, `WatchRules`, `Ears`; compiles, tested, not run yet, placeholder distances)
+- [ ] Watch a car and a walker, and end it every way: moving, Escape, a menu, being shoved, them arriving or leaving, the next stage. Is the view right afterwards in first and third person, and do you hear camp voices meanwhile?
 - [x] Clear away knocked-off wheels, doors and mods, once they are old and nobody is near (`Leftovers`; compiles, tested, not run yet)
 - [x] Take fog and night away when the team is back at the waiting slope (`MountainWeather`; compiles, not run yet)
 - [ ] Check that fog, night and ice end at the waiting slope and come back on the mountain
@@ -221,6 +235,11 @@ Last updated: 2026-12-24
 - [ ] Try rumble on a real controller on Linux (Settings > Sound > Test heavy or light) and tune the strengths in `CarHaptics`
 - [ ] Steam Input rumble backend, used when running under Steam (Steam Deck)
 - [x] Rebindable controls and a controls screen (F11): Input System actions per player, interactive rebinding with swap on conflict, required actions that block saving, saved to `Controls.json` (written, compiles, logic tests pass, not run in Unity yet)
+- [x] Controls: mouse buttons, Jump of its own, look back, hold or toggle for sprint, prompts for the last device used, and Throw and Ping ready to be used (`ControlLayout`, `InputState`, `DeviceWatch`; compiles, tested, not run yet)
+- [ ] Start with a `Controls.json` from an older version: do old rebinds still work, and does the Controls screen say what was left unbound?
+- [ ] Bind each mouse button without pressing a menu button under it. A click that closes a screen, skips a replay or returns to the window must do nothing else
+- [ ] Look back in every view: behind and inside the car, on foot, on slopes and among trees. Try each way of sprinting with stopping, falling, sitting down and menus. Do prompts follow the device you use?
+- [ ] Get in while holding sprint on a gamepad (it is the horn's button): no honk until you press it again
 - [ ] Try rebinding in both scenes, and check that saved rebinds come back after a restart (E)
 - [ ] Test on Wayland and X11, and on AMD and NVIDIA drivers
 - [ ] Steam integration with Linux support (lobbies, invites)
@@ -238,6 +257,8 @@ Last updated: 2026-12-24
 - [ ] Check the mix with four cars and people talking: do engines make way for voices, on the CB and nearby, and come back? Does the game stutter in its first seconds, while the sounds are made?
 - [x] A horn, which a hard crash can jam (`CarHorn`, `HornJam`; compiles, tested, not run yet, placeholder numbers)
 - [ ] Try the horn on every body and from a client, get it stuck, and thump it free. Check that it is unbound for anyone who already used its key
+- [x] Footsteps on each surface, jumps and landings (`FootSounds`, `FootWatch`, `FootNoise`; compiles, tested, not run yet, placeholder levels). Nobody has heard them
+- [ ] Listen to steps on every surface, with and without a load, and to landings. Are there none while standing still, under lag or on a car roof, and do voices stay clear?
 - [x] Picture quality presets: Low, Medium, High and Steam Deck (`QualityRules`, `GraphicsQuality`; compiles, rules tested, not run yet, placeholder numbers)
 - [ ] Look at each preset in a Linux build: shadows still drawn, trees not popping up in clear weather, the same view in fog on all of them, and the frame rate on a Steam Deck
 - [ ] Check that playing in the editor with a lower preset leaves the files in `Assets/Settings` as they were
@@ -260,12 +281,6 @@ Last updated: 2026-12-24
 
 From a review of what the game is missing (2026-12-24). Reasons and details are left out here.
 
-- [ ] On-foot animation: jump, landing, straining under weight, strafing, turning on the spot, picking up and putting down, getting up
-- [ ] Controls: bindable mouse buttons, jump apart from the handbrake, sprint off Right Alt (with Enter it is Alt+Enter), the paint shop off F12 (Steam's screenshot key), hold or toggle for sprint, look back, prompts for the last device used
-- [ ] Save a Season at the garage, so that the host quitting doesn't lose it
-- [ ] A strip with the camps, the storm and the crew on it, and the distance to the next camp
-- [ ] While waiting in camp: a ready check, and watching teammates
-- [ ] Footsteps, and jump and landing sounds
 - [ ] Throwing, rotating and dropping cargo, and "No room here" when it can't be put down
 - [ ] Markers for good lines and routes to avoid, as in the spec, and "Need a tow". Then a wheel of short phrases
 - [ ] Push and right cars by hand, and climb ledges
@@ -292,6 +307,6 @@ From a review of what the game is missing (2026-12-24). Reasons and details are 
 - [ ] Whether getting unstuck should cost money or time (free for now, once every 30 seconds)
 - [ ] Whether there should be health, reviving or downed teammates. It goes with dying again on foot
 - [ ] Whether anything unlocks between runs. It goes with whether paint and clothes are free
-- [ ] Whether a saved Season may be loaded again and again, or is gone once loaded (nothing is saved yet)
+- [ ] Whether a saved run may be loaded as often as you like. It can now: quitting half-way down a mountain and continuing starts that mountain again from the garage, with what you had there
 - [ ] The placeholder prices and quotas in `EconomyConfig` and `GarageConfig`
 - [ ] The other open questions listed at the end of DesignSpec.md
