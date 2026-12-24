@@ -22,6 +22,8 @@ namespace Downhill.Rules.Run
             /// <summary>Which start of the game they last came from. See JoinRequest.launch.</summary>
             public string launch;
             public string name;
+            /// <summary>What they asked to be called, which someone else may have had already.</summary>
+            public string asked;
             public int color;
             public bool taken;
             public ulong client;
@@ -76,11 +78,59 @@ namespace Downhill.Rules.Run
             }
             var seat = seats[id];
             seat.color = PickColor(seat);
-            seat.name = PlayerNames.Pick(name, id, seats.Where(s => s != seat).Select(s => s.name));
+            seat.asked = name;
+            PickName(id);
             seat.launch = launch;
             seat.taken = true;
             seat.client = client;
             return id;
+        }
+
+        void PickName(int id) => seats[id].name = PlayerNames.Pick(seats[id].asked, id, seats.Where(s => s != seats[id]).Select(s => s.name));
+
+        /// <summary>
+        /// Everyone's seat, for a saved run. The tokens in it mustn't go anywhere else. Seats of those who aren't in the
+        /// run are left empty, so that the others keep their ids.
+        /// </summary>
+        public List<SavedSeat> Save(System.Func<int, bool> inRun) =>
+            seats.Select((s, id) => inRun(id) ? new SavedSeat { token = s.token, name = s.name, color = s.color } : new SavedSeat()).ToList();
+
+        /// <summary>
+        /// Goes on with a saved run: everyone in it has the id they had then. Those of them who are here now are known by
+        /// their tokens, and get their colour back. Everyone else here comes after them, so ids change for anyone here.
+        /// </summary>
+        public void Restore(IReadOnlyList<SavedSeat> saved)
+        {
+            var removed = banned.Select(id => seats[id]).ToList();
+            var here = seats.Where(s => s.taken).ToList();
+            var kept = seats.Where(s => s.taken || removed.Contains(s)).ToList();
+            seats.Clear();
+            for (int id = 0; id < saved.Count; id++)
+            {
+                bool empty = saved[id].token.Length == 0;
+                seats.Add(new Seat { token = empty ? null : saved[id].token, name = empty ? PlayerNames.Default(id) : saved[id].name, color = saved[id].color });
+            }
+
+            foreach (var seat in kept)
+            {
+                seat.taken = false; // until it is their turn to pick a colour
+                int id = seats.FindIndex(s => s.token == seat.token);
+                seat.color = id == Nobody ? Nobody : seats[id].color;
+                seat.name = "";
+                if (id == Nobody) seats.Add(seat);
+                else seats[id] = seat;
+            }
+            // In order of id, so those who are back come before anyone new.
+            for (int id = 0; id < seats.Count; id++)
+            {
+                if (!kept.Contains(seats[id])) continue;
+                PickName(id);
+                if (!here.Contains(seats[id])) continue;
+                seats[id].color = PickColor(seats[id]);
+                seats[id].taken = true;
+            }
+            banned.Clear();
+            foreach (var seat in removed) banned.Add(seats.IndexOf(seat));
         }
 
         /// <summary>Their own if nobody here has it, or else one that nobody here has, and best of all nobody who may come back.</summary>

@@ -41,6 +41,15 @@ namespace Downhill.Radio
         /// </summary>
         public float Gain(int player) => player < 0 ? (muted.Count > 0 ? 0f : 1f) : IsMuted(player) ? 0f : Volume(player);
 
+        /// <summary>Player ids have changed, by old id. Whoever isn't in here is forgotten, as their old id may be someone else's now.</summary>
+        public void Renumber(IReadOnlyDictionary<int, int> now)
+        {
+            var (oldVolumes, oldMuted) = (new Dictionary<int, float>(volumes), new List<int>(muted));
+            Clear();
+            foreach (var pair in oldVolumes) if (now.TryGetValue(pair.Key, out int id)) volumes[id] = pair.Value;
+            foreach (int old in oldMuted) if (now.TryGetValue(old, out int id)) muted.Add(id);
+        }
+
         public void Clear()
         {
             volumes.Clear();
