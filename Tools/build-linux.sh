@@ -21,10 +21,13 @@ set +e
 code=$?
 set -e
 
-grep -E "Linux build|error CS|No valid Unity Editor license" "$LOG" || true
+grep -E "Linux build|error CS|No valid Unity Editor license|another Unity instance" "$LOG" || true
 if [[ $code -eq 0 ]]; then
   echo "Done: $(ls "$ROOT"/Builds/Linux/*.x86_64)"
 else
   echo "Build failed (exit $code). See $LOG"
+  if grep -q "another Unity instance" "$LOG" 2>/dev/null; then
+    echo "The project is open in the editor. Close it, or build from there with Downhill > Build Linux Player."
+  fi
 fi
 exit $code

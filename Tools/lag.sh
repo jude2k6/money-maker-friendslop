@@ -15,6 +15,7 @@ cmd="${1:-status}"
 DELAY="${2:-60}"; JITTER="${3:-10}"; LOSS="${4:-1}"; PORT="${5:-7777}"
 DEV=lo
 
+PATH="$PATH:/usr/sbin:/sbin" # where Debian keeps tc, and not on a normal user's PATH
 command -v tc >/dev/null || { echo "tc not found. Install iproute2 (e.g. sudo apt install iproute2)."; exit 2; }
 
 off() { sudo tc qdisc del dev "$DEV" root 2>/dev/null || true; }
