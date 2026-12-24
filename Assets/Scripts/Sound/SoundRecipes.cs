@@ -22,6 +22,7 @@ namespace Downhill.Sound
         Starter, Stall, Backfire, HornDies,
         Knock, CrashLight, CrashHeavy, Glass, PanelBang, WheelOff, RopeSnap,
         StepDirt, StepGrass, StepScree, StepIce, StepHard, JumpScuff, LandThud,
+        Ping, Phrase,
     }
 
     /// <summary>What cargo sounds as if it is made of.</summary>
@@ -103,6 +104,8 @@ namespace Downhill.Sound
                 case SoundId.StepHard: return Hit(0.14f, 210, 0.014f, 0.2f, 2, 320, 800, 0.012f, 65);
                 case SoundId.JumpScuff: return Brush(0.18f, 300, 1500, 0.2f, 66);
                 case SoundId.LandThud: return Hit(0.32f, 62, 0.05f, 0.3f, 3, 200, 600, 0.01f, 67);
+                case SoundId.Ping: return Blip((880, 0f), (1320, 0.07f));
+                case SoundId.Phrase: return Blip((660, 0f), (660, 0.09f), (880, 0.16f));
                 default: throw new ArgumentOutOfRangeException(nameof(id), id, "There is no recipe for it.");
             }
         }
@@ -337,6 +340,20 @@ namespace Downhill.Sound
             var sound = new float[Rate * 2];
             Synth.Scatter(sound, Rate, bits, lowest, highest, shortest, longest, 1f, seed, loop: true);
             Synth.Scatter(sound, Rate, bits / 2, lowest, highest, shortest * 0.5f, longest * 0.5f, 0.6f, seed + 200, loop: true);
+            return sound;
+        }
+
+        // ---------- For the player's own ears ----------
+
+        /// <summary>Short soft notes, as on a glass, each with the second it starts at.</summary>
+        static float[] Blip(params (double pitch, float at)[] notes)
+        {
+            var sound = new float[(int)(Rate * (notes[notes.Length - 1].at + 0.35f))];
+            foreach (var (pitch, at) in notes)
+            {
+                Synth.Ring(sound, Rate, (int)(at * Rate), pitch, 0.06f, 1f, loop: false);
+                Synth.Ring(sound, Rate, (int)(at * Rate), pitch * 2.76, 0.02f, 0.25f, loop: false);
+            }
             return sound;
         }
 

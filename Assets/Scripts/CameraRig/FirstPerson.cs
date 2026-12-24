@@ -17,6 +17,7 @@ namespace Downhill.CameraRig
         static float usualNear;
         static int toggled = -1;
         static bool mouseHeld;
+        static int pointedFrame = -10;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -24,7 +25,11 @@ namespace Downhill.CameraRig
             headless = null;
             lensOn = mouseHeld = false;
             toggled = -1;
+            pointedFrame = -10;
         }
+
+        /// <summary>Call every frame that the mouse and stick point at something on the screen instead of looking round.</summary>
+        public static void TakeLook() => pointedFrame = Time.frameCount;
 
         /// <summary>Reads the button, and says whether the player wants this view. Call from Update.</summary>
         public static bool Wanted()
@@ -63,6 +68,7 @@ namespace Downhill.CameraRig
         /// </summary>
         public static void Adjust(ref OnFootControls look)
         {
+            if (Time.frameCount - pointedFrame <= 1) look.lookX = look.lookY = look.stickX = look.stickY = 0f;
             float mouse = GameSettings.MouseSensitivity, stick = GameSettings.StickSensitivity;
             look.lookX *= mouse;
             look.lookY *= GameSettings.InvertMouseY ? -mouse : mouse;

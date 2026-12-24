@@ -43,7 +43,11 @@ namespace Downhill.Networking
                 moved[before] = now.players[i];
                 any |= before != now.players[i];
             }
-            if (any) VoiceMix.Session.Renumber(moved);
+            if (any)
+            {
+                VoiceMix.Session.Renumber(moved);
+                Chat.Clear(); // or someone else would seem to have said it
+            }
             knownIds.Clear();
             for (int i = 0; i < now.clients.Length; i++) knownIds[now.clients[i]] = now.players[i];
         }

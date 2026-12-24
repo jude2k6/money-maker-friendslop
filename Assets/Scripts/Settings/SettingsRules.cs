@@ -3,6 +3,9 @@ using System.Globalization;
 
 namespace Downhill.Settings
 {
+    /// <summary>What this player gets of the crew's pings and quick chat. The numbers are saved, so they don't change.</summary>
+    public enum CalloutMode { On, NoSound, Off }
+
     /// <summary>
     /// What the player's settings may be, and the sums that go with them. Anything read from a file goes through
     /// here, as someone may have typed it. Placeholder numbers. Free of Unity, so tested.
@@ -43,6 +46,9 @@ namespace Downhill.Settings
 
         public static float RecentreDelay(float seconds) => RecentreDelays[Nearest(RecentreDelays, seconds, UsualRecentreDelay)];
         public static float TextScale(float scale) => TextScales[Nearest(TextScales, scale, 1f)];
+
+        /// <summary>For a saved number, which may be anything.</summary>
+        public static CalloutMode Callouts(int saved) => saved == (int)CalloutMode.NoSound || saved == (int)CalloutMode.Off ? (CalloutMode)saved : CalloutMode.On;
 
         /// <summary>Whether it is time for a view to swing back.</summary>
         /// <param name="sinceLook">Seconds since they last looked round.</param>

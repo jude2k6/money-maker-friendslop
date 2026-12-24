@@ -77,6 +77,7 @@ namespace Downhill.OnFoot
 
         void OnDestroy()
         {
+            wheel.Close(); // or it would count as open for good
             FirstPerson.ReleaseMouse();
             FirstPerson.Show(lens, null);
             if (chase == null) return;
@@ -150,7 +151,7 @@ namespace Downhill.OnFoot
         {
             var hands = walker.Hands;
             var button = DriverControls.Throw;
-            bool can = hands.CanThrow && !DriverControls.MenuOpen;
+            bool can = hands.CanThrow && !DriverControls.MenuOpen && !ChoiceWheel.AnyOpen; // a click may be meant for the wheel
             if (button.pressed && can)
             {
                 charge.Begin(hands.Held);
@@ -190,10 +191,10 @@ namespace Downhill.OnFoot
             if (walker.Hands.Held != null)
             {
                 wheel.Close();
-                if (s.emotePressed && walker.Hands.CanThrow) ask(new HandsAsk { what = HandsDo.Turn });
+                if (s.emotePressed && walker.Hands.CanThrow && !ChoiceWheel.AnyOpen) ask(new HandsAsk { what = HandsDo.Turn });
                 return;
             }
-            if (s.emotePressed) wheel.Open();
+            if (s.emotePressed && !ChoiceWheel.AnyOpen) wheel.Open();
             if (!wheel.IsOpen) return;
             wheel.Point(s.lookX, s.lookY, s.stickX, s.stickY);
             s.lookX = s.lookY = s.stickX = s.stickY = 0f;
@@ -202,20 +203,10 @@ namespace Downhill.OnFoot
             else if (!s.emoteHeld) perform(wheel.Pick(wheel.Choice));
         }
 
-        void DrawWheel(float scale)
+        void DrawWheel()
         {
-            var style = new GUIStyle(GUI.skin.box) { fontSize = Mathf.RoundToInt(22f * scale), alignment = TextAnchor.MiddleCenter };
-            var middle = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            var size = new Vector2(170f, 44f) * scale;
-            var choice = wheel.Choice;
-            for (int i = 0; i < EmoteRules.Choosable.Length; i++)
-            {
-                float a = i * 2f * Mathf.PI / EmoteRules.Choosable.Length;
-                var at = middle + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * (190f * scale);
-                var emote = EmoteRules.Choosable[i];
-                style.normal.textColor = InCar != null && !EmoteRules.CanSit(emote) ? Color.gray : emote == choice ? Color.yellow : Color.white;
-                GUI.Box(new Rect(at - size * 0.5f, size), emote == choice ? $"> {i + 1}  {emote} <" : $"{i + 1}  {emote}", style);
-            }
+            var names = Array.ConvertAll(EmoteRules.Choosable, e => e.ToString());
+            WheelView.Draw(names, Array.IndexOf(EmoteRules.Choosable, wheel.Choice), i => InCar != null && !EmoteRules.CanSit(EmoteRules.Choosable[i]));
         }
 
         /// <summary>Looks through their eyes, unless they are to be seen: tumbling, or showing off with an emote.</summary>
@@ -286,7 +277,7 @@ namespace Downhill.OnFoot
 
         void OnGUI()
         {
-            if (view != null && wheel.IsOpen) DrawWheel(MenuStyle.PromptScale);
+            if (view != null && wheel.IsOpen) DrawWheel();
             if (view == null || SpectateCamera.Watching) return;
             if (charge.Winding) { DrawCharge(MenuStyle.PromptScale); return; }
             if (walker.Hands.NoRoom) { MenuStyle.Prompt("No room here", PromptAt); return; }

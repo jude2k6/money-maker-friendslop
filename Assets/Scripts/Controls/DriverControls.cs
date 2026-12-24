@@ -214,7 +214,7 @@ namespace Downhill.Controls
         /// <summary>The throw / drop button, on foot or as a passenger. Never pressed while driving.</summary>
         public static ButtonState Throw { get; private set; }
 
-        /// <summary>The ping button. Nothing acts on it yet.</summary>
+        /// <summary>The ping button. PingControls acts on it.</summary>
         public static ButtonState Ping { get; private set; }
 
         /// <summary>The button that switches between first and third person.</summary>
@@ -250,6 +250,7 @@ namespace Downhill.Controls
         public static string ThrowHelp() => Help(ControlBindings.Driver.throwIt);
         /// <summary>What to press to emote, or with full arms to turn what they carry.</summary>
         public static string EmoteHelp() => Help(ControlBindings.Driver.emote);
+        public static string PingHelp() => Help(ControlBindings.Driver.ping);
 
         public static bool EscapePressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
@@ -291,6 +292,7 @@ namespace Downhill.Controls
         public static string HornHelp() => "";
         public static string ThrowHelp() => "";
         public static string EmoteHelp() => "";
+        public static string PingHelp() => "";
         public static bool MenuPressed => false;
         public static string MenuHelp() => "";
         public static bool ViewPressed => false;
