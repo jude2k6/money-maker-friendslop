@@ -12,7 +12,7 @@ namespace Downhill.Settings
         const string TagsPref = "TeammateTags", DailyPref = "DailyBest", ViewPref = "FirstPerson", FieldPref = "FirstPersonField";
         const string MousePref = "MouseSensitivity", StickPref = "StickSensitivity", MouseYPref = "InvertMouseY", StickYPref = "InvertStickY";
         const string ThirdFovPref = "ThirdPersonFov", RecentrePref = "RecentreDelay", SpeedFovPref = "FovWidensWithSpeed";
-        const string MphPref = "SpeedInMph", TextPref = "TextScale", RoutePref = "RouteStrip", SprintPref = "SprintMode";
+        const string MphPref = "SpeedInMph", TextPref = "TextScale", RoutePref = "RouteStrip", SprintPref = "SprintMode", CalloutsPref = "Callouts";
 
         /// <summary>For Check Everything: the settings that are numbers, whether they are saved as whole ones, and what is made of them.</summary>
         public static readonly (string key, bool whole, Func<float> used)[] Numbers =
@@ -20,6 +20,7 @@ namespace Downhill.Settings
             (MousePref, false, () => MouseSensitivity), (StickPref, false, () => StickSensitivity), (RecentrePref, false, () => RecentreDelay), (TextPref, false, () => TextScale),
             (ThirdFovPref, true, () => ThirdPersonFov), (FieldPref, true, () => FirstPersonField),
             (SprintPref, true, () => (int)SprintMode),
+            (CalloutsPref, true, () => (int)Callouts),
         };
 
         /// <summary>How fast the mouse looks round, times the usual.</summary>
@@ -122,6 +123,13 @@ namespace Downhill.Settings
         {
             get => PlayerPrefs.GetInt(RoutePref, 1) == 1;
             set => Put(RoutePref, value);
+        }
+
+        /// <summary>Whether this player sees and hears the crew's pings, and can place their own.</summary>
+        public static CalloutMode Callouts
+        {
+            get => SettingsRules.Callouts(PlayerPrefs.GetInt(CalloutsPref, 0));
+            set => Put(CalloutsPref, (int)SettingsRules.Callouts((int)value));
         }
 
         /// <summary>See through their own eyes, rather than from behind.</summary>

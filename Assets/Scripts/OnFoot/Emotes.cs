@@ -114,61 +114,24 @@ namespace Downhill.OnFoot
     /// Picking an emote: hold the button, point the mouse or right stick at one, and let go. Without pointing it is
     /// the same one as last time.
     /// </summary>
-    public sealed class EmoteWheel
+    public sealed class EmoteWheel : ChoiceWheel
     {
-        const float Reach = 120f, DeadZone = 30f; // mouse pixels
-
-        static EmoteWheel latest; // for Dismiss
-
-        public bool IsOpen { get; private set; }
-
-        /// <summary>Closes the wheel opened last, without picking. False if it wasn't open.</summary>
-        public static bool Dismiss()
-        {
-            bool was = latest != null && latest.IsOpen;
-            latest?.Close();
-            latest = null;
-            return was;
-        }
         Emote last = EmoteRules.Choosable[0];
-        float x, y;
-
-        public void Open()
-        {
-            IsOpen = true;
-            latest = this;
-            x = y = 0f;
-        }
-
-        public void Close() => IsOpen = false;
-
-        /// <summary>Mouse movement in pixels, and the stick from -1 to 1. Up is positive for both.</summary>
-        public void Point(float mouseX, float mouseY, float stickX, float stickY)
-        {
-            x += mouseX;
-            y += mouseY;
-            // Pushing the stick says where outright, and letting it spring back keeps that.
-            if (stickX * stickX + stickY * stickY > 0.25f) { x = stickX * Reach; y = stickY * Reach; }
-            float length = (float)Math.Sqrt(x * x + y * y);
-            if (length > Reach) { x *= Reach / length; y *= Reach / length; }
-        }
 
         /// <summary>What letting go would do.</summary>
         public Emote Choice
         {
             get
             {
-                if (x * x + y * y < DeadZone * DeadZone) return last;
-                int count = EmoteRules.Choosable.Length;
-                double turn = Math.Atan2(x, y) / (2 * Math.PI); // clockwise from the top
-                return EmoteRules.Choosable[((int)Math.Round(turn * count) + count) % count];
+                int at = Pointed(EmoteRules.Choosable.Length);
+                return at < 0 ? last : EmoteRules.Choosable[at];
             }
         }
 
         /// <summary>Closes, having picked this one.</summary>
         public Emote Pick(Emote emote)
         {
-            IsOpen = false;
+            Close();
             return last = emote;
         }
     }

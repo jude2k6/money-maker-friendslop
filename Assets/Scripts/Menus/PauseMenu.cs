@@ -112,8 +112,7 @@ namespace Downhill.Menus
                 RunPanel.Close();
                 return true;
             }
-            // The wheel of a walker who has since got into a car is gone, open or not.
-            if (FindAnyObjectByType<LocalWalkerInput>() != null && EmoteWheel.Dismiss()) return true;
+            if (ChoiceWheel.Dismiss()) return true;
             if (escape && typing && !InGame)
             {
                 stopTyping = true;

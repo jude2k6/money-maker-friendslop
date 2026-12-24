@@ -29,6 +29,25 @@ namespace Downhill.Menus
         readonly List<(NetworkCar car, int player)> others = new List<(NetworkCar, int)>();
         GUIStyle style;
 
+        static readonly List<Rect> shown = new List<Rect>();
+        static int shownFrame = -10;
+        /// <summary>Where the tags are on the screen just now, in MenuStyle's units, for others to stay clear of.</summary>
+        public static IReadOnlyList<Rect> Shown
+        {
+            get
+            {
+                if (Time.frameCount - shownFrame > 1) shown.Clear();
+                return shown;
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            shown.Clear();
+            shownFrame = -10; // frames are counted from 0 again
+        }
+
         void OnGUI()
         {
             if (Event.current.type != EventType.Repaint || run == null || !run.IsSpawned) return;
@@ -41,7 +60,11 @@ namespace Downhill.Menus
             float scale = MenuStyle.Scale;
             Gather(cam, Screen.width / scale, Screen.height / scale);
 
-            GUI.depth = 1; // behind every menu and prompt
+            shownFrame = Time.frameCount;
+            shown.Clear();
+            foreach (var tag in tags) shown.Add(tag.at);
+
+            GUI.depth = 2; // behind every menu and prompt, and before PingMarkers, which keeps clear of them
             var before = GUI.matrix;
             var tint = GUI.color;
             var text = GUI.contentColor;

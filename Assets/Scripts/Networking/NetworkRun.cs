@@ -99,6 +99,7 @@ namespace Downhill.Networking
             gameObject.AddComponent<SpectateCamera>().run = this;
             StartSalvage();
             StartCrew();
+            StartPings();
             if (IsServer) StartSave();
             if (IsServer) return;
             sync.OnValueChanged += OnSync;
@@ -110,6 +111,7 @@ namespace Downhill.Networking
         {
             StopSalvage();
             StopCrew();
+            StopPings();
             sync.OnValueChanged -= OnSync;
             stageClock.OnValueChanged -= OnClock;
             foreach (var its in cars.Values) its.Forget();
@@ -194,6 +196,7 @@ namespace Downhill.Networking
             cars.Clear();
             yetToCelebrate.Clear();
             unstuckAt.Clear(); // going on with a saved run can give someone else the same id
+            pingBoard.Clear(); // for the same reason
             report.Value = new ReportSync(); // the last run's
             Check();
         }
@@ -381,6 +384,7 @@ namespace Downhill.Networking
         {
             FileReport();
             FollowReady(); // along with the run, or another run's answers would show for a moment
+            FollowPings();
             var now = new RunSync();
             if (Run != null) now.run = RunCodec.Write(Run);
             now.clients = NetworkManager.ConnectedClientsIds.Where(c => Roster.PlayerOf(c) != PlayerRoster.Nobody).ToArray();
