@@ -46,11 +46,11 @@ The game is host-authoritative. The host simulates every car, including both end
 | Get out of the car, or into one when close to it. On foot, also handle cargo and parts, ride things and hold a rope | B |
 | Garage, cargo board and crew screens | View (Select) |
 | On foot | Left stick walks, click it to sprint, right stick looks round, A jumps |
-| Emote on foot | Hold D-pad up, point with the right stick, let go |
+| Emote on foot. With full arms, turn what you carry | Hold D-pad up, point with the right stick, let go. With full arms, press it |
 | Horn | Click the left stick |
 | Look back (hold) | Click the right stick |
-| Throw or drop, on foot (does nothing yet) | RB |
-| Ping (does nothing yet) | D-pad right |
+| Throw or drop what you carry, on foot | RB: hold to throw, tap to drop |
+| Ping (hold for more, and quick chat) | D-pad right |
 | First or third person | D-pad down |
 | Look round while driving | Right stick |
 | As a passenger | Lean with the left stick, A to grab the wheel that way, B to get off |
@@ -77,16 +77,22 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 | Get out or in, handle cargo and parts, ride things, hold a rope | F | Enter |
 | Garage, cargo board and crew screens | Tab | Tab |
 | On foot | WASD, hold Left Shift to sprint, Space jumps, mouse looks round | Arrow keys, hold ] to sprint, Right Ctrl jumps, mouse looks round |
-| Emote on foot | Hold G, point with the mouse and let go, or press 1-5 | Hold , (comma) and do the same |
+| Emote on foot. With full arms, turn what you carry | Hold G, point with the mouse and let go, or press 1-5. With full arms, press G | , (comma), the same way |
 | Horn | H | ; |
 | Look back (hold) | X | L |
-| Throw or drop, on foot (does nothing yet) | Q or left click | M |
-| Ping (does nothing yet) | Z or middle click | P |
+| Throw or drop what you carry, on foot | Q or left click: hold to throw, tap to drop | M |
+| Ping (hold for more, and quick chat) | Z or middle click | P |
 | First or third person | C | ' (quote) |
 | Look round while driving | Mouse | Mouse |
 | As a passenger | A/D to lean, Space to grab the wheel that way, F to get off | Left/right to lean, Right Ctrl to grab the wheel, Enter to get off |
 
 **On foot:** the camera swings back behind you if you don't look round for 3 seconds, which can be changed or switched off in **Settings**. Sprinting has its own button and no limit. Heavy cargo makes everything harder: you walk, sprint, turn and steer in the air more slowly, jump lower and lose your balance sooner. A knock that isn't hard enough to knock you over makes you stumble. You step over ledges of up to 35 cm, and slide about on ice. On a gamepad, one click lasts until you stop. **Settings > View** can make the sprint button hold or toggle on both. Walking uses the driving keys, so rebinding those changes both. Jumping has a binding of its own. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can drive any car that nobody is driving. The owner can take theirs back once it is slower than 18 km/h, which puts the borrower out.
+
+**Throwing and turning:** with something in your arms, hold the throw button to wind up and let go to throw it where you look. A tap drops it. Heavy things hardly fly. The emote button turns the item, which also helps it fit. If there is no room, you keep it. A throw can break china, and the Use button is the gentle way to put things down. In camp an item pays once someone holds it there.
+
+**Pushing, righting and climbing:** there is no button for pushing: walk into a car with empty hands and keep going. A parked car rolls only while it is pushed. Two people walking into the roof of a car on its side put it back on its wheels, and one can only rock it. A car on its roof needs its driver's Flip button. Jump at a rock, a crate or a car up to 1.1 m high to climb it.
+
+**Pings and quick chat:** press the ping button to mark what is in the middle of your view for everyone on the mountain. Hold it to choose between good line, avoid, need a tow and quick chat, which has six phrases: point and press again, or use the number keys. Muting a player hides theirs too. **Settings > View** can silence them or switch them off.
 
 **First person:** the view button switches between seeing from behind and through your own eyes, in a car, on a roof, on foot or riding. The game remembers it. It shows you from outside while you emote or tumble. While driving, look round with the mouse or right stick. The view goes back to straight ahead 3 seconds after you stop looking round, as in third person. The field of view is in **Settings**.
 
@@ -112,7 +118,9 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 
 **Winch:** with the winch fitted and no car in reach, the tow button throws a hook at a tree, a boulder or the ground ahead and reels you in. Press it again to let go.
 
-**Settings:** in the menu, the net menu and the run's screens. **Sound** has volumes, the microphone and rumble. **Display** has the window, resolution (undone after 15 seconds unless you keep it), vsync, frame cap, text size and picture quality (Low, Medium, High or Steam Deck). **View** has the camera, fields of view, mouse and stick speed and inverting, the sprint button, the route strip, when the view swings back, km/h or mph, and names over teammates.
+**Settings:** in the menu, the net menu and the run's screens. **Sound** has volumes, the microphone and rumble. **Display** has the window, resolution (undone after 15 seconds unless you keep it), vsync, frame cap, text size and picture quality (Low, Medium, High or Steam Deck). **View** has the camera, fields of view, mouse and stick speed and inverting, the sprint button, the route strip, when the view swings back, km/h or mph, and names over teammates, pings and hints.
+
+**Hints** at the top right explain things the first time they matter. **Career totals** in the menu add up your mountains, pay, deliveries and wrecks on this computer. They unlock nothing.
 
 **Saving a run:** a Season or Endless run is saved on the host's computer at the garage, after everything that changes there. To go on with it, host again and pick **Continue** under **Your saved run**. Whoever was in the crew gets their money, car and parts back when they join, and nobody has to wait for them. If the host quits on a mountain, it starts again from the last garage. Starting another Season or Endless replaces the save, after asking. The mountain of the day isn't saved.
 
@@ -161,11 +169,11 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 - `Replay/`: the best crash of a run, shown at the end beside the awards. `CrashRecorder` on the host keeps the last few seconds of every car and scores crashes, `NetworkCrashReplay` sends everyone the winner, and `CrashTheatre` plays it on a copy of the ground, with copies of the cars. Points and lengths are in `ReplayConfig`.
 - `Sound/`: every car, crash and cargo sound, made in code. `SoundRecipes` makes them and `SoundStage` mixes them. `CarSound` says what a car sounds like, and `CarHorn` is its horn.
 - `Settings/`: everything a player can choose, saved on this machine. `GameSettings` is the one place to read a choice from, and `SettingsRules` says what each may be.
-- `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
+- `CarLights`: headlights and tail lights on one switch, and brake and reversing lamps that follow the pedals (`LampRules`). The host decides and everyone sees it.
 - `Radio/`: the CB, and voices on foot (`VoiceRules`, `ProximityVoice.cs`). In a car, hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In the solo scenes the button only clicks. To test your microphone alone, turn on **Hear myself** in **Settings > Sound**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down. With open mic on, the microphone stays open and anything loud enough goes to the host, which passes it only to those close enough to hear.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
 - `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage, the build, lights, CB voice and the tow rope back to clients and tints each player's car a different colour.
-- `Controls/`: driving input. `DriverProfile` builds the Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu, Emote, Horn, with a required flag next to each). `ControlBindings` holds the player's profile and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
+- `Controls/`: driving input. `DriverProfile` builds the Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu, Emote, Horn, View, Jump, LookBack, Throw and Ping, with a required flag next to each). `ControlBindings` holds the player's profile and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
 - `NetSession`: Host, Join, Rejoin and Leave, names and addresses, why a connection ended, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>`, `-port <n>` and `-player <n>` command-line flags. The last makes a second copy on one machine a player of its own. New players can join at any time.
 - Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.
 

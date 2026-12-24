@@ -6,16 +6,23 @@ Last updated: 2026-12-24
 
 ## Now: first runs in Unity
 
-- [ ] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Both again after pulling, as old prefabs and an old catalogue lack the newest parts
-- [ ] Then run **Downhill > Check Everything**, and fix or report what it lists (`Logs/check-everything.txt`)
-- [ ] Then run **Downhill > Check In Play Mode** and leave it alone for a few minutes (`Logs/check-play.txt`)
+In this order. Each step is the ground for the next, and the details are in the sections below. None of the three rounds of extras has been run yet.
+
+1. [ ] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Both again after pulling, as old prefabs and an old catalogue lack the newest parts
+2. [ ] Run **Downhill > Check Everything**, and fix or report what it lists (`Logs/check-everything.txt`)
+3. [ ] Run **Downhill > Check In Play Mode** and leave it alone for a few minutes (`Logs/check-play.txt`)
+4. [ ] Look, before playing: nothing pink, see-through glass, paint colours, lamps, headlight and campfire brightness (E), and the dashboard, prompts and hints at 100% and 150% text size
+5. [ ] Alone in TowTest: drive, brake and reverse, handbrake on the slope, flip, look round, first person, menus and settings, then the horn and the other sounds
+6. [ ] Alone in TowTest on foot: walk, jump, carry, turn, throw and drop, push the car, climb onto it, get in and out
+7. [ ] Host NetTest alone, with **Run**: a mountain from garage to payout, with the route strip, a camp, getting unstuck, and save and Continue at the garage
+8. [ ] Build for Linux with `Tools/build-linux.sh`, launch it, and check the mountain, glass, fog and sounds there
+9. [ ] Host and one client with `Tools/run-local-pair.sh`: driving, towing, cargo and damage in sync, then throwing, pushing, righting and climbing as seen from the other side, pings and quick chat, ready check, watching, lamps, and leaving and rejoining
+10. [ ] The same with `Tools/lag.sh on 60`, then with a friend and real microphones
+
+- [ ] Commit what Unity made on first open: `.meta` files, scenes, prefabs, `Assets/Settings` and the package lock file
 - [x] Both checks, which change nothing (`Editor/Checks`; compiles, their rules tested, not run yet). They partly cover the items marked (E) for Check Everything and (P) for Check In Play Mode. Each still needs a person for the rest
 - [x] Activate the Unity license and open the project (2026-12-23)
-- [ ] Commit what Unity made on first open: `.meta` files, scenes, prefabs, `Assets/Settings` and the package lock file
 - [x] Move from the deprecated built-in pipeline to URP, in linear colour (`RenderPipelineSetup`; compiles, not seen in Unity yet)
-- [ ] Check the URP look: nothing pink, see-through glass, paint colours, lamps, headlight and campfire brightness (E)
-- [ ] Press Play in both TowTest and NetTest
-- [ ] Run `Tools/build-linux.sh` and launch the build on Linux
 - [x] Commit the work so far
 
 ## Towing prototype (milestone 1)
@@ -225,6 +232,24 @@ Last updated: 2026-12-24
 - [ ] Leave and rejoin at the garage and mid-stage: same money, car, damage, name and colour? Does a late joiner see everyone's? Then a kick, the host quitting, a wrong address and an old build: is each box right?
 - [x] The host lets go of the controls of a player who drops out (`InputWatch`, `NetworkWalker`; compiles, tested, not run yet)
 - [ ] Pull a client's network cable at full throttle, and while walking: do they coast and stop? With `Tools/lag.sh on`, a held key must never cut out, and each press of jump, flip or tow must work exactly once
+- [x] Throwing, dropping and turning what you carry, and "No room here" when it can't be put down (`ThrowMath`, `WalkerHands`, `WorldCargo.TryLetFly`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Throw, drop and turn each item, uphill, at walls, and beside and onto cars, as host and as a client with lag. Does it go where you look, does a client see it jump on release, and does a turned item stow, unload and reach a late joiner the right way round? (P)
+- [ ] Throw as the stage ends, as a new run replaces this one, and pull a client's cable while they wind up. Nothing may be lost, doubled or paid twice, with the china and the pig too
+- [ ] Hold a throw and open a menu, a wheel or the talk button, get in a car, and be knocked over: never a throw nobody asked for, nor the lights switched by it
+- [x] Pushing a car by hand and righting one that lies on its side (`CarPush`, `PushMath`, `Righting`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Push parked, driven, towed and loaded cars, alone and together, on slopes and ice: does it help without launching or creeping, and does a parked car stay where it is left? (P)
+- [ ] Right a car with two people: empty, loaded, strapped, on a rope, with someone inside, and with someone standing where it comes down. Nobody may be crushed or stuck, and no crash or stunt counted
+- [x] Climbing ledges up to 1.1 m by jumping at them (`MantleMath`, `PlayerWalker.FindLedge`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Climb rocks, crates, cars and a car's roof, with and without cargo, under a roof, beside a wall and in a ravine. Then be hit, get unstuck, get in a car or leave half-way up. Does everyone see a climb, not a jump? (P)
+- [x] Pings: look here, good line, avoid and need a tow, and six short phrases behind the same button (`PingRules`, `PingWheel`, `QuickChat`, `PingMarkers`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Ping on foot, driving and as a passenger, in both views: does it land where you look, follow a car, stay readable in fog and at 150% text, and go at the end of the stage, on leaving and on Continue? Can a late joiner see it?
+- [ ] Use both wheels by mouse, stick and number keys. Muting someone must hide their pings and phrases, and the sounds must stay under voices
+- [x] Hints the first time something matters, with throwing, pings and righting a car among them (`HintRules`, `Hints`; compiles, tested, not run yet, placeholder times)
+- [ ] Play as a new player: does each hint come when it helps, once, with your own keys, and clear of prompts and markers at 150% text and on a 4:3 screen? Settings can show them all again
+- [x] Brake and reversing lamps (`LampRules`, `CarLights`; compiles, tested, not run yet)
+- [ ] Look at them by day and night on all four bodies and each wheelbase, the hearse above all, on a client and for a late joiner (P)
+- [x] Career totals in the menu, kept on each player's machine (`Career`, `CareerFile`, `CareerKeeper`; compiles, tested, not run yet). They unlock nothing
+- [ ] Finish a mountain as host and as client, and look at the totals. They must count it once, also after Continue and for the mountain of the day played twice, and be there after a restart
 - [ ] Later: save crash clips as video with the voices in them. Everyone recorded has to agree to it first
 - [ ] Later: narrower stages with choke points. Decide after a playtest with four cars, then with two cars of two
 
@@ -235,7 +260,7 @@ Last updated: 2026-12-24
 - [ ] Try rumble on a real controller on Linux (Settings > Sound > Test heavy or light) and tune the strengths in `CarHaptics`
 - [ ] Steam Input rumble backend, used when running under Steam (Steam Deck)
 - [x] Rebindable controls and a controls screen (F11): Input System actions per player, interactive rebinding with swap on conflict, required actions that block saving, saved to `Controls.json` (written, compiles, logic tests pass, not run in Unity yet)
-- [x] Controls: mouse buttons, Jump of its own, look back, hold or toggle for sprint, prompts for the last device used, and Throw and Ping ready to be used (`ControlLayout`, `InputState`, `DeviceWatch`; compiles, tested, not run yet)
+- [x] Controls: mouse buttons, Jump of its own, look back, hold or toggle for sprint, prompts for the last device used, and Throw and Ping (`ControlLayout`, `InputState`, `DeviceWatch`; compiles, tested, not run yet)
 - [ ] Start with a `Controls.json` from an older version: do old rebinds still work, and does the Controls screen say what was left unbound?
 - [ ] Bind each mouse button without pressing a menu button under it. A click that closes a screen, skips a replay or returns to the window must do nothing else
 - [ ] Look back in every view: behind and inside the car, on foot, on slopes and among trees. Try each way of sprinting with stopping, falling, sitting down and menus. Do prompts follow the device you use?
@@ -279,12 +304,8 @@ Last updated: 2026-12-24
 
 ## Ideas for later
 
-From a review of what the game is missing (2026-12-24). Reasons and details are left out here.
+From a review of what the game is missing (2026-12-24). The rest of it is built.
 
-- [ ] Throwing, rotating and dropping cargo, and "No room here" when it can't be put down
-- [ ] Markers for good lines and routes to avoid, as in the spec, and "Need a tow". Then a wheel of short phrases
-- [ ] Push and right cars by hand, and climb ledges
-- [ ] Hints the first time something comes up, brake and reversing lights, and career totals
 - [ ] After playing online: carrying one item between two people, pulling a teammate up, getting in and out of cars animated, and client prediction
 
 ## Decisions needed

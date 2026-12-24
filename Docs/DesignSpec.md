@@ -104,7 +104,9 @@ Handling is floaty and arcade-like, and damage is persistent: it changes how the
 
 A totalled driver keeps playing on foot until the next checkpoint, where a loaner car is waiting. On foot there is one rule: anything you grab, you ride or carry.
 
-- **Hand-carry.** Grab one item of cargo and carry it down. It pays like normal cargo and is credited to the carrier.
+- **Hand-carry.** Grab one item of cargo and carry it down. It pays like normal cargo and is credited to the carrier. It can be turned, dropped or thrown, and light things fly furthest.
+- **Push and lift.** Walk into a car to push it. Two people can put one that lies on its side back on its wheels.
+- **Climb.** Jump at a ledge up to about chest height to pull yourself up. Ravine walls can't be climbed.
 - **Weight matters.** The heavier the item, the slower they walk and turn, the lower they jump and the sooner they stumble or fall.
 - **Improvised sleds.** Ride whatever is lying around: a shopping cart, a sled, a tea tray, a car door.
 - **Dragged behind a car.** Grab a teammate's tow rope and get pulled down on your feet or on a door.
@@ -168,7 +170,7 @@ The game is team play: the team shares one quota and one fail state. Personal pa
 - **Towing.** Every car has a tow rope. Towing a wreck is slow and wobbly, and both cars can go over an edge together, so a rescue costs the rescuer time. This is the first mechanic to prototype.
 - **Shared cargo.** Some items (a log, a sofa, a boat) are too big for one car and must be strapped between two cars that drive in sync.
 - **Scavenging.** Broken cars leave wheels, doors, engines and mods behind. Anyone can take them, including from a teammate's abandoned car.
-- **Scouting.** Players can drop markers for good lines or for routes to avoid. Whoever trailblazes off-road takes the risk for everyone.
+- **Scouting.** Players can drop markers to say look here, for good lines, for routes to avoid and to ask for a tow. A few short phrases are there for anyone without a microphone. Whoever trailblazes off-road takes the risk for everyone.
 - **Escorts.** Cargo pays a little extra if a teammate's car stays close to its carrier for most of the way, to give separate cars a reason to stick together. Someone in or on the carrier's own car doesn't count (a default, easy to change).
 - **Horn.** Every body has its own. A hard crash can jam it on until it is thumped free.
 - **Light contact.** Bumping is allowed but never rewarded. Accidents happen, and they make the stories.
