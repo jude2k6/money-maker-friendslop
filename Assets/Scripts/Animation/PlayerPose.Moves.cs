@@ -7,7 +7,7 @@ namespace Downhill.Animation
     /// Something done once, for a moment, or for as long as it takes (WalkerPoser.Holds). Machines start GetUp for
     /// themselves from what they see. Things a player chooses to do are started on the host with PlayerWalker.Act, which
     /// tells everyone (ActionState). To add one: put it at the end, as the numbers are sent, and give it a length in
-    /// WalkerPoser.Seconds and a pose in PlayerPose.Perform. Push and Mantle have a number but no length or pose yet.
+    /// WalkerPoser.Seconds and a pose in PlayerPose.Perform.
     /// </summary>
     public enum PlayerMove : byte { None, GetUp, Throw, Push, Mantle, WindUp }
 
@@ -29,6 +29,8 @@ namespace Downhill.Animation
                 case PlayerMove.GetUp: GetUp(through); break;
                 case PlayerMove.WindUp: WindUp(through, kg); break;
                 case PlayerMove.Throw: Throw(through, kg); break;
+                case PlayerMove.Push: Push(); break;
+                case PlayerMove.Mantle: Mantle(through); break;
             }
         }
 

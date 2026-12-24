@@ -55,13 +55,16 @@ namespace Downhill.OnFoot
         Rigidbody thrown;
         float thrownAt, noRoomAt = float.NegativeInfinity;
 
+        /// <summary>The throw button is down. Only known where they are simulated.</summary>
+        public bool Charging => charge.Active;
+
         /// <summary>What they want to do has just turned out not to fit. For telling their player.</summary>
         public bool NoRoom => Time.unscaledTime - noRoomAt < 1.5f;
         /// <summary>How to tell a player on another machine. Set by NetworkWalker.</summary>
         public System.Action TellNoRoom { get; set; }
 
         /// <summary>They can throw, drop or turn what they hold: on their own two feet, and steady on them.</summary>
-        public bool CanThrow => Held != null && !walker.Limp && !walker.Stumbling && !walker.Riding && !walker.Rope.IsHeld;
+        public bool CanThrow => Held != null && !walker.Limp && !walker.Stumbling && !walker.Riding && !walker.Climbing && !walker.Rope.IsHeld;
 
         /// <summary>Where scavenged parts go. Null where there is no run to keep them in.</summary>
         public static ISalvage Salvage { get; set; }
@@ -297,7 +300,11 @@ namespace Downhill.OnFoot
             charge.Tick(Time.fixedDeltaTime, Held, CanThrow);
             bool let = letGo.what == HandsDo.LetGo, threw = let && charge.Active && LetFly(ThrowMath.Charge(letGo.held, charge.Seconds), letGo.aim);
             if (let) CancelThrow();
-            if (!threw && winding != charge.Winding) walker.Act(charge.Winding ? Animation.PlayerMove.WindUp : Animation.PlayerMove.None);
+            if (!threw && winding != charge.Winding)
+            {
+                if (winding) walker.End(Animation.PlayerMove.WindUp);
+                else walker.Act(Animation.PlayerMove.WindUp);
+            }
             winding = charge.Winding;
         }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Downhill.Animation;
 using Downhill.Cargo;
 using Downhill.Cars;
@@ -36,6 +37,13 @@ namespace Downhill.OnFoot
         const float CastRadius = 0.25f, Stride = 0.25f; // how far below the feet still counts as standing
         const float LandingSpeed = 3.5f; // coming down faster than this is falling, until something stops them
         static readonly Collider[] near = new Collider[32];
+
+        static readonly List<PlayerWalker> all = new List<PlayerWalker>();
+        /// <summary>Everyone who is out of their car's driving seat.</summary>
+        public static IReadOnlyList<PlayerWalker> All => all;
+
+        void OnEnable() => all.Add(this);
+        void OnDisable() => all.Remove(this);
 
         /// <summary>False on network clients, as for CarController.</summary>
         public bool Simulate { get; set; } = true;
@@ -132,8 +140,10 @@ namespace Downhill.OnFoot
             stumbleLeft = Limp || Riding ? 0f : stumbleLeft - Time.fixedDeltaTime;
             Stumbling = stumbleLeft > 0f;
             if (Limp || Riding) jumping = default;
+            if (pushShown && (Limp || Riding || Time.time - pushedAt > 0.2f)) { pushShown = false; End(PlayerMove.Push); }
             if (Limp) { Tumble(); return; }
             if (Riding && Mount == null) { GetOff(); return; }
+            if (mantling) { Mantle(Time.fixedDeltaTime); return; }
             if (use && Hands.Use()) return; // got in the car, or on or off something
             if (Riding)
             {
@@ -143,7 +153,10 @@ namespace Downhill.OnFoot
             }
 
             FindGround();
-            Move(jumping.Tick(jump, Grounded, Time.fixedDeltaTime), Time.fixedDeltaTime);
+            bool jumps = jumping.Tick(jump, Grounded, Time.fixedDeltaTime);
+            if (StartMantle(jumps)) return;
+            if (jumps) (jumpedAt, jumpedFrom) = (Time.time, transform.position.y);
+            Move(jumps, Time.fixedDeltaTime);
         }
 
         /// <summary>Asks to emote. Only where they are simulated, which is where it is decided.</summary>
@@ -158,6 +171,12 @@ namespace Downhill.OnFoot
             if (!Simulate) return;
             Actions.Start(move);
             if (model != null && !Limp && !Riding) model.Play(move);
+        }
+
+        /// <summary>Stops a move, unless they have gone on to another one since.</summary>
+        public void End(PlayerMove move)
+        {
+            if (Actions.Current == move) Act(PlayerMove.None);
         }
 
         /// <summary>Network clients: what the host says they do.</summary>
@@ -221,6 +240,7 @@ namespace Downhill.OnFoot
                 if (OnIce) grip *= WalkMath.IceGrip(stopping: wanted.sqrMagnitude < 0.01f);
                 Vector3 along = Vector3.MoveTowards(Vector3.ProjectOnPlane(velocity, ground.normal), alongSlope, grip * dt);
                 if (Rope.IsHeld && along.magnitude > SledMath.TripSpeed) { KnockDown(Body.linearVelocity); return; }
+                along = jump || wanted.sqrMagnitude < 0.01f ? StopLeaning(along) : LeanOnCar(along, wanted.normalized, carried, dt);
                 if (jump)
                 {
                     along.y = Mathf.Max(along.y, 0f) + jumpSpeed * handling.jump;
@@ -243,6 +263,7 @@ namespace Downhill.OnFoot
             }
             else
             {
+                StopLeaning(velocity);
                 if (jump) // they have only just left the ground
                 {
                     velocity.y = Mathf.Max(velocity.y, 0f) + jumpSpeed * handling.jump;
@@ -263,6 +284,231 @@ namespace Downhill.OnFoot
             bool faces = WalkMath.TryFacing(input.facing, out float yaw);
             if (faces || wanted.sqrMagnitude > 0.01f)
                 Body.MoveRotation(Quaternion.RotateTowards(Body.rotation, faces ? Quaternion.Euler(0f, yaw, 0f) : Quaternion.LookRotation(wanted), turnSpeed * handling.turn * dt));
+        }
+
+        // ---------- Pushing cars ----------
+
+        CarController leaning, leantOn; // the car they walk into, and the last one
+        CarPush lifting;        // the one they help back onto its wheels
+        Vector3 leanWay;
+        float leanFor, leantAt = -10f, pushedAt = -10f;
+        bool pushShown;
+
+        Vector3 StopLeaning(Vector3 along)
+        {
+            leaning = null;
+            lifting = null;
+            leanFor = 0f;
+            return along;
+        }
+
+        /// <summary>
+        /// Walking into a car pushes it, with free hands and only as hard as PushMath says. Walking alone would shove it with
+        /// far more than that, and at a run, so they never move into a car faster than it moves away.
+        /// </summary>
+        /// <param name="along">How they would move, seen from what they stand on, which moves with <paramref name="carried"/>.</param>
+        /// <returns>How they move instead.</returns>
+        Vector3 LeanOnCar(Vector3 along, Vector3 way, Vector3 carried, float dt)
+        {
+            const float thin = 0.2f, touching = 0.1f;
+            bool free = Hands.Held == null && !Rope.IsHeld && !Stumbling;
+            Vector3 at = transform.position + Vector3.up;
+            // A car that is on its way up has left their hands. Their feet stay where they are, so it can only fall back in front of them.
+            if (lifting != null && lifting.IsRighting && free && Vector3.Dot(way, leanWay) > 0.5f)
+            {
+                leanFor += dt;
+                if (lifting.Press(leanWay, at, PushEffort())) { ShowPush(); return Vector3.zero; }
+            }
+            lifting = null;
+
+            float inFront = Hands.Held != null ? Mathf.Max(0f, Hands.HoldPoint(Hands.Held).z + Hands.Held.HeldSize.z * 0.5f - capsule.radius) : 0f;
+            float skin = capsule.radius - thin, look = skin + touching + inFront + Mathf.Max(0f, Vector3.Dot(along, way)) * dt;
+            Vector3 feet = Body.position;
+            if (!Physics.CapsuleCast(feet + Vector3.up * 0.45f, feet + Vector3.up * 1.3f, thin, way, out var hit, look, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore)
+                || hit.rigidbody == null || hit.rigidbody == ground.rigidbody || !hit.rigidbody.TryGetComponent(out CarController car)) return StopLeaning(along);
+            Vector3 into = Vector3.ProjectOnPlane(-hit.normal, Vector3.up);
+            if (into.sqrMagnitude < 0.1f || Vector3.Dot(way, into = into.normalized) < 0.5f) return StopLeaning(along);
+
+            float gap = hit.distance - skin - inFront;
+            Vector3 slope = Vector3.ProjectOnPlane(into, ground.normal).normalized;
+            float now = Vector3.Dot(along, slope), most = Mathf.Max(0f, Vector3.Dot(hit.rigidbody.GetPointVelocity(hit.point) - carried, into) + Mathf.Max(0f, gap) / dt);
+            if (now > most) along -= slope * (now - most);
+
+            if (!free || gap > touching) return StopLeaning(along);
+            if (car != leaning) leanFor = 0f;
+            (leaning, leantOn, leanWay, leantAt) = (car, car, into, Time.time);
+            leanFor += dt;
+            float effort = PushEffort();
+            if (effort <= 0f) return along;
+            var push = CarPush.On(car);
+            ShowPush();
+            if (!push.Press(into, hit.point, effort)) return along;
+            lifting = push;
+            return Vector3.zero;
+        }
+
+        float PushEffort() => PushMath.Effort(leanFor) * (OnIce ? WalkMath.IceGrip(stopping: false) : 1f);
+
+        /// <summary>Shown until they haven't pushed for a moment: see FixedUpdate.</summary>
+        void ShowPush()
+        {
+            leantAt = pushedAt = Time.time;
+            if (pushShown) return;
+            pushShown = true;
+            Act(PlayerMove.Push);
+        }
+
+        /// <summary>The car they have their hands on, going slowly: it may shove them but not knock them down.</summary>
+        bool IsPushedGently(Collision collision) => leantOn != null && collision.rigidbody == leantOn.Body && Time.time - leantAt < 0.5f
+            && collision.rigidbody.GetPointVelocity(collision.GetContact(0).point).magnitude < PushMath.Harmless;
+
+        // ---------- Climbing ledges ----------
+
+        /// <summary>They are on their way up a ledge. Only known where they are simulated.</summary>
+        public bool Climbing => mantling;
+
+        bool mantling;
+        float mantleTime, jumpedAt = -10f, jumpedFrom;
+        Rigidbody ledge;      // the car or cargo they climb on, or null for the scenery
+        Collider ledgeShape;
+        Vector3 climbFrom, climbTo; // where their feet go, in the ledge's own space if it has a body
+
+        /// <summary>Pulls them up if there is a ledge where they jump, or where a jump has just taken them.</summary>
+        bool StartMantle(bool jumps)
+        {
+            if (!jumps && (Grounded || Time.time - jumpedAt > MantleMath.CatchFor || Body.linearVelocity.y < -MantleMath.CatchFalling)) return false;
+            if (Rope.IsHeld || Stumbling || HeldKg >= MantleMath.TooHeavy || Hands.Charging) return false;
+            Vector3 way = new Vector3(input.moveX, 0f, input.moveZ);
+            bool heading = way.sqrMagnitude > 0.04f;
+            if (!heading && !jumps) return false; // in the air they have to want to
+            way = heading ? way.normalized : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            if (!FindLedge(way, jumps, out ledgeShape, out Vector3 to)) return false;
+
+            ledge = ledgeShape.attachedRigidbody;
+            climbFrom = IntoLedge(Body.position);
+            climbTo = IntoLedge(to);
+            mantling = true;
+            mantleTime = 0f;
+            jumpedAt = -10f;
+            jumping = default;
+            Grounded = false;
+            pushShown = false; // this takes its place
+            StopLeaning(Vector3.zero);
+            Emotes.Stop();
+            Act(PlayerMove.Mantle);
+            Mantle(Time.fixedDeltaTime);
+            return true;
+        }
+
+        Vector3 IntoLedge(Vector3 world) => ledge != null ? ledge.transform.InverseTransformPoint(world) : world;
+        Vector3 OutOfLedge(Vector3 local) => ledge != null ? ledge.transform.TransformPoint(local) : local;
+
+        /// <summary>
+        /// Things that can be climbed: rocks and what else stands on the mountain, cars and loose cargo. Never the ground
+        /// itself, or ravine walls could be climbed a metre at a time, nor the walls round the mountain, people or animals.
+        /// </summary>
+        static bool CanClimb(Collider thing)
+        {
+            var body = thing.attachedRigidbody;
+            if (body == null) return !(thing is TerrainCollider) && thing.name != "Walls"; // MountainBuilder calls them that
+            if (!body.TryGetComponent(out CarController _) && !(body.TryGetComponent(out WorldCargo cargo) && cargo.IsLoose)) return false;
+            return body.linearVelocity.magnitude < MantleMath.Still && body.angularVelocity.magnitude < MantleMath.Still;
+        }
+
+        bool FindLedge(Vector3 way, bool standing, out Collider thing, out Vector3 to)
+        {
+            const float thin = 0.2f;
+            to = default;
+            Vector3 feet = Body.position;
+            float from = standing ? feet.y : jumpedFrom;
+            float inFront = Hands.Held != null ? Mathf.Max(0f, Hands.HoldPoint(Hands.Held).z + Hands.Held.HeldSize.z * 0.5f - capsule.radius) : 0f;
+            float reach = capsule.radius - thin + inFront + (standing ? MantleMath.ReachStanding : MantleMath.ReachInAir);
+            float low = standing ? WalkMath.StepHeight + thin : thin + 0.1f;
+            bool found = Physics.CapsuleCast(feet + Vector3.up * low, feet + Vector3.up * MantleMath.Highest, thin, way, out var wall, reach, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore);
+            thing = wall.collider;
+            if (!found || !CanClimb(thing)) return false;
+            Vector3 into = Vector3.ProjectOnPlane(-wall.normal, Vector3.up);
+            if (into.sqrMagnitude < 0.1f || Vector3.Dot(way, into = into.normalized) < 0.5f) return false;
+
+            // The first place past its edge that is flat enough. Rocks are round, so that can be some way in.
+            for (float deep = 0.2f; deep < 0.75f; deep += 0.15f)
+            {
+                Vector3 over = wall.point + into * deep;
+                over.y = from + MantleMath.Highest + 0.1f;
+                float down = over.y - feet.y;
+                if (down <= 0f || !Physics.Raycast(over, Vector3.down, out var top, down, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore) || top.collider.attachedRigidbody != thing.attachedRigidbody || !CanClimb(top.collider)) continue;
+                if (!MantleMath.IsLedge(top.point.y - from, top.point.y - feet.y, Vector3.Angle(top.normal, Vector3.up), maxSlope, !standing)) continue;
+                to = top.point + Vector3.up * 0.04f;
+                Vector3 above = new Vector3(feet.x, to.y, feet.z);
+                // Up, over the edge, and standing there: all of it has to be clear, so never through a wall or a roof.
+                if (IsClear(feet + Vector3.up * 0.04f, above) && IsClear(above, to)) { thing = top.collider; return true; }
+            }
+            return false;
+        }
+
+        static readonly RaycastHit[] inTheWay = new RaycastHit[16];
+
+        /// <summary>Whether they, and what they carry, can go from one place to another without touching anything.</summary>
+        bool IsClear(Vector3 from, Vector3 to)
+        {
+            const float slim = 0.03f; // so what they already touch doesn't count
+            float radius = capsule.radius - slim;
+            Vector3 go = to - from;
+            Vector3 low = Vector3.up * capsule.radius, high = Vector3.up * (capsule.height - capsule.radius);
+            int count = Physics.OverlapCapsuleNonAlloc(to + low, to + high, radius, near, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore);
+            if (count == near.Length) return false;
+            for (int i = 0; i < count; i++) if (near[i].attachedRigidbody != Body) return false;
+            if (Blocks(Physics.CapsuleCastNonAlloc(from + low, from + high, radius, go.normalized, inTheWay, go.magnitude, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore))) return false;
+            if (Hands.Held == null) return true;
+
+            Vector3 size = Hands.Held.HeldSize, middle = Body.rotation * (Hands.HoldPoint(Hands.Held) + Vector3.up * (size.y * 0.5f)), half = Vector3.Max(size * 0.5f - Vector3.one * slim, Vector3.one * 0.01f);
+            count = Physics.OverlapBoxNonAlloc(to + middle, half, near, Body.rotation, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore);
+            if (count == near.Length) return false;
+            for (int i = 0; i < count; i++) if (near[i].attachedRigidbody != Body) return false;
+            return !Blocks(Physics.BoxCastNonAlloc(from + middle, half, go.normalized, inTheWay, Body.rotation, go.magnitude, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore));
+        }
+
+        bool Blocks(int count)
+        {
+            if (count == inTheWay.Length) return true;
+            for (int i = 0; i < count; i++)
+                if (inTheWay[i].rigidbody != Body && !(inTheWay[i].distance <= 0f && inTheWay[i].collider is TerrainCollider)) return true; // standing on a slope is no obstacle
+            return false;
+        }
+
+        /// <summary>
+        /// One tick of the way up. They stay an ordinary body that is only steered, so a car that hits them on the way knocks
+        /// them down as it would anywhere.
+        /// </summary>
+        void Mantle(float dt)
+        {
+            Vector3 from = OutOfLedge(climbFrom), to = OutOfLedge(climbTo);
+            bool gone = ledgeShape == null || !ledgeShape.enabled || !ledgeShape.gameObject.activeInHierarchy || ledge != null && ledge.linearVelocity.magnitude > MantleMath.ThrowsOff;
+            if (gone || (Body.position - ClimbedTo(from, to, mantleTime)).magnitude > MantleMath.Astray) { StopMantle(); return; }
+            if (mantleTime >= MantleMath.Seconds)
+            {
+                mantling = false;
+                Body.linearVelocity = ledge != null ? ledge.GetPointVelocity(to) : Vector3.zero;
+                return;
+            }
+            mantleTime += dt;
+            Body.linearVelocity = Vector3.ClampMagnitude((ClimbedTo(from, to, mantleTime) - Body.position) / dt, 6f) - Physics.gravity * dt;
+        }
+
+        static Vector3 ClimbedTo(Vector3 from, Vector3 to, float time)
+        {
+            float up = MantleMath.Up(time / MantleMath.Seconds), over = MantleMath.Over(time / MantleMath.Seconds);
+            return new Vector3(Mathf.Lerp(from.x, to.x, over), Mathf.Lerp(from.y, to.y, up), Mathf.Lerp(from.z, to.z, over));
+        }
+
+        /// <summary>Lets go of the ledge, and falls from wherever they are.</summary>
+        void StopMantle()
+        {
+            if (!mantling) return;
+            mantling = false;
+            Vector3 velocity = Body.linearVelocity;
+            if (!Body.isKinematic) Body.linearVelocity = new Vector3(velocity.x, Mathf.Min(velocity.y, 0f), velocity.z);
+            End(PlayerMove.Mantle);
         }
 
         /// <summary>
@@ -303,11 +549,16 @@ namespace Downhill.OnFoot
             if (change > 1.5f) Emotes.Stop();
             // Before they can be knocked over, because dropped cargo is safe for a moment.
             if (Hands.Held != null && Hands.IsHeldShape(collision.GetContact(0).thisCollider)) Hands.Held.Knock(change);
+            if (IsPushedGently(collision)) return;
             // Landing on a moving roof is a landing, not being run over.
             bool fromTheSide = Mathf.Abs(collision.GetContact(0).normal.y) < 0.6f;
             float hitBy = fromTheSide && collision.rigidbody != null ? collision.rigidbody.linearVelocity.magnitude : 0f;
             if (WalkMath.KnocksDown(change, hitBy, KnockLimit)) KnockDown(Body.linearVelocity);
-            else if (WalkMath.Stumbles(change, hitBy, KnockLimit)) stumbleLeft = WalkMath.StumbleSeconds;
+            else if (WalkMath.Stumbles(change, hitBy, KnockLimit))
+            {
+                stumbleLeft = WalkMath.StumbleSeconds;
+                StopMantle();
+            }
         }
 
         /// <summary>Network clients: what the host says, for how they look.</summary>
@@ -317,6 +568,7 @@ namespace Downhill.OnFoot
         public void KnockDown(Vector3 velocity)
         {
             if (Limp || ragdoll == null) return;
+            StopMantle();
             Emotes.Stop();
             Rope.LetGo();
             if (Riding)
@@ -395,6 +647,7 @@ namespace Downhill.OnFoot
         public void Ride(Ridable animal)
         {
             if (Limp || animal == null || Mount == animal || Simulate && animal.Rider != null) return;
+            StopMantle();
             LeaveMount();
             Rope.LetGo();
             Facing = transform.forward;
@@ -495,6 +748,7 @@ namespace Downhill.OnFoot
         /// <summary>Puts them somewhere else, on their feet and still.</summary>
         public void MoveTo(Vector3 position)
         {
+            StopMantle();
             GetUp();
             LeaveMount();
             Rope.LetGo();
