@@ -1,4 +1,6 @@
+using Downhill.Animation;
 using Downhill.CameraRig;
+using Downhill.Cargo;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Networking;
@@ -23,15 +25,26 @@ namespace Downhill.Menus
         const float LookEvery = 0.2f, Margin = 14f, Widest = 420f, Narrowest = 260f;
         /// <summary>Throttle against a car that hasn't moved for this long, seconds, is being stuck.</summary>
         const float StuckAfter = 6f, Still = 1f;
+        /// <summary>How near a car on its side has to be, metres from its middle.</summary>
+        const float NearCar = 5f;
 
         static Hints instance;
+
+        static Rect taken;
+        static int shownFrame = -10;
+        /// <summary>Where the hint is on the screen, in MenuStyle's units, for others to stay clear of. Empty if there is none.</summary>
+        public static Rect Taken => Time.frameCount - shownFrame <= 1 ? taken : default;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => shownFrame = -10; // frames are counted from 0 again
 
         HintBoard board;
         NetworkRun run;
         LocalWalkerInput walking;
         int matters, done;
         float nextLook, nextSearch, stuckFor, flipHeld;
-        bool carried, hidden;
+        bool hidden;
+        WorldCargo carried;
         string words = "";
         GUIStyle style;
 
@@ -102,12 +115,29 @@ namespace Downhill.Menus
             flipHeld = DriverControls.FlipHeld ? flipHeld + seconds : 0f;
             if (flipHeld >= UnstuckRules.HoldSeconds) Did(Hint.Unstuck);
 
-            bool carrying = walker != null && walker.Hands.Held != null;
-            if (carrying) Did(Hint.PickUp);
-            // Out of their hands on purpose, not knocked out of them.
-            else if (carried && walker != null && !walker.Limp) Did(Hint.Load);
-            carried = carrying;
+            var holds = walker != null ? walker.Hands.Held : null;
+            if (holds != null) Did(Hint.PickUp);
+            // Out of their hands and put somewhere, not thrown, dropped or knocked away.
+            else if (carried != null && walker != null && !walker.Limp && !carried.LetFall) Did(Hint.Load);
+            carried = holds;
+            if (walker != null)
+            {
+                if (walker.Actions.Current == PlayerMove.Throw) Did(Hint.Throw);
+                if (walker.Actions.Current == PlayerMove.Push && OnItsSideNear(walker)) Did(Hint.Right);
+            }
+            if (run != null && run.IsSpawned && run.Pings.Count > 0)
+            {
+                int me = run.LocalPlayer;
+                foreach (var ping in run.Pings) if (ping.player == me) Did(Hint.Ping);
+            }
             if (RunScreens.OnlyRunPage && AtCamp()) Did(Hint.Camp);
+        }
+
+        static bool OnItsSideNear(PlayerWalker walker)
+        {
+            foreach (var car in CarController.All)
+                if ((car.transform.position - walker.transform.position).sqrMagnitude < NearCar * NearCar && Righting.OnItsSide(car.transform.up.y, car.transform.right.y)) return true;
+            return false;
         }
 
         static bool Tipped(CarController car) => car.transform.up.y < FlipRules.Config.tippedUp;
@@ -126,13 +156,19 @@ namespace Downhill.Menus
             }
             if (walker != null)
             {
-                if (walker.Hands.Held != null) Matters(Hint.Load);
+                if (walker.Hands.Held != null)
+                {
+                    Matters(Hint.Load);
+                    if (walker.Hands.CanThrow) Matters(Hint.Throw);
+                }
                 else
                 {
                     var next = walker.Hands.Next(out _, out _);
                     if (next == WalkerHands.Action.PickUp || next == WalkerHands.Action.Unload) Matters(Hint.PickUp);
                 }
             }
+
+            if (walker != null && !walker.Riding && !walker.Limp && OnItsSideNear(walker)) Matters(Hint.Right);
 
             var layout = run != null && run.IsSpawned && run.Mountain != null ? run.Mountain.Layout : null;
             if (layout != null && (driving || walker != null))
@@ -145,6 +181,8 @@ namespace Downhill.Menus
             var me = state?.FindPlayer(run.LocalPlayer);
             if (me != null && state.phase == RunPhase.Driving && !me.arrived && MountainStorm.Current != null && MountainStorm.Current.Here) Matters(Hint.Storm);
             if (AtCamp()) Matters(Hint.Camp);
+            // Only worth telling someone who isn't alone.
+            if (state != null && state.phase == RunPhase.Driving && GameSettings.Callouts != CalloutMode.Off && state.players.FindAll(p => p.connected).Count > 1) Matters(Hint.Ping);
             return now;
         }
 
@@ -165,10 +203,12 @@ namespace Downhill.Menus
             var before = GUI.matrix;
             float scale = MenuStyle.Scale, width = Screen.width / scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            // Beside the run's lines at the top, or under them on a narrow screen.
+            // Beside the run's lines at the top. On a narrow screen under them, and under PingControls' note at 0.3.
             float side = (width - MenuStyle.HudWidth) / 2f - 2f * Margin, across = Mathf.Clamp(side, Narrowest, Widest);
             var content = new GUIContent(words);
-            GUI.Label(new Rect(width - Margin - across, side < Narrowest ? 200f : Margin, across, style.CalcHeight(content, across)), content, style);
+            taken = new Rect(width - Margin - across, side < Narrowest ? Screen.height / scale * 0.37f : Margin, across, style.CalcHeight(content, across));
+            shownFrame = Time.frameCount;
+            GUI.Label(taken, content, style);
             GUI.matrix = before;
         }
     }

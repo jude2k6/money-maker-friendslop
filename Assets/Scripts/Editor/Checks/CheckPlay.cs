@@ -371,14 +371,15 @@ namespace Downhill.EditorTools.Checks
             One<SettingsScreen>();
             One<DriverHud>();
             One<SoundStage>();
+            One<Hints>();
 #if ENABLE_INPUT_SYSTEM
             One<DeviceWatch>();
             One<ControlsScreen>();
-            const int made = 6;
+            const int made = 7;
 #else
-            const int made = 4;
+            const int made = 5;
 #endif
-            report.Judge("The menu, the settings, the controls, the dashboard and the sound made themselves, once each", made, screens, "Look at the method marked RuntimeInitializeOnLoadMethod in the one that is wrong");
+            report.Judge("The menu, the settings, the controls, the dashboard, the hints and the sound made themselves, once each", made, screens, "Look at the method marked RuntimeInitializeOnLoadMethod in the one that is wrong");
             report.Judge("Cars on their wheels can't be flipped", cars.Count, cars.Where(c => c.GroundedWheelCount == 4 && c.transform.up.y > 0.7f && c.CanFlip == FlipAnswer.Ok).Select(c => c.name).ToList(), "Look at FlipRules");
             report.Judge("Cargo isn't damaged by being put down", WorldCargo.All.Count, WorldCargo.All.Where(c => c.item.condition < 0.999f).Select(c => $"{c.name} is at {c.item.condition:P0}").ToList(), PlayIt, CheckResult.Warn);
             report.Note("Frame time on the test slope", frames.Describe() + ", in the editor, with VSync if it is on");
@@ -436,6 +437,7 @@ namespace Downhill.EditorTools.Checks
             if (walker.Limp) walk.Add("they fell over");
             report.Judge("They walk away from the car, and the legs go with it", 1, walk, PlayIt);
             yield return Throwing(walker);
+            yield return PushingAndClimbing(walker);
 
             bool inside = own.GetIn(walker);
             yield return null;
@@ -473,6 +475,89 @@ namespace Downhill.EditorTools.Checks
             else if (Vector3.Dot(crate.transform.position - from, ahead) < 0.5f) wrong.Add("it hardly went anywhere");
             if (walker.Limp) wrong.Add("it knocked them over");
             report.Judge("A crate can be turned and thrown", 1, wrong, Rule, CheckResult.Warn);
+        }
+
+        /// <summary>On a flat floor: they push a parked car, it stops when they do, and they climb a block. The car's lamps follow its pedals.</summary>
+        static IEnumerator PushingAndClimbing(PlayerWalker walker)
+        {
+            Vector3 back = walker.transform.position;
+            float top = floorTop;
+            var floor = Floor();
+            CarController car = null;
+            GameObject block = null;
+            try
+            {
+                car = SpawnCar(FloorMiddle + Vector3.up * 1.2f, default, "Car to push");
+                var lights = car.GetComponent<CarLights>();
+                yield return Wait(2);
+
+                var dark = new List<string>();
+                car.SetInput(new CarInputState { handbrake = true });
+                yield return Wait(0.2);
+                if (lights == null || !lights.Braking) dark.Add("no brake lamps with the handbrake on");
+                car.SetInput(new CarInputState { throttle = -0.3f });
+                yield return Wait(0.2);
+                if (lights == null || !lights.Reversing) dark.Add("no reversing lamps when backing up");
+                if (car.GetComponentsInChildren<Renderer>(true).All(r => r.name != "ReverseLamp")) dark.Add("no reversing lamps on the model");
+                car.SetInput(new CarInputState { handbrake = true });
+                yield return Wait(1);
+                car.SetInput(default);
+                report.Judge("Brake and reversing lamps follow the pedals", 3, dark, "Look at CarLights and LampRules");
+
+                car.parked = true;
+                walker.MoveTo(car.transform.position - car.transform.forward * 3f - Vector3.up * (car.transform.position.y - floorTop - 0.05f));
+                yield return Wait(0.5);
+                Vector3 from = car.transform.position, way = car.transform.forward;
+                walker.SetInput(new WalkInputState { moveX = way.x, moveZ = way.z });
+                bool seen = false;
+                for (int i = 0; i < 16; i++) { yield return Wait(0.25); seen |= walker.Actions.Current == PlayerMove.Push; }
+                float went = Vector3.Dot(car.transform.position - from, way);
+                walker.SetInput(new WalkInputState());
+                yield return Wait(1);
+                Vector3 rests = car.transform.position;
+                yield return Wait(1);
+                var push = new List<string>();
+                if (!seen) push.Add("they weren't seen to push");
+                if (went < 0.3f) push.Add($"the car moved {went:0.0} m in 4 s");
+                if (went > 8f) push.Add($"the car shot {went:0} m away");
+                if (Vector3.Distance(rests, car.transform.position) > 0.1f) push.Add("it rolled on after they stopped");
+                if (walker.Actions.Current == PlayerMove.Push) push.Add("they still look as if they push");
+                if (walker.Limp) push.Add("it knocked them over");
+                report.Judge("A parked car can be pushed by hand, and stays where it is left", 1, push, "Look at PlayerWalker.LeanOnCar and CarPush", CheckResult.Warn);
+
+                Vector3 spot = FloorMiddle + new Vector3(30f, 0.55f, 0f);
+                block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                block.name = "Block to climb";
+                block.transform.position = spot + new Vector3(0f, 0.45f, 1.5f); // its top is 1 m up
+                block.transform.localScale = new Vector3(3f, 1f, 2f);
+                walker.MoveTo(spot);
+                yield return Wait(0.5);
+                walker.SetInput(new WalkInputState { moveZ = 1f });
+                yield return Wait(0.3);
+                walker.SetInput(new WalkInputState { moveZ = 1f, jumpPressed = true });
+                yield return Wait(0.2);
+                bool climbs = walker.Actions.Current == PlayerMove.Mantle;
+                walker.SetInput(new WalkInputState());
+                yield return Wait(1);
+                var climb = new List<string>();
+                if (!climbs) climb.Add("they weren't seen to climb");
+                if (walker.transform.position.y < floorTop + 0.8f) climb.Add("they aren't on top");
+                if (walker.Climbing || walker.Actions.Current == PlayerMove.Mantle) climb.Add("the climb never ended");
+                report.Judge("They climb a block as high as their chest", 1, climb, "Look at PlayerWalker.FindLedge and MantleMath", CheckResult.Warn);
+            }
+            finally
+            {
+                if (walker != null)
+                {
+                    walker.SetInput(new WalkInputState());
+                    walker.MoveTo(back);
+                }
+                if (car != null) UnityEngine.Object.Destroy(car.gameObject);
+                if (block != null) UnityEngine.Object.Destroy(block);
+                UnityEngine.Object.Destroy(floor);
+                floorTop = top;
+            }
+            yield return Wait(0.5);
         }
 
         static IEnumerator EveryCar()

@@ -40,10 +40,12 @@ static class HintTests
         string none = HintRules.Words(Hint.Tow, a => null, true, 3f, true);
         Check(none.Contains("no button set for the tow rope") && none.Contains("Controls"), "and say so when there is none: " + none);
         Check(HintRules.Words(Hint.Tow, a => null, false, 3f, true).Contains("no key set"), "a key, on a keyboard");
+        Check(HintRules.Words(Hint.Throw, a => "<" + a + ">", false, 3f, true).Contains("<Throw>") && HintRules.Words(Hint.Ping, a => "<" + a + ">", false, 3f, true).Contains("<Ping>"), "so do those for throwing and pings");
+        Check(HintRules.ByUrgency.Last() == Hint.Ping, "pings come last, as they matter on the whole way down");
         Check(HintRules.Words(Hint.Unstuck, a => "R", false, 3f, true).Contains("Hold R for 3 seconds"), "getting unstuck says how long to hold");
         Check(!HintRules.Words(Hint.Storm, a => null, false, 3f, false).Contains("bar"), "the route strip isn't pointed to when it is off");
         Check(HintRules.Read(HintRules.Write(new[] { Hint.Drive, Hint.Camp })).SetEquals(new[] { Hint.Drive, Hint.Camp }), "what was seen is remembered");
-        Check(HintRules.Read(null).Count == 0 && HintRules.Read("Throw,7,,drive").Count == 0, "what isn't known is left out");
+        Check(HintRules.Read(null).Count == 0 && HintRules.Read("Dance,7,,drive").Count == 0, "what isn't known is left out");
     }
 
     static void Board()

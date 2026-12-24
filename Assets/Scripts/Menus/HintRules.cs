@@ -5,18 +5,17 @@ using System.Text;
 namespace Downhill.Menus
 {
     /// <summary>
-    /// Something a new player is told the first time it matters. They are saved by name. To add one (throwing and
-    /// pings are next): a value here, its place in HintRules.ByUrgency, its words in HintRules.Words, and in
+    /// Something a new player is told the first time it matters. They are saved by name. To add one: a value here, its place in HintRules.ByUrgency, its words in HintRules.Words, and in
     /// Hints.Look when it matters and when the player has done it.
     /// </summary>
-    public enum Hint { Drive, Tow, PickUp, Load, Flip, Unstuck, Storm, Camp }
+    public enum Hint { Drive, Tow, PickUp, Load, Flip, Unstuck, Storm, Camp, Throw, Ping, Right }
 
     /// <summary>What the hints say. Plain C#, so it is tested. Which shows when is HintBoard's.</summary>
     public static class HintRules
     {
         /// <summary>Most urgent first.</summary>
         public static readonly Hint[] ByUrgency =
-            { Hint.Flip, Hint.Unstuck, Hint.Storm, Hint.Load, Hint.PickUp, Hint.Tow, Hint.Camp, Hint.Drive };
+            { Hint.Flip, Hint.Unstuck, Hint.Storm, Hint.Load, Hint.PickUp, Hint.Right, Hint.Tow, Hint.Throw, Hint.Camp, Hint.Drive, Hint.Ping };
 
         /// <summary>These can't wait for the pause between hints, and push a lesser one aside.</summary>
         public static bool Urgent(Hint hint) => hint == Hint.Flip || hint == Hint.Unstuck || hint == Hint.Storm;
@@ -64,6 +63,15 @@ namespace Downhill.Menus
                     break;
                 case Hint.Camp:
                     words = $"You've reached camp. {Key("Menu", "the camp screen")} opens the cargo board and repairs.";
+                    break;
+                case Hint.Throw:
+                    words = $"Hold {Key("Throw", "throwing")} and let go to throw what you carry. A tap drops it. Light things go furthest.";
+                    break;
+                case Hint.Ping:
+                    words = $"{Key("Ping", "pings")} shows the others what you are looking at. Hold it for more to say.";
+                    break;
+                case Hint.Right:
+                    words = "This car is on its side. Two of you can push it back onto its wheels, by walking into its roof.";
                     break;
                 default: return "";
             }

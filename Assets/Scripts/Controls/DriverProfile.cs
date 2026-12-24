@@ -276,7 +276,7 @@ namespace Downhill.Controls
 
         public bool LookBackHeld(Gamepad pad) => Listening(pad) && Down(lookBack);
 
-        /// <summary>Whether one of the buttons that nothing uses yet is down, and whether it was pressed just now.</summary>
+        /// <summary>Whether a button that is held or tapped, such as Throw, is down, and whether it was pressed just now.</summary>
         public (bool down, bool pressed) Button(Gamepad pad, InputAction action) =>
             Listening(pad) ? (Down(action), Pressed(action)) : (false, false);
 
@@ -459,7 +459,7 @@ namespace Downhill.Controls
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
             $"{Display(handbrake, family)} handbrake, {Display(jump, family)} jump, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright (hold to get unstuck, on foot too), " +
-            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot, {Display(view, family)} first or third person, hold {Display(lookBack, family)} to look back, {Display(ping, family)} ping (hold for more, and quick chat)";
+            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot (with full arms it turns the item), hold {Display(throwIt, family)} to throw (tap to drop), {Display(view, family)} first or third person, hold {Display(lookBack, family)} to look back, {Display(ping, family)} ping (hold for more, and quick chat)";
     }
 }
 #endif

@@ -135,9 +135,7 @@ namespace Downhill.Cars
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var lamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    var shape = lamp.GetComponent<Collider>();
-                    shape.enabled = false; // now, or the car would feel it until the end of the frame
-                    Destroy(shape);
+                    DestroyImmediate(lamp.GetComponent<Collider>()); // now, or the car would feel it, and CarFitter would take it for one of the body's boxes
                     lamp.name = ReverseLamp;
                     lamp.transform.SetPositionAndRotation(transform.TransformPoint(side * x, y, z), transform.rotation);
                     lamp.transform.localScale = new Vector3(0.11f, 0.07f, 0.04f);
