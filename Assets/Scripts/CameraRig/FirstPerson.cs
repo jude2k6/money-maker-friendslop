@@ -14,7 +14,7 @@ namespace Downhill.CameraRig
     {
         static PlayerAnimator headless;
         static bool lensOn;
-        static float usualField, usualNear;
+        static float usualNear;
         static int toggled = -1;
         static bool mouseHeld;
 
@@ -38,7 +38,7 @@ namespace Downhill.CameraRig
             return GameSettings.FirstPerson;
         }
 
-        /// <summary>Looks through this player's eyes, whose head is then only drawn as a shadow, or through nobody's with null.</summary>
+        /// <summary>Call every frame. Looks through this player's eyes, whose head is then only drawn as a shadow, or through nobody's with null.</summary>
         public static void Show(Camera camera, PlayerAnimator who)
         {
             if (who != headless)
@@ -49,15 +49,17 @@ namespace Downhill.CameraRig
             }
             if (camera == null) return;
             bool on = who != null;
-            if (on && !lensOn) (usualField, usualNear) = (camera.fieldOfView, camera.nearClipPlane);
-            if (on) (camera.fieldOfView, camera.nearClipPlane) = (GameSettings.FirstPersonField, ViewMath.NearClip);
-            else if (lensOn) (camera.fieldOfView, camera.nearClipPlane) = (usualField, usualNear);
+            if (on && !lensOn) usualNear = camera.nearClipPlane;
+            if (on) camera.nearClipPlane = ViewMath.NearClip;
+            else if (lensOn) camera.nearClipPlane = usualNear;
+            // Every frame, as either can be changed in the settings while they look.
+            camera.fieldOfView = on ? GameSettings.FirstPersonField : GameSettings.ThirdPersonFov;
             lensOn = on;
         }
 
         /// <summary>
-        /// Applies the player's speed and invert settings to how far the mouse and stick were moved. For looking
-        /// round only: the emote wheel points with the movement as it is.
+        /// Applies the player's speed and invert settings to how far the mouse and stick were moved. The one place
+        /// that does, so call it once for each reading. For looking round only: the emote wheel points with the movement as it is.
         /// </summary>
         public static void Adjust(ref OnFootControls look)
         {

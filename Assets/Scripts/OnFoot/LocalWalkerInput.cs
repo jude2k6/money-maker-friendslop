@@ -3,6 +3,8 @@ using Downhill.Animation;
 using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
+using Downhill.Menus;
+using Downhill.Settings;
 using UnityEngine;
 
 namespace Downhill.OnFoot
@@ -20,8 +22,6 @@ namespace Downhill.OnFoot
         [Tooltip("The same for a passenger, who is looking at a whole car.")]
         public float distanceInCar = 6.5f;
         public float mouseDegreesPerPixel = 0.12f, stickDegreesPerSecond = 170f;
-        [Tooltip("Seconds without looking round before the camera swings back behind the player.")]
-        public float recentreDelay = 3f;
         public float recentreSpeed = 100f;
 
         PlayerWalker walker;
@@ -76,8 +76,10 @@ namespace Downhill.OnFoot
             wantInside = FirstPerson.Wanted();
             var s = DriverControls.ReadOnFoot(looking);
             Emoting(ref s);
+            FirstPerson.Adjust(ref s);
 
-            LookTurn(s, out float turn, out float tip);
+            float turn = s.lookX * mouseDegreesPerPixel + s.stickX * stickDegreesPerSecond * Time.deltaTime;
+            float tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
             if (turn != 0f || tip != 0f) lastLook = Time.time;
             var seat = InCar;
             yaw += turn + TurnOfCar(seat);
@@ -89,7 +91,7 @@ namespace Downhill.OnFoot
             }
             else pitch = ViewMath.FootPitch(pitch - tip);
             bool moving = s.right * s.right + s.forward * s.forward > 0.04f;
-            if (moving && !inside && !walker.Limp && seat == null && Time.time - lastLook > recentreDelay)
+            if (moving && !inside && !walker.Limp && seat == null && SettingsRules.Recentres(GameSettings.RecentreDelay, Time.time - lastLook))
                 yaw = WalkMath.Recentre(yaw, walker.transform.eulerAngles.y, recentreSpeed, Time.deltaTime);
 
             var state = new WalkInputState { sprint = s.sprint, jumpPressed = s.jumpPressed, usePressed = s.usePressed };
@@ -97,13 +99,6 @@ namespace Downhill.OnFoot
             // A passenger leans to the car's left and right, whichever way they look.
             WalkMath.Heading(seat != null ? carYaw : yaw, s.right, s.forward, out state.moveX, out state.moveZ);
             send(state);
-        }
-
-        /// <summary>How far this frame's looking round turns the view, in degrees. The one place for sensitivity and inverting to go.</summary>
-        void LookTurn(in OnFootControls s, out float turn, out float tip)
-        {
-            turn = s.lookX * mouseDegreesPerPixel + s.stickX * stickDegreesPerSecond * Time.deltaTime;
-            tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
         }
 
         /// <summary>Their place on a car, if they are a passenger.</summary>
@@ -216,28 +211,11 @@ namespace Downhill.OnFoot
 
         void OnGUI()
         {
-            if (view != null && wheel.IsOpen) DrawWheel(Mathf.Max(0.75f, Screen.height / 1080f));
+            if (view != null && wheel.IsOpen) DrawWheel(MenuStyle.PromptScale);
             bool isHint = false;
             string prompt = view != null ? walker.Hands.Prompt(out isHint) : null;
             if (prompt == null) return;
-            // Sized for a 1080p screen and scaled up from there, but never too small to read.
-            float scale = Mathf.Max(0.75f, Screen.height / 1080f);
-            int side = Mathf.RoundToInt(22f * scale), top = Mathf.RoundToInt(12f * scale);
-            var style = new GUIStyle(GUI.skin.box)
-            {
-                fontSize = Mathf.RoundToInt(24f * scale), alignment = TextAnchor.MiddleCenter, wordWrap = false,
-                padding = new RectOffset(side, side, top, top),
-            };
-            style.normal.textColor = Color.white;
-            var text = new GUIContent(isHint ? prompt : $"{DriverControls.UseHelp()}: {prompt}");
-            Vector2 size = style.CalcSize(text);
-            float most = Screen.width * 0.9f; // a narrow window gets two lines instead of a cut-off one
-            if (size.x > most)
-            {
-                style.wordWrap = true;
-                size = new Vector2(most, style.CalcHeight(text, most));
-            }
-            GUI.Box(new Rect((Screen.width - size.x) * 0.5f, Screen.height * 0.78f - size.y * 0.5f, size.x, size.y), text, style);
+            MenuStyle.Prompt(isHint ? prompt : $"{DriverControls.UseHelp()}: {prompt}", 0.78f);
         }
     }
 }

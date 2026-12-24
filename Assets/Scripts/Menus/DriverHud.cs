@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Networking;
@@ -8,6 +7,7 @@ using Downhill.Radio;
 using Downhill.Replay;
 using Downhill.Rules;
 using Downhill.Rules.Run;
+using Downhill.Settings;
 using Downhill.Towing;
 using UnityEngine;
 
@@ -20,7 +20,8 @@ namespace Downhill.Menus
     /// </summary>
     public class DriverHud : MonoBehaviour
     {
-        const float Width = 380f, Margin = 14f, Refresh = 0.1f, StrainWarning = 0.8f;
+        public const float Width = 380f, Margin = 14f;
+        const float Refresh = 0.1f, StrainWarning = 0.8f;
         static readonly Color Warning = new Color(1f, 0.35f, 0.3f), Calm = new Color(0.55f, 0.9f, 0.5f);
 
         CarController car, last;
@@ -84,7 +85,8 @@ namespace Downhill.Menus
 
         void Read()
         {
-            speed = $"<size=46><b>{DamageWords.Speed(car.ForwardSpeed, ViewSettings.SpeedInMph)}</b></size> {DamageWords.SpeedUnit(ViewSettings.SpeedInMph)}";
+            bool mph = GameSettings.SpeedInMph;
+            speed = $"<size=46><b>{SettingsRules.SpeedNumber(car.ForwardSpeed, mph)}</b></size> {SettingsRules.SpeedUnit(mph)}";
 
             var said = DamageWords.Of(car.damage, car.TryGetComponent(out CarAnimator animator) ? animator.HeldShut : CarPanels.None);
             string load = LoadWords();
@@ -188,7 +190,7 @@ namespace Downhill.Menus
             {
                 GUI.contentColor = MenuStyle.Focus;
                 Vector2 size = middle.CalcSize(new GUIContent(hint));
-                GUI.Label(new Rect((width - size.x) / 2f, height * 0.725f - size.y / 2f, size.x, size.y), hint, middle); // over the prompts
+                GUI.Label(new Rect((width - size.x) / 2f, height * 0.737f - size.y, size.x, size.y), hint, middle); // between the prompts, at any text size
             }
             GUI.matrix = before;
             GUI.contentColor = text;

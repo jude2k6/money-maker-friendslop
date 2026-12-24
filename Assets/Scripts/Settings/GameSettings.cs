@@ -13,6 +13,13 @@ namespace Downhill.Settings
         const string ThirdFovPref = "ThirdPersonFov", RecentrePref = "RecentreDelay", SpeedFovPref = "FovWidensWithSpeed";
         const string MphPref = "SpeedInMph", TextPref = "TextScale";
 
+        /// <summary>For Check Everything: the settings that are numbers, whether they are saved as whole ones, and what is made of them.</summary>
+        public static readonly (string key, bool whole, Func<float> used)[] Numbers =
+        {
+            (MousePref, false, () => MouseSensitivity), (StickPref, false, () => StickSensitivity), (RecentrePref, false, () => RecentreDelay), (TextPref, false, () => TextScale),
+            (ThirdFovPref, true, () => ThirdPersonFov), (FieldPref, true, () => FirstPersonField),
+        };
+
         /// <summary>How fast the mouse looks round, times the usual.</summary>
         public static float MouseSensitivity
         {
@@ -53,9 +60,10 @@ namespace Downhill.Settings
             set => Put(RecentrePref, SettingsRules.RecentreDelay(value));
         }
 
+        /// <summary>Off unless picked, as it has always been, until it is decided how the camera should look.</summary>
         public static bool FovWidensWithSpeed
         {
-            get => PlayerPrefs.GetInt(SpeedFovPref, 1) == 1;
+            get => PlayerPrefs.GetInt(SpeedFovPref, 0) == 1;
             set => Put(SpeedFovPref, value);
         }
 

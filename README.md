@@ -27,7 +27,7 @@ Running it again rebuilds everything from code. Make any tweaks you want to keep
 
 **Check the setup:** run **Downhill > Build Mountain Scene** too, then **Downhill > Check Everything**. It looks over scenes, prefabs, models, materials, cars, mountains and your saved settings without changing them, and lists what is wrong and what to do in the console and `Logs/check-everything.txt`. **Downhill > Check In Play Mode** then plays by itself for a few minutes to watch the physics, and writes `Logs/check-play.txt`. Neither can tell how the game looks, sounds or feels, and neither tries online play.
 
-**Online test on one Linux machine:** run `Tools/build-linux.sh`, then `Tools/run-local-pair.sh`. Add `Tools/lag.sh on 60` first to play with about 120 ms ping, the latency the spec says to test towing under. To play with a friend on your LAN, one of you clicks **Host** and the other enters the host's IP address and clicks **Join**. UDP port 7777 must be open on the host. Internet play without port forwarding comes with Steam, which isn't built yet.
+**Online test on one Linux machine:** run `Tools/build-linux.sh`, then `Tools/run-local-pair.sh`. Add `Tools/lag.sh on 60` first to play with about 120 ms ping, the latency the spec says to test towing under. To play with a friend on your LAN, one of you clicks **Host** and the other enters the host's IP address and clicks **Join**. Type a name there too, or be Player 1, 2 and so on. The name and address are remembered in `player.txt`, beside the saved controls. If the connection is lost a box says why, and **Rejoin** gets you back in with your money, car and damage. Everyone needs the same version of the game. UDP port 7777 must be open on the host. Internet play without port forwarding comes with Steam, which isn't built yet.
 
 The game is host-authoritative. The host simulates every car, including both ends of a tow rope, so the rope can't fall out of sync between players. Clients send their input and see the host's result, so clients feel their ping as steering lag. The host doesn't.
 
@@ -39,7 +39,8 @@ The game is host-authoritative. The host simulates every car, including both end
 | Steer (pitch and roll in the air) | Left stick or D-pad |
 | Handbrake | A |
 | Tie or untie the tow rope, or use the winch | X |
-| Flip upright | Y |
+| Flip upright, when tipped over or stuck. Hold for 3 seconds, in the car or on foot, to get back to the trail | Y |
+| Menu | Start |
 | Lights on or off | RB |
 | Talk (hold): the CB in the car, your own voice on foot | LB |
 | Get out of the car, or into one when close to it. On foot, also handle cargo and parts, ride things and hold a rope | B |
@@ -48,14 +49,16 @@ The game is host-authoritative. The host simulates every car, including both end
 | Emote on foot | Hold D-pad up, point with the right stick, let go |
 | Horn | Click the right stick |
 | First or third person | D-pad down |
-| Look round while driving in first person | Right stick |
+| Look round while driving | Right stick |
 | As a passenger | Lean with the left stick or D-pad, A to grab the wheel that way, B to get off |
 
 Each player has their own machine: there is no split-screen. Use any gamepad, or either set of keys below.
 
-**Changing controls:** press **F11**, or pick **Controls** in the net menu, the help overlay or the run's screens. It works by mouse, keyboard (arrows or WASD, Enter, Escape) or gamepad (stick or D-pad, A, B). Every driving action can be rebound: pick a binding, then press the new key or button (Esc cancels, and so does waiting ten seconds). If the new key is already used by another action, the two swap. **x** clears a binding, and there's **Reset** per action and for everything. Accelerate, brake, steer (both directions) and flip upright are required (marked \*): while one is unbound for the keyboard or gamepad, its row turns red, the screen says what's missing, and **Save** is greyed out. Closing the screen saves valid changes. If something required is still unbound, closing reverts to the last saved controls instead. Bindings are saved to `~/.config/unity3d/DefaultCompany/money-maker-friendslop/Controls.json`. A corrupt or unreadable file is ignored with a warning, and a required action the file leaves unbound gets its default back. The tables below are the defaults, and the F1 help overlay shows the current bindings.
+**Menu:** Escape, or Start on a gamepad, closes whatever is open, and with nothing open it brings up the menu: resume, settings, controls, paint and clothes, leave the game, and quit. It never pauses the game, as others are playing, and your car holds its handbrake while any menu is open. The mouse is held for looking round while you play, and any open menu frees it.
 
-**Rumble:** crashes (scaled by how hard), hard landings, a wheel coming off, and the rope tying on or snapping all give a burst. Rough ground, sliding sideways, a loose wheel wobbling and a taut tow rope give a steady rumble. On/off, strength and test buttons are in the F10 panel, which also shows which controller rumble found. On Linux, rumble goes through the kernel's force feedback because Unity's Input System has none there. It needs read/write access to the controller's `/dev/input/event*` device, which desktop Linux grants to the logged-in user automatically.
+**Changing controls:** press **F11**, or pick **Controls** in the menu, the net menu, the help overlay or the run's screens. It works by mouse, keyboard (arrows or WASD, Enter, Escape) or gamepad (stick or D-pad, A, B). Every driving action can be rebound: pick a binding, then press the new key or button (Esc cancels, and so does waiting ten seconds). If the new key is already used by another action, the two swap. **x** clears a binding, and there's **Reset** per action and for everything. Accelerate, brake, steer (both directions) and flip upright are required (marked \*): while one is unbound for the keyboard or gamepad, its row turns red, the screen says what's missing, and **Save** is greyed out. Closing the screen saves valid changes. If something required is still unbound, closing reverts to the last saved controls instead. Bindings are saved to `~/.config/unity3d/DefaultCompany/money-maker-friendslop/Controls.json`. A corrupt or unreadable file is ignored with a warning, and a required action the file leaves unbound gets its default back. The tables below are the defaults, and the F1 debug overlay shows the current bindings.
+
+**Rumble:** crashes (scaled by how hard), hard landings, a wheel coming off, and the rope tying on or snapping all give a burst. Rough ground, sliding sideways, a loose wheel wobbling and a taut tow rope give a steady rumble. On/off, strength and test buttons are in **Settings > Sound**, which also shows which controller rumble found. On Linux, rumble goes through the kernel's force feedback because Unity's Input System has none there. It needs read/write access to the controller's `/dev/input/event*` device, which desktop Linux grants to the logged-in user automatically.
 
 **Keyboard** (defaults). Both sets work at once:
 
@@ -64,7 +67,8 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 | Drive | WASD | Arrow keys |
 | Handbrake | Space | Right Ctrl |
 | Tie or untie the tow rope, or use the winch | E | Right Shift |
-| Flip upright | R | Backspace |
+| Flip upright, when tipped over or stuck. Hold to get back to the trail | R | Backspace |
+| Menu | Escape | Escape |
 | Lights on or off | Q | / |
 | Talk (hold) | V | . |
 | Get out or in, handle cargo and parts, ride things, hold a rope | F | Enter |
@@ -73,12 +77,16 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 | Emote on foot | Hold G, point with the mouse and let go, or press 1-5 | Hold , (comma) and do the same |
 | Horn | H | ; |
 | First or third person | C | ' (quote) |
-| Look round while driving in first person | Mouse | Mouse |
+| Look round while driving | Mouse | Mouse |
 | As a passenger | A/D to lean, Space to grab the wheel that way, F to get off | Left/right to lean, Right Ctrl to grab the wheel, Enter to get off |
 
-**On foot:** the camera swings back behind you if you don't look round for 3 seconds. The game holds the mouse while you're on foot, and Escape lets it go or takes it back. Sprinting has its own button and no limit, and heavy cargo slows it as much as running. On a gamepad, one click lasts until you stop. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can drive any car that nobody is driving. The owner can take theirs back once it is slower than 18 km/h, which puts the borrower out.
+**On foot:** the camera swings back behind you if you don't look round for 3 seconds, which can be changed or switched off in **Settings**. Sprinting has its own button and no limit. Heavy cargo makes everything harder: you walk, sprint, turn and steer in the air more slowly, jump lower and lose your balance sooner. A knock that isn't hard enough to knock you over makes you stumble. You step over ledges of up to 35 cm, and slide about on ice. On a gamepad, one click lasts until you stop. Walking uses the driving keys and jumping uses the handbrake, so rebinding those changes both. Getting out of a slow car puts its handbrake on. Bail out above 5 m/s (18 km/h) and you tumble while the car carries on without you. You can drive any car that nobody is driving. The owner can take theirs back once it is slower than 18 km/h, which puts the borrower out.
 
-**First person:** the view button switches between seeing from behind and through your own eyes, in a car, on a roof, on foot or riding. The game remembers it. It shows you from outside while you emote or tumble. While driving, look round with the mouse or right stick. The view goes back to straight ahead 3 seconds after you stop looking round, and Escape lets the mouse go. The field of view is in **Settings**.
+**First person:** the view button switches between seeing from behind and through your own eyes, in a car, on a roof, on foot or riding. The game remembers it. It shows you from outside while you emote or tumble. While driving, look round with the mouse or right stick. The view goes back to straight ahead 3 seconds after you stop looking round, as in third person. The field of view is in **Settings**.
+
+**Dashboard:** bottom right, for the car you are in: its speed, what is damaged and what that does, where the load is heavy, how near the rope is to snapping, and which car the rope can reach. On foot, a tag shows where your own car is.
+
+**Flipping and getting unstuck:** Flip only works on a car that has tipped over or has had no more than two wheels on the ground for 2 seconds, at below 3 m/s, and once every 5 seconds. On a generated mountain, hold it for 3 seconds to be put back on the nearest trail that isn't further down, with the car you drive and anyone in it, or on foot. What you were carrying stays where you were. It is free, but works once every 30 seconds and only when nearly standing still.
 
 **Riding along:** press the Use button at a car someone is driving to sit beside them, or on the roof if that is free. Your weight counts, so leaning tips the car. From the passenger's seat you can tug the wheel once every five seconds, and slide over to it if there is no driver. Hard hits throw you off the roof. The milk float has no passenger's seat.
 
@@ -86,7 +94,7 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 
 **Emotes:** wave, point, cheer, dance or facepalm while standing still with empty hands. Passengers can do all but dance. Letting go without pointing repeats the last one. Moving, or being knocked, stops it. When a quota is met, everyone who was paid and is on foot celebrates by themselves once they close the payout.
 
-**Talking:** hold the talk button. Between cars it is the CB, at any distance. If either of you is on foot, you hear each other by distance instead, up to about 30 m. People in the same car always hear each other. The run's screens (Tab) have mute and volume for each player, and there the host can also kick someone. F10 has **Open mic**, so that you needn't hold the button on foot, and the voice volume. The CB always needs the button.
+**Talking:** hold the talk button. Between cars it is the CB, at any distance. If either of you is on foot, you hear each other by distance instead, up to about 30 m. People in the same car always hear each other. The run's screens (Tab) have mute and volume for each player, and there the host can also kick someone. **Settings > Sound** has open mic, so that you needn't hold the button on foot, the microphone to use and the volumes. The CB always needs the button.
 
 **Animals:** goats, cows and pigs live on generated mountains and run from cars. On foot, press the Use button beside one to ride it and again to get off. It goes roughly where you steer.
 
@@ -98,7 +106,7 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 
 **Winch:** with the winch fitted and no car in reach, the tow button throws a hook at a tree, a boulder or the ground ahead and reels you in. Press it again to let go.
 
-**Settings:** the net menu and the run's screens have picture quality (Low, Medium, High or Steam Deck), names over teammates, the view, and the field of view in first person.
+**Settings:** in the menu, the net menu and the run's screens. **Sound** has volumes, the microphone and rumble. **Display** has the window, resolution (undone after 15 seconds unless you keep it), vsync, frame cap, text size and picture quality (Low, Medium, High or Steam Deck). **View** has the camera, fields of view, mouse and stick speed and inverting, when the view swings back, km/h or mph, and names over teammates.
 
 **Extra money:** in a run, big jumps, near misses and getting a stranded teammate down the mountain pay a little to you alone. Cargo pays 10% more if a teammate's car stayed close for most of the way.
 
@@ -106,7 +114,7 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 
 **The log and the sofa** go between two cars. Drive the front or back of your car up to one end, get out and press the Use button at the item to strap it on, then a teammate does the same at the other end. Both cars must bring it in to be paid.
 
-Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 hides the help, F10 opens the tuning panel, F11 opens the Controls screen and F12 opens the paint shop and wardrobe. Both can also be opened from the run's screens, and used with a gamepad. Shift+F4 smashes the windshield, Shift+F5 tears off a door, Shift+F6 breaks off a mod and Shift+F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
+Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle left or right, F4 jams the steering, F5 fades the brakes, F6 loosens the front-left wheel, F7 knocks off the front-right wheel, F8 steps through test loads (back, bonnet, roof, left side, none), F9 repairs everything, F1 shows the debug overlay, with these keys, F10 opens the tuning panel, F11 opens the Controls screen and F12 opens the paint shop and wardrobe. Both can also be opened from the run's screens, and used with a gamepad. Shift+F4 smashes the windshield, Shift+F5 tears off a door, Shift+F6 breaks off a mod and Shift+F12 springs every door, lid and bumper loose. The F-keys and Escape can't be rebound.
 
 **Tuning:** press F10 in play mode, or in a Linux build, for sliders covering handling and the tow rope. Changes apply live to every car. **Save** writes `~/.config/unity3d/DefaultCompany/money-maker-friendslop/CarTuning.json`, and in the editor also `Assets/Settings/CarTuning.json`. The scene builder bakes that file into the car prefab, and so does **Downhill > Apply Saved Tuning To Car Prefab**.
 
@@ -119,6 +127,7 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 **How it works**
 
 - `CarController`: arcade raycast suspension. Damage in `CarDamageState` is read every physics tick: a bent axle adds toe so the car pulls and crabs, jammed steering weakens one direction, faded brakes are worst nose-down, and loose wheels wobble. A loose wheel can be knocked off and becomes a physics object. Input arrives as a `CarInputState` struct from the keyboard or the network. On network clients `Simulate` is off, and the car only shows what the host sends.
+- `FlipRules` decides when a car may be flipped, and `HandbrakeMath` how the handbrake stops a car and holds it on a slope.
 - `CarDamage`: turns collision impulses into damage based on which corner was hit. `damageMultiplier` and `axleResistance` are hooks for mods such as the stripped interior and reinforced axles.
 - `CarLoad`: adds up the weight and position of everything on the car (mods and strapped cargo) and moves its mass, balance point and inertia to match, so heavy loads make it sag, nosedive or tip. The sums are in `Rules/Core/LoadBalance.cs`. Mod weights are set in `GarageConfig`, stowed cargo comes from `CarCargo`, and F8 adds test loads. The overlay shows the front/rear and left/right split.
 - `CarFitter`: fits a `CarBuild` (wheelbase and mods) to the car. It keeps the stock numbers and works every build out from them, in the order prefab, then F10 tuning, then build. It also shows the mod models. While the game runs, change handling through `CarTuning.ApplyTo`, because the next fitting overwrites numbers written straight to the car.
@@ -131,21 +140,21 @@ Debug keys, which apply to your car in the solo scenes: F2 and F3 bend the axle 
 - `LoosePanels`: what those do to the driving. An open door pulls the car to its side at speed and catches on trees, which can tear it off, and an open bonnet lowers the top speed. The numbers are in `PanelEffects`.
 - `CarDriver`: sits whoever is driving in the car, looking as they chose to, with hands on the wheel and feet on the pedals. They get thrown about, reach for the hand mic to talk on the CB, and scream if the car is in the air for long.
 - `OnFoot/`: `CarBoarding` gets drivers out of cars and into them, their own or someone else's. `PlayerWalker` is the player outside: a 75 kg capsule, so cars shove it, it can ride on a roof, and a hard knock or a long drop makes it a ragdoll until it gets up. `LocalWalkerInput` reads the controls and turns the camera. The sums are in `WalkMath`, with tests. `Ridable` is anything to sit on, `Sled` is one that isn't an animal, and `RopeGrab` is being dragged behind a car. `CarSeat` is the passenger's seat and the roof, with its rules in `PassengerRules`.
-- `Cargo/`: `WorldCargo` is an item in the world, loose, carried or stowed. `CarCargo` is the boot and roof of a car, with its places in `CargoPlaces`. `CargoStraps` ties an item between two cars, and `CargoSnag` is how branches catch it. `OnFoot/WalkerHands` decides what the Use button does, for both the prompt and the action. How much a knock hurts is in `Rules/Economy/CargoImpact.cs`, and carrying speeds are in `OnFoot/CarryMath.cs`, both with tests.
+- `Cargo/`: `WorldCargo` is an item in the world, loose, carried or stowed. `CarCargo` is the boot and roof of a car, with its places in `CargoPlaces`. `CargoStraps` ties an item between two cars, and `CargoSnag` is how branches catch it. `OnFoot/WalkerHands` decides what the Use button does, for both the prompt and the action. How much a knock hurts is in `Rules/Economy/CargoImpact.cs`, and what a load does to walking, jumping and balance is in `OnFoot/CarryMath.cs`, both with tests.
 - `OnFoot/Emotes.cs`: which emotes there are, how long they last and the wheel that picks them. The poses are in `Animation/PlayerPose.Emotes.cs`.
 - `NetworkCargo`: tells clients who holds an item and what condition it is in. The host spawns the cargo and simulates it.
 - `NetworkWalker`: does for a player on foot what `NetworkCar` does for a car. The host spawns it when they get out and removes it when they get in.
-- `NetworkRun`: the run online. The host owns the one real `TeamRun`, clients get a copy to read and send requests such as buying a mod. It also moves damage and builds between the cars and the garage, and in `NetworkRun.World.cs` cargo, arrivals and wrecks between the world and the run, in `NetworkRun.Salvage.cs` parts on the mountain, and in `NetworkRun.Road.cs` stunts, escorts, runaways and what did the damage. `NetworkMountain` builds the host's mountain on every machine, and `NetworkMountainLife` syncs what moves on it. `RunPanel` is its test window.
-- `Menus/`: the run's screens. `RunScreens` decides which one shows, `MenuGui` makes them work without a mouse, and the words come from `Rules/Run/RunText.cs`. The Controls and paint screens use `MenuGui` too.
+- `NetworkRun`: the run online. The host owns the one real `TeamRun`, clients get a copy to read and send requests such as buying a mod. It also moves damage and builds between the cars and the garage, and in `NetworkRun.World.cs` cargo, arrivals and wrecks between the world and the run, in `NetworkRun.Salvage.cs` parts on the mountain, in `NetworkRun.Unstuck.cs` putting stuck players back on the trail (`UnstuckRules`), and in `NetworkRun.Road.cs` stunts, escorts, runaways and what did the damage. `NetworkMountain` builds the host's mountain on every machine, and `NetworkMountainLife` syncs what moves on it. `RunPanel` is its test window.
+- `Menus/`: the run's screens. `RunScreens` decides which one shows, `MenuGui` makes them work without a mouse, and the words come from `Rules/Run/RunText.cs`. The Controls and paint screens use `MenuGui` too. `PauseMenu` is the menu on Escape, `SettingsScreen` the settings and `DriverHud` the dashboard, with its words in `DamageWords`. They make themselves when the game starts.
 - `Replay/`: the best crash of a run, shown at the end beside the awards. `CrashRecorder` on the host keeps the last few seconds of every car and scores crashes, `NetworkCrashReplay` sends everyone the winner, and `CrashTheatre` plays it on a copy of the ground, with copies of the cars. Points and lengths are in `ReplayConfig`.
 - `Sound/`: every car, crash and cargo sound, made in code. `SoundRecipes` makes them and `SoundStage` mixes them. `CarSound` says what a car sounds like, and `CarHorn` is its horn.
-- `Settings/`: the picture quality presets and other choices saved on this machine.
+- `Settings/`: everything a player can choose, saved on this machine. `GameSettings` is the one place to read a choice from, and `SettingsRules` says what each may be.
 - `CarLights`: headlights and tail lights on one switch. The host flips it and everyone sees it.
-- `Radio/`: the CB, and voices on foot (`VoiceRules`, `ProximityVoice.cs`). In a car, hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In the solo scenes the button only clicks. To test your microphone alone, press F10 and tick **Hear myself**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down. With open mic on, the microphone stays open and anything loud enough goes to the host, which passes it only to those close enough to hear.
+- `Radio/`: the CB, and voices on foot (`VoiceRules`, `ProximityVoice.cs`). In a car, hold the button to talk to every other car. You can't hear anyone while you hold it, as on a real one. Voice is squeezed to 8 kHz, about 33 kbit/s per talker, and goes through the host. In the solo scenes the button only clicks. To test your microphone alone, turn on **Hear myself** in **Settings > Sound**. The microphone opens when you first hold the button and closes 10 seconds after you let go, and nothing is sent unless the button is down. With open mic on, the microphone stays open and anything loud enough goes to the host, which passes it only to those close enough to hear.
 - `TowRope`: a `ConfigurableJoint` from your rear hitch to the nearest hitch within 4 m. It goes slack inside its length, stretches past it, and snaps under a big yank.
 - `NetworkCar`: sends the owner's input to the host (axes unreliably with a sequence number, button presses reliably). It also syncs damage, the build, lights, CB voice and the tow rope back to clients and tints each player's car a different colour.
 - `Controls/`: driving input. `DriverProfile` builds the Input System actions in code (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu, Emote, Horn, with a required flag next to each). `ControlBindings` holds the player's profile and does saving, loading and interactive rebinding, and `ControlsScreen` is the F11 screen. The required-binding rules and the save-file format are plain C# with tests in `Tools/tests`.
-- `NetSession`: Host, Join and Leave, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>`, `-port <n>` and `-player <n>` command-line flags. The last makes a second copy on one machine a player of its own. New players can join at any time.
+- `NetSession`: Host, Join, Rejoin and Leave, names and addresses, why a connection ended, a 4-player cap, spawn points, the host-spawned wreck, and the `-host`, `-join <ip>`, `-port <n>` and `-player <n>` command-line flags. The last makes a second copy on one machine a player of its own. New players can join at any time.
 - Most of the handling feel is tuned on the `JunkCar` prefab. Start with `lateralGrip`, `springStiffness` and `springDamping`, `motorForce`, and the rope's `ropeLength` and `ropeSpring`.
 
 ## Generated mountain
@@ -167,7 +176,7 @@ Each mountain rolls one or more modifiers from its seed. Fog cuts how far you ca
 - `Core/`: `Wallet`, and `SeededRandom`, which gives the same numbers on every machine.
 - `Economy/`: `RunState` is one run, from the first garage to winning or being fired. The host calls `Tick` and passes player requests to its `Try...` methods. `MountainLedger` does the quota and payout sums. Numbers are in `EconomyConfig`.
 - `Garage/`: `GarageRules` handles mods, the parts shed, repairs and loaners, and `Stats` works out how a build drives. Numbers are in `GarageConfig`.
-- `Run/`: `TeamRun` is `RunState` and every player's garage together, and takes players' requests. `RunCodec` packs it for the network, `PlayerRoster` gives players ids that survive a reconnect, `RunAwards` gives the prizes at the end, `StuntJudge` spots stunts, `IncidentLog` writes up what went wrong, `DailyMountain` picks the mountain of the day, and `RunText` puts it all into words.
+- `Run/`: `TeamRun` is `RunState` and every player's garage together, and takes players' requests. `RunCodec` packs it for the network, `PlayerRoster` gives players ids and car colours that survive a reconnect, `PlayerNames` cleans names, `JoinRequest` is what a player sends when joining, `RunAwards` gives the prizes at the end, `StuntJudge` spots stunts, `IncidentLog` writes up what went wrong, `DailyMountain` picks the mountain of the day, and `RunText` puts it all into words.
 - `Mountain/`: `MountainGenerator.Build(seed, mountainNumber)` returns a `MountainLayout` with the trail, features, heights and surfaces. Numbers are in `MountainConfig`.
 
 Most numbers in the config classes are placeholders that nobody has playtested.

@@ -6,6 +6,7 @@ using System.Linq;
 using Downhill.Cargo;
 using Downhill.Cars;
 using Downhill.Controls;
+using Downhill.Menus;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
 using Downhill.Rules.Mountain;
@@ -357,6 +358,17 @@ namespace Downhill.EditorTools.Checks
                 double wander = still.Of(wreck.Body).Wander;
                 report.Judge("The parked wreck stays where it is", 1, wander > 0.3 ? new[] { $"it moved {wander:0.0} m in 4 s" } : new string[0], PlayIt, CheckResult.Warn);
             }
+            var screens = new List<string>();
+            void One<T>() where T : MonoBehaviour
+            {
+                int there = UnityEngine.Object.FindObjectsByType<T>().Length;
+                if (there != 1) screens.Add($"{there} of {typeof(T).Name}");
+            }
+            One<PauseMenu>();
+            One<SettingsScreen>();
+            One<DriverHud>();
+            report.Judge("The menu, the settings and the dashboard made themselves, once each", 3, screens, "Look at the method marked RuntimeInitializeOnLoadMethod in the one that is wrong");
+            report.Judge("Cars on their wheels can't be flipped", cars.Count, cars.Where(c => c.GroundedWheelCount == 4 && c.transform.up.y > 0.7f && c.CanFlip == FlipAnswer.Ok).Select(c => c.name).ToList(), "Look at FlipRules");
             report.Judge("Cargo isn't damaged by being put down", WorldCargo.All.Count, WorldCargo.All.Where(c => c.item.condition < 0.999f).Select(c => $"{c.name} is at {c.item.condition:P0}").ToList(), PlayIt, CheckResult.Warn);
             report.Note("Frame time on the test slope", frames.Describe() + ", in the editor, with VSync if it is on");
         }

@@ -37,12 +37,15 @@ namespace Downhill.Menus
             instance = go.AddComponent<PauseMenu>();
         }
 
-        /// <summary>A screen is on top of this menu, and has the controls.</summary>
+        /// <summary>A screen that this menu opens is up, over whatever else there is, and has the controls.</summary>
         static bool Covered =>
 #if ENABLE_INPUT_SYSTEM
             ControlsScreen.IsOpen ||
 #endif
             SettingsScreen.IsOpen || PaintScreen.IsOpen;
+
+        /// <summary>This menu or one of its screens is up.</summary>
+        public static bool Showing => IsOpen || Covered;
 
         static bool InGame => NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
 

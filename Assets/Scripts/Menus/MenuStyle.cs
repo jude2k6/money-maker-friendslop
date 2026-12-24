@@ -24,6 +24,36 @@ namespace Downhill.Menus
         /// <summary>By the screen's height and the player's text size.</summary>
         public static float Scale => SettingsRules.UiScale(Screen.width, Screen.height, GameSettings.TextScale);
 
+        /// <summary>The same for the prompts, the emote wheel and anything else drawn in pixels over the game.</summary>
+        public static float PromptScale => SettingsRules.PromptScale(Screen.height, GameSettings.TextScale);
+
+        static GUIStyle prompt;
+
+        /// <summary>A line of advice in the middle of the screen, wrapped if it doesn't fit. Call from OnGUI.</summary>
+        /// <param name="down">How far down the screen its middle is, from 0 to 1.</param>
+        /// <param name="above">That is its bottom edge instead, so that however big it is it stays clear of a prompt below.</param>
+        /// <param name="clearOfDashboard">Kept narrow enough not to cover the DriverHud.</param>
+        public static void Prompt(string text, float down, bool above = false, bool clearOfDashboard = false)
+        {
+            // On every play the skin is new, and Unity only has one to copy from in OnGUI.
+            if (prompt == null || prompt.normal.background == null) prompt = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter };
+            float scale = PromptScale;
+            int side = Mathf.RoundToInt(22f * scale), top = Mathf.RoundToInt(12f * scale);
+            prompt.fontSize = Mathf.RoundToInt(24f * scale);
+            prompt.padding = new RectOffset(side, side, top, top);
+            prompt.normal.textColor = Color.white;
+            prompt.wordWrap = false;
+            var content = new GUIContent(text);
+            Vector2 size = prompt.CalcSize(content);
+            float most = clearOfDashboard ? Mathf.Max(Screen.width * 0.35f, Screen.width - 2f * (DriverHud.Width + DriverHud.Margin) * Scale - 20f) : Screen.width * 0.9f;
+            if (size.x > most)
+            {
+                prompt.wordWrap = true;
+                size = new Vector2(most, prompt.CalcHeight(content, most));
+            }
+            GUI.Box(new Rect((Screen.width - size.x) * 0.5f, Screen.height * down - size.y * (above ? 1f : 0.5f), size.x, size.y), content, prompt);
+        }
+
         /// <summary>Call first in OnGUI: Unity only has a skin to copy from in there.</summary>
         public static void Prepare()
         {

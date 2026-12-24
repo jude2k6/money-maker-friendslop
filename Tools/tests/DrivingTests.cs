@@ -8,6 +8,7 @@ using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Menus;
 using Downhill.Rules;
+using Downhill.Settings;
 
 static class DrivingTests
 {
@@ -265,7 +266,7 @@ static class DrivingTests
         Check(DamageWords.Load(new LoadBalance { mass = 1200f }, 0f, 0f, 0.8f, 1.3f, -2f) == null, "an empty long car isn't front-heavy, whatever its axles");
         Check(DamageWords.Load(default, 0f, 0f, 0f, 0f, 0f) == null, "no wheels, no words");
 
-        Check(DamageWords.Speed(10f, false) == "36" && DamageWords.Speed(-10f, true) == "22" && DamageWords.Speed(float.NaN, false) == "0", "speed in km/h or mph");
+        Check(SettingsRules.SpeedNumber(10f, false) == "36" && SettingsRules.SpeedNumber(-10f, true) == "22" && SettingsRules.SpeedNumber(float.NaN, false) == "0", "speed in km/h or mph");
         var tags = new TagConfig();
         Check(TagRules.OwnCar(14f, tags) == null && TagRules.OwnCar(120f, tags) == "Your car  120 m", "a player on foot is shown the way to their car");
     }

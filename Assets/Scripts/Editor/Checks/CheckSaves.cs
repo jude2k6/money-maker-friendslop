@@ -8,12 +8,13 @@ using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Networking;
 using Downhill.Rules.Run;
+using Downhill.Settings;
 using UnityEditor;
 using UnityEngine;
 
 namespace Downhill.EditorTools.Checks
 {
-    /// <summary>Whether the paint, look, controls, tuning, name and address saved on this machine still load. Only reads them.</summary>
+    /// <summary>Whether the paint, look, controls, tuning, name, address and settings saved on this machine still load. Only reads them.</summary>
     static class CheckSaves
     {
         // As in CarPaint, which keeps them to itself.
@@ -43,6 +44,7 @@ namespace Downhill.EditorTools.Checks
             Controls(report);
             Tuning(report);
             NameAndAddress(report);
+            Settings(report);
         }
 
         static bool TryPacked(CheckReport report, string what, string key, string how, out ulong packed)
@@ -100,6 +102,27 @@ namespace Downhill.EditorTools.Checks
             var last = JoinFile.Read(File.ReadAllText(NetSession.LastPath));
             if (last.address.Length > 0 && last.port != 0) report.Pass(what + " load", last.name.Length > 0 ? "with a name" : "without a name, so they are Player 1, 2 and so on");
             else report.Fail(what, "there is no address or port in the file, so the default is used", "Host or join from NetTest again, which writes a new file");
+        }
+
+        static void Settings(CheckReport report)
+        {
+            const string again = "Pick it again in Settings. If nobody edited it, a choice was taken out of SettingsRules or ViewMath";
+            var wrong = new List<string>();
+            int saved = 0;
+            void Look(string key, bool whole, float used)
+            {
+                if (!PlayerPrefs.HasKey(key)) return;
+                saved++;
+                float kept = whole ? PlayerPrefs.GetInt(key) : PlayerPrefs.GetFloat(key);
+                if (!(Mathf.Abs(kept - used) < 1e-3f)) wrong.Add($"{key} is {kept}, so {used} is used");
+            }
+            foreach (var (key, whole, used) in GameSettings.Numbers) Look(key, whole, used());
+            Look(DisplaySettings.CapPref, true, DisplaySettings.FrameCap);
+            if (saved == 0) report.Skip("Saved settings", "no camera, text or frame settings are saved on this machine", "To check them, change some in Settings in play first");
+            else report.Judge("Saved settings are ones there are to pick", saved, wrong, again, CheckResult.Warn);
+
+            string before = PlayerPrefs.GetString(DisplaySettings.UndoPref, "");
+            if (before.Length > 0) report.Note("A screen change was never confirmed", $"the next play goes back to {before} (window, width, height)");
         }
 
         static void Tuning(CheckReport report)

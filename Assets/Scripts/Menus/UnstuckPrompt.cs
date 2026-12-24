@@ -20,7 +20,6 @@ namespace Downhill.Menus
         bool hint, onFoot;
         string answer;
         float answeredAt;
-        GUIStyle style;
 
         void Start() => run.Unstuck += OnAnswer;
         void OnDestroy() { if (run != null) run.Unstuck -= OnAnswer; }
@@ -63,14 +62,7 @@ namespace Downhill.Menus
         {
             string text = Text();
             if (text == null) return;
-            // As LocalWalkerInput's prompt, and above it.
-            float scale = Mathf.Max(0.75f, Screen.height / 1080f);
-            if (style == null) style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            style.fontSize = Mathf.RoundToInt(24f * scale);
-            style.normal.textColor = Color.white;
-            var content = new GUIContent(text);
-            float width = Mathf.Min(style.CalcSize(content).x + 44f * scale, Screen.width * 0.9f), height = style.CalcHeight(content, width) + 20f * scale;
-            GUI.Box(new Rect((Screen.width - width) * 0.5f, Screen.height * 0.68f - height * 0.5f, width, height), content, style);
+            MenuStyle.Prompt(text, 0.665f, above: true); // over the DriverHud's hint
         }
     }
 }

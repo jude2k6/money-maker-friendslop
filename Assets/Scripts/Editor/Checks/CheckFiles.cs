@@ -10,6 +10,7 @@ using Downhill.Networking;
 using Downhill.OnFoot;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
+using Downhill.Settings;
 using Downhill.World;
 using Unity.Netcode;
 using UnityEditor;
@@ -258,6 +259,9 @@ namespace Downhill.EditorTools.Checks
             var wrong = new List<string>();
             void Need(bool ok, string what) { if (!ok) wrong.Add(what); }
             Need(CheckEverything.In<Camera>(scene).Count == 1 && CheckEverything.In<AudioListener>(scene).Count == 1 && CheckEverything.In<FollowCamera>(scene).Count == 1, "it needs one camera, following a car");
+            // FollowCamera takes its lens from the object it is on, and the usual setting has to look like the scene.
+            foreach (var follow in CheckEverything.In<FollowCamera>(scene))
+                Need(follow.TryGetComponent(out Camera lens) && Mathf.Abs(lens.fieldOfView - SettingsRules.UsualThirdPersonFov) < 0.5f, $"its camera doesn't have the usual field of view, {SettingsRules.UsualThirdPersonFov}");
             Need(CheckEverything.In<Light>(scene).Any(l => l.type == LightType.Directional), "no sun");
             var cars = CheckEverything.In<CarController>(scene);
             if (name == "TowTest")

@@ -2,7 +2,7 @@
 
 In rough order. Design is in [DesignSpec.md](DesignSpec.md), tech decisions in [TechNotes.md](TechNotes.md).
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Now: first runs in Unity
 
@@ -25,7 +25,7 @@ Last updated: 2026-12-23
 - [ ] Tune the rope: length, stretch, snap force
 - [ ] Try towing the wreck down the trail with two players, and answer the spec's question: are two cars tied together fun?
 - [ ] Feel every damage type with the F-key debug keys and check each one changes driving in a way you can tell
-- [ ] Check flipping, the upright reset and a knocked-off wheel rolling away
+- [ ] Check a knocked-off wheel rolling away
 - [ ] Knock a wheel off (F7) and repair it (F9): the wheel should come back, on the host and on clients (fixed 2026-12-22, not run yet)
 
 ## Networking (milestone 2)
@@ -38,7 +38,7 @@ Last updated: 2026-12-23
 - [ ] Towing over real lag (`Tools/lag.sh on 60`, about 120 ms ping): does client steering lag ruin it? If so, look at client prediction
 - [ ] Steam: Steamworks.NET and a Steam transport for NGO, lobbies and invites, internet play without port forwarding (needs a decision on App ID: test with 480 or buy one)
 - [x] CB radio with push to talk (V, or LB), and lights on a switch (Q, or RB) (compiles, sound code tested, not run yet)
-- [ ] Try the CB with a real microphone (F10 > Hear myself), then between two machines
+- [ ] Try the CB with a real microphone (Settings > Sound > Hear myself), then between two machines
 - [x] Proximity voice on foot, by push to talk or open mic (`VoiceRules`; compiles, rules and mixing tested, not run yet)
 - [ ] Try voice with real microphones: car to car, car to foot and foot to foot, walking out of earshot, and getting out of the car while talking
 - [ ] Decide Mono or IL2CPP based on what Steam and voice need on Linux
@@ -196,6 +196,21 @@ Last updated: 2026-12-23
 - [ ] Check them in fog, among trees, with someone on foot, riding along, upside down and far behind: helpful or clutter?
 - [x] Kicking a player, and mute and volume for each one (`RunScreens.Crew`, `VoiceMix`; compiles, rules tested, not run yet)
 - [ ] Kick a client who carries cargo, has pledged money, drives a borrowed car or has passengers. They must be told why and not get back in. Mute one: nothing of theirs is heard, and other sounds stay up
+- [x] Carry weight, stumbling, steps, ice, and hold Flip to get unstuck (`CarryMath`, `UnstuckRules`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Jump, land and turn with every load: does the weight show, and does sprinting into a wall make you stumble without being annoying? Then low ledges, and standing and walking on an icy slope
+- [ ] Get unstuck as host and client: on foot with cargo, with a passenger, in a borrowed car, towing, with strapped cargo, from a ravine and beside a camp. Nothing may be lost, doubled or paid twice
+- [x] Flipping only when tipped over or stuck, a handbrake that holds on slopes, and steering keys that ease in (`FlipRules`, `HandbrakeMath`, `KeyRamp`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Flip a car on its roof, on its side and hung up on two wheels, and mash the button on a slope
+- [ ] Put the handbrake on on a slope: alone, on a rope with a car hanging from it, being towed, and with a menu open. Does it stay put without shaking or turning, and do handbrake turns still work?
+- [ ] Drive with the keys and with a gamepad: is steering better than before with keys, and the same with a stick?
+- [x] Look round while driving in third person, and a camera that stays out of the scenery (`FollowCamera`, `ViewMath`; compiles, sums tested, not run yet, placeholder numbers)
+- [ ] Try the camera on steep slopes, among trees, towing, and switching between first and third person. Does it cut when a car is rescued, but never while driving fast, falling or lagging?
+- [x] Dashboard for the car you are in, and a tag on your own car (`DriverHud`, `DamageWords`; compiles, words tested, not run yet). The debug overlay is off until F1
+- [ ] Check the dashboard as host, client and passenger, and in a borrowed car: right speed, damage, load and rope?
+- [x] Names, colours that stay with the player, Rejoin, and why a connection ended (`PlayerNames`, `PlayerRoster`, `JoinRequest`, `ConnectionEnd`; compiles, tested, not run yet)
+- [ ] Leave and rejoin at the garage and mid-stage: same money, car, damage, name and colour? Does a late joiner see everyone's? Then a kick, the host quitting, a wrong address and an old build: is each box right?
+- [x] The host lets go of the controls of a player who drops out (`InputWatch`, `NetworkWalker`; compiles, tested, not run yet)
+- [ ] Pull a client's network cable at full throttle, and while walking: do they coast and stop? With `Tools/lag.sh on`, a held key must never cut out, and each press of jump, flip or tow must work exactly once
 - [ ] Later: save crash clips as video with the voices in them. Everyone recorded has to agree to it first
 - [ ] Later: narrower stages with choke points. Decide after a playtest with four cars, then with two cars of two
 
@@ -203,7 +218,7 @@ Last updated: 2026-12-23
 
 - [x] Gamepad input through the Input System, merged with the keyboard (written, compiles against the real Input System source, not run yet)
 - [x] Rumble: crashes, landings, lost wheels, the rope (tying on, taut, snapping), rough ground, sliding, a loose wheel wobbling. Native Linux evdev backend with passing tests
-- [ ] Try rumble on a real controller on Linux (F10 panel > Test heavy/light) and tune the strengths in `CarHaptics`
+- [ ] Try rumble on a real controller on Linux (Settings > Sound > Test heavy or light) and tune the strengths in `CarHaptics`
 - [ ] Steam Input rumble backend, used when running under Steam (Steam Deck)
 - [x] Rebindable controls and a controls screen (F11): Input System actions per player, interactive rebinding with swap on conflict, required actions that block saving, saved to `Controls.json` (written, compiles, logic tests pass, not run in Unity yet)
 - [ ] Try rebinding in both scenes, and check that saved rebinds come back after a restart (E)
@@ -233,6 +248,30 @@ Last updated: 2026-12-23
 - [ ] Try first person as driver and passenger in every body, on a roof, on foot and on each ride, as host and client: height, clipping, comfort, your own head hidden but its shadow there, and others still seeing it
 - [ ] In first person, check carrying, prompts and picking things up, the emote wheel, tumbling, teleports, menus, the replay, and getting in and out. Then check that third person is as it was
 
+- [x] A menu on Escape or Start, with settings, leave and quit (`PauseMenu`, `SettingsScreen`; compiles, rules tested, not run yet)
+- [ ] Open and close it by mouse, keyboard and gamepad, before hosting and in a game, over each screen, the emote wheel, F10 and the connection box. Escape must close one thing at a time, and the mouse must be free in every screen and held again after
+- [ ] Leave as host and as client, and quit, in the editor and in a build
+- [x] Settings for sound, microphone, rumble, screen, text size, both cameras, the mouse and stick, and units (`GameSettings`, `SettingsRules`, `DisplaySettings`; compiles, rules tested, not run yet)
+- [ ] Try every setting: does it work at once, in the car and on foot, and after a restart? Do volumes reach the CB and voices, and does the microphone's bar move while talking?
+- [ ] Change resolution and window mode on X11 and Wayland. Does it go back after 15 seconds, and at the next start after quitting half-way?
+- [ ] Read the menus, dashboard and prompts at 150% text size, at 720p, 1080p and 1440p: does anything overlap or get cut off?
+
+## Ideas for later
+
+From a review of what the game is missing (2026-12-24). Reasons and details are left out here.
+
+- [ ] On-foot animation: jump, landing, straining under weight, strafing, turning on the spot, picking up and putting down, getting up
+- [ ] Controls: bindable mouse buttons, jump apart from the handbrake, sprint off Right Alt (with Enter it is Alt+Enter), the paint shop off F12 (Steam's screenshot key), hold or toggle for sprint, look back, prompts for the last device used
+- [ ] Save a Season at the garage, so that the host quitting doesn't lose it
+- [ ] A strip with the camps, the storm and the crew on it, and the distance to the next camp
+- [ ] While waiting in camp: a ready check, and watching teammates
+- [ ] Footsteps, and jump and landing sounds
+- [ ] Throwing, rotating and dropping cargo, and "No room here" when it can't be put down
+- [ ] Markers for good lines and routes to avoid, as in the spec, and "Need a tow". Then a wheel of short phrases
+- [ ] Push and right cars by hand, and climb ledges
+- [ ] Hints the first time something comes up, brake and reversing lights, and career totals
+- [ ] After playing online: carrying one item between two people, pulling a teammate up, getting in and out of cars animated, and client prediction
+
 ## Decisions needed
 
 - [ ] Steam App ID: test with 480 or buy one
@@ -250,5 +289,9 @@ Last updated: 2026-12-23
 - [ ] Whether paint and clothes are free, bought at the garage, or unlocked (free for now)
 - [ ] What happens to cargo lost off the mountain (it goes back to where it started for now)
 - [ ] Whether a straggler quitting should let the others keep the full crew bonus (right now it does)
+- [ ] Whether getting unstuck should cost money or time (free for now, once every 30 seconds)
+- [ ] Whether there should be health, reviving or downed teammates. It goes with dying again on foot
+- [ ] Whether anything unlocks between runs. It goes with whether paint and clothes are free
+- [ ] Whether a saved Season may be loaded again and again, or is gone once loaded (nothing is saved yet)
 - [ ] The placeholder prices and quotas in `EconomyConfig` and `GarageConfig`
 - [ ] The other open questions listed at the end of DesignSpec.md

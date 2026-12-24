@@ -10,7 +10,8 @@ namespace Downhill.Settings
     /// </summary>
     public static class DisplaySettings
     {
-        const string UndoPref = "DisplayUndo", VSyncPref = "VSync", CapPref = "FrameCap";
+        public const string UndoPref = "DisplayUndo", CapPref = "FrameCap";
+        const string VSyncPref = "VSync";
 
         public static readonly ScreenTrial Trial = new ScreenTrial();
         static bool quitting;

@@ -109,19 +109,13 @@ namespace Downhill.Cars
     public class StuckHornPrompt : MonoBehaviour
     {
         string text;
-        GUIStyle style;
 
         void OnEnable() => text = $"The horn is stuck! Thump it: {DriverControls.HornHelp()}, over and over";
 
         void OnGUI()
         {
             if (DriverControls.MenuOpen) return;
-            float scale = Mathf.Max(0.75f, Screen.height / 1080f);
-            if (style == null) style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            style.normal.textColor = Color.white;
-            style.fontSize = Mathf.RoundToInt(24f * scale);
-            float width = Mathf.Min(Screen.width * 0.9f, 780f * scale), height = Screen.width * 0.9f < 780f * scale ? 90f * scale : 52f * scale;
-            GUI.Box(new Rect((Screen.width - width) * 0.5f, Screen.height * 0.78f - height * 0.5f, width, height), text, style);
+            Menus.MenuStyle.Prompt(text, 0.78f, clearOfDashboard: true);
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Downhill.Cars;
 using Downhill.Controls;
+using Downhill.Settings;
 using UnityEngine;
 
 namespace Downhill.CameraRig
@@ -56,7 +57,7 @@ namespace Downhill.CameraRig
         {
             LookAhead();
             FirstPerson.ReleaseMouse();
-            if (lens != null) lens.fieldOfView = ViewSettings.ThirdPersonFov; // or a player on foot would keep the wide one
+            if (lens != null) lens.fieldOfView = GameSettings.ThirdPersonFov; // or a player on foot would keep the wide one
         }
 
         void OnDestroy() => all.Remove(this);
@@ -94,15 +95,14 @@ namespace Downhill.CameraRig
             wantInside = target != null && FirstPerson.Wanted(); // or typing an address to join would switch it
             if (target == null) { FirstPerson.ReleaseMouse(); return; }
             var look = DriverControls.ReadLook(FirstPerson.HoldMouse());
-            float mouse = mouseDegreesPerPixel * ViewSettings.MouseSensitivity, stick = stickDegreesPerSecond * ViewSettings.StickSensitivity * Time.deltaTime;
-            float turn = look.lookX * mouse + look.stickX * stick;
-            float tip = look.lookY * mouse * (ViewSettings.InvertMouseY ? -1f : 1f) + look.stickY * stick * 0.6f * (ViewSettings.InvertStickY ? -1f : 1f);
+            FirstPerson.Adjust(ref look);
+            float turn = look.lookX * mouseDegreesPerPixel + look.stickX * stickDegreesPerSecond * Time.deltaTime;
+            float tip = look.lookY * mouseDegreesPerPixel + look.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
             if (turn != 0f || tip != 0f) lastLook = Time.time;
             bool seated = Driver() != null;
             yaw = seated ? ViewMath.SeatYaw(yaw, turn) : ViewMath.Wrap(yaw + turn);
             pitch = seated ? ViewMath.SeatPitch(pitch - tip) : ViewMath.ChaseTip(pitch - tip, Mathf.Atan2(height - 1f, distance) * Mathf.Rad2Deg);
-            float delay = ViewSettings.RecentreDelay;
-            if (delay <= 0f || Time.time - lastLook < delay || velocity.sqrMagnitude < 9f) return;
+            if (!SettingsRules.Recentres(GameSettings.RecentreDelay, Time.time - lastLook) || velocity.sqrMagnitude < 9f) return;
             yaw = Mathf.MoveTowards(yaw, 0f, recentreSpeed * Time.deltaTime);
             pitch = Mathf.MoveTowards(pitch, 0f, recentreSpeed * 0.5f * Time.deltaTime);
         }
@@ -111,11 +111,7 @@ namespace Downhill.CameraRig
         bool LookFromInside()
         {
             var seat = Driver();
-            if (seat != null && !inside)
-            {
-                yaw = pitch = 0f; // these were from behind the car
-                if (lens != null) lens.fieldOfView = ViewSettings.ThirdPersonFov; // what FirstPerson goes back to
-            }
+            if (seat != null && !inside) yaw = pitch = 0f; // these were from behind the car
             FirstPerson.Show(lens, seat != null ? seat.driver : null);
             if (seat == null)
             {
@@ -163,8 +159,8 @@ namespace Downhill.CameraRig
             Vector3 lookAt = middle + vel * (lookAhead * Mathf.Clamp01(1f - Mathf.Abs(yaw) / 90f));
             transform.rotation = Quaternion.LookRotation(lookAt - transform.position, Vector3.up);
 
-            widening = ViewMath.Ease(widening, ViewSettings.FovWidensWithSpeed ? ViewMath.Widening(vel.magnitude) : 0f, 3f, 3f, dt);
-            if (lens != null) lens.fieldOfView = ViewSettings.ThirdPersonFov + widening;
+            widening = ViewMath.Ease(widening, GameSettings.FovWidensWithSpeed ? ViewMath.Widening(vel.magnitude) : 0f, 3f, 3f, dt);
+            if (lens != null) lens.fieldOfView = GameSettings.ThirdPersonFov + widening;
         }
 
         /// <summary>Where the driver has moved the camera to, round the car. Left alone it is where it was.</summary>

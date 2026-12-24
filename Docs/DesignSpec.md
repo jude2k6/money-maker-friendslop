@@ -95,6 +95,7 @@ Handling is floaty and arcade-like, and damage is persistent: it changes how the
 
 - Cars can limp to the finish on three wheels. Finishing badly is funnier than respawning.
 - A totalled car stops, drops its cargo and leaves scavengeable parts behind. Its driver carries on down on foot (see On foot).
+- A car that has tipped over or got stuck can be flipped upright, but only when nearly still, and not over and over. It never undoes damage.
 - Damage carries over between stages and mountains unless the player pays to fix it.
 - Cargo takes damage too, and its condition sets its payout (see Economy).
 
@@ -103,12 +104,15 @@ Handling is floaty and arcade-like, and damage is persistent: it changes how the
 A totalled driver keeps playing on foot until the next checkpoint, where a loaner car is waiting. On foot there is one rule: anything you grab, you ride or carry.
 
 - **Hand-carry.** Grab one item of cargo and carry it down. It pays like normal cargo and is credited to the carrier.
+- **Weight matters.** The heavier the item, the slower they walk and turn, the lower they jump and the sooner they stumble or fall.
 - **Improvised sleds.** Ride whatever is lying around: a shopping cart, a sled, a tea tray, a car door.
 - **Dragged behind a car.** Grab a teammate's tow rope and get pulled down on your feet or on a door.
 - **Passengers.** Ride beside a teammate or on their roof. A passenger's weight counts, so leaning helps or hurts, and they can grab the wheel for a moment. Hard hits throw people off the roof.
 - **Animal rides.** On farm biomes, ride a goat, a cow or a pig. Each handles differently, and none handle well.
 
 The ride is the chaos and the carried item is the stake: a hard landing can drop it. If every car on the team is totalled, the run is over.
+
+A player who is trapped, on foot or in a car, can hold a button to be put back on the nearest trail that isn't further down. It is free for now, with a wait between uses.
 
 **Loaner car**
 
@@ -147,7 +151,7 @@ Each player picks a wheelbase, then fills up to two mod slots. Every option is a
 **Rules**
 
 - Mods cost money at the garage, so they compete with repairs.
-- Body panels can each have their own colour. Every car has default colours for now. Choosing colours and finishes such as rust comes later.
+- Body panels can each have their own colour. Every car has default colours for now. Players choose colours and finishes such as rust.
 - Mods are visible on the car, so teammates can read each other's builds at a glance.
 - Mods can break off in crashes and be lost on the mountain.
 - Mods can be scavenged from wrecked cars.
@@ -277,6 +281,7 @@ Each run resets on failure; light unlocks carry across runs, and variety comes m
 - [ ] Loaner car: can it be totalled, and is it free or taken from pay?
 - [ ] What the storm does when it catches the team
 - [ ] What happens to a player who dies again on foot
+- [ ] Whether getting unstuck costs anything
 - [ ] Quota scaling: a fixed rise per mountain, player count, or both
 - [ ] Starting money, repair and mod prices, checkpoint markup, and the size of the full crew multiplier
 - [ ] Garage speed against the "fast between runs" pillar

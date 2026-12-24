@@ -11,7 +11,7 @@ namespace Downhill.Settings
     {
         public const float LeastSensitivity = 0.25f, MostSensitivity = 3f, SensitivityStep = 0.25f;
         public const int LeastThirdPersonFov = 55, MostThirdPersonFov = 90, UsualThirdPersonFov = 65, FovStep = 5;
-        public const float UsualRecentreDelay = 1.5f, VolumeStep = 0.1f;
+        public const float UsualRecentreDelay = 3f, VolumeStep = 0.1f;
 
         /// <summary>Seconds without looking round before the view swings back. 0 never does.</summary>
         public static readonly float[] RecentreDelays = { 0f, 1.5f, 3f, 6f };
@@ -49,8 +49,22 @@ namespace Downhill.Settings
         public static bool Recentres(float delay, float sinceLook) => delay > 0f && sinceLook >= delay;
 
         /// <summary>A speed in words, such as "72 km/h" or "45 mph".</summary>
-        public static string Speed(float metresPerSecond, bool mph) =>
-            Math.Round(Math.Abs(metresPerSecond) * (mph ? 2.236936f : 3.6f)).ToString("0", CultureInfo.InvariantCulture) + (mph ? " mph" : " km/h");
+        public static string Speed(float metresPerSecond, bool mph) => SpeedNumber(metresPerSecond, mph) + " " + SpeedUnit(mph);
+
+        public static string SpeedUnit(bool mph) => mph ? "mph" : "km/h";
+
+        /// <summary>Only the number of it. Never negative.</summary>
+        public static string SpeedNumber(float metresPerSecond, bool mph)
+        {
+            float shown = Math.Abs(metresPerSecond) * (mph ? 2.236936f : 3.6f);
+            return float.IsNaN(shown) ? "0" : Math.Round(shown).ToString("0", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// How much the prompts in the world are magnified. Sizes are for 1080 lines, and unlike the menus they are never
+        /// made smaller than three quarters of that.
+        /// </summary>
+        public static float PromptScale(float screenHeight, float textScale) => Math.Max(0.75f, screenHeight / 1080f) * TextScale(textScale);
 
         /// <summary>
         /// How much the menus are magnified. Sizes are for 1080 lines. Bigger text makes everything bigger with it,

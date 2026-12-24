@@ -20,7 +20,7 @@ static class SettingsTests
         Check(SettingsRules.Sensitivity(0f) == 0.25f && SettingsRules.Sensitivity(99f) == 3f && SettingsRules.Sensitivity(-1f) == 0.25f && SettingsRules.Sensitivity(float.NaN) == 1f
             && SettingsRules.Sensitivity(float.PositiveInfinity) == 3f, "a sensitivity from a file is kept in range");
         Check(SettingsRules.ThirdPersonFov(0) == 55 && SettingsRules.ThirdPersonFov(200) == 90 && SettingsRules.ThirdPersonFov(SettingsRules.UsualThirdPersonFov) == 65, "so is a field of view");
-        Check(SettingsRules.RecentreDelay(1f) == 1.5f && SettingsRules.RecentreDelay(-5f) == 0f && SettingsRules.RecentreDelay(100f) == 6f && SettingsRules.RecentreDelay(float.NaN) == 1.5f
+        Check(SettingsRules.RecentreDelay(1f) == 1.5f && SettingsRules.RecentreDelay(-5f) == 0f && SettingsRules.RecentreDelay(100f) == 6f && SettingsRules.RecentreDelay(float.NaN) == 3f
             && SettingsRules.TextScale(1.3f) == 1.25f && SettingsRules.TextScale(40f) == 1.5f && SettingsRules.TextScale(float.NaN) == 1f, "delays and text sizes become ones there are to pick");
         Check(!SettingsRules.Recentres(0f, 100f) && !SettingsRules.Recentres(1.5f, 1f) && SettingsRules.Recentres(1.5f, 2f), "a view only swings back when asked to, after a while");
         Check(Near(SettingsRules.Step(1f, 1, 0.25f, 0.25f, 3f), 1.25f) && Near(SettingsRules.Step(1.1f, -1, 0.25f, 0.25f, 3f), 0.75f) && Near(SettingsRules.Step(3f, 1, 0.25f, 0.25f, 3f), 3f)
@@ -28,6 +28,8 @@ static class SettingsTests
         Check(SettingsRules.Speed(20f, false) == "72 km/h" && SettingsRules.Speed(20f, true) == "45 mph" && SettingsRules.Speed(-10f, false) == "36 km/h", "speeds in either unit");
         Check(Near(SettingsRules.UiScale(1920f, 1080f, 1f), 1f) && Near(SettingsRules.UiScale(1920f, 1080f, 1.5f), 1.5f) && Near(SettingsRules.UiScale(640f, 360f, 1f), 0.6f), "menus grow with the screen and the text size");
         Check(Near(SettingsRules.UiScale(1024f, 768f, 1.5f), 1024f / 1060f) && Near(SettingsRules.UiScale(800f, 1080f, 1.5f), 1f), "but never wider than the screen because of the text size");
+        Check(Near(SettingsRules.PromptScale(1080f, 1f), 1f) && Near(SettingsRules.PromptScale(1080f, 1.5f), 1.5f) && Near(SettingsRules.PromptScale(360f, 1f), 0.75f), "so do the prompts, which never get too small to read");
+        Check(SettingsRules.UsualRecentreDelay == 3f && SettingsRules.UsualThirdPersonFov == 65, "until someone picks otherwise the camera is as it has always been");
         Check(SettingsRules.Meter(0f) == 0f && SettingsRules.Meter(9f) == 1f && SettingsRules.Meter(0.02f) > 0.15f && SettingsRules.Meter(float.NaN) == 0f, "the microphone's bar shows quiet speech");
         var screen = (1920, 1080);
         var reported = new[] { (800, 600), (1920, 1080), (1920, 1080), (320, 200), (3840, 2160) };

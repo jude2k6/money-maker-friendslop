@@ -142,11 +142,7 @@ namespace Downhill.Menus
         public static bool OnlyRunPage { get; private set; }
 
         /// <summary>The pause, Controls, paint or settings screen is over ours, and has the controls.</summary>
-#if ENABLE_INPUT_SYSTEM
-        static bool Covered => ControlsScreen.IsOpen || PaintScreen.IsOpen || SettingsScreen.IsOpen || PauseMenu.IsOpen;
-#else
-        static bool Covered => PaintScreen.IsOpen || SettingsScreen.IsOpen || PauseMenu.IsOpen;
-#endif
+        static bool Covered => PauseMenu.Showing;
 
         void Update()
         {

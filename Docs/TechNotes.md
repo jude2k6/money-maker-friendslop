@@ -2,7 +2,7 @@
 
 Technical decisions and research for the downhill delivery game. The game design is in [DesignSpec.md](DesignSpec.md).
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Decided
 
@@ -45,13 +45,18 @@ Last updated: 2026-12-23
 
 ## Input and rebinding
 
-- **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F12 debug keys. Active Input Handling stays "Both".
+- **All driving input goes through the Input System**, including the keyboard, so it can be rebound. The legacy Input Manager is only used for the F1-F12 keys. Active Input Handling stays "Both".
 - **Actions are built in code** (`Controls/DriverProfile.cs`), not in an `.inputactions` asset: one `InputActionAsset` with a `Drive` map (Throttle, Brake, Steer, Handbrake, Tow, Flip, Lights, Talk, Use, Sprint, Menu, Emote, Horn) and two control schemes, `Keyboard` and `Gamepad`, which are also the binding groups. The `Actions` table there sets each action's required flag. Throttle, Brake, Steer and Flip are required (without Flip, a car on its roof is stuck). Handbrake, Tow, Lights, Talk, Use, Sprint and Menu are optional. On foot the same actions walk and jump, and Sprint is only for walking. Held on the keyboard, but on a gamepad one click lasts until they stop. The sticks and mouse are read directly there and can't be rebound.
 - **One profile** (`Controls/ControlBindings.cs`): WASD and arrows, plus whichever gamepad was used last. There is one player per machine, with no split-screen (decided 2026-12-22).
 - **Binding IDs are fixed** (`BindingRules.StableId`, an MD5 of a name like `Steer/kb-wasd/negative`). `LoadBindingOverridesFromJson` matches overrides to bindings by ID only, and a binding made in code gets a new random ID on every run, so saved rebinds wouldn't load without fixed IDs. Don't rename those slot names, or saved rebinds stop matching.
 - **The steering curve** (`sign(x)*|x|^1.6`) is a custom processor, `SteerCurveProcessor`, on the stick binding only. The D-pad and keys stay linear, and the curve stays on that binding when it's rebound.
 - **One-shots:** tow, flip and lights use `WasPressedThisFrame()`, read from `Update`. That relies on the default update mode (dynamic update).
 - **The run's screens** (`Menus/`) are IMGUI, like the debug panels, with their looks in `MenuStyle`. `MenuGui` adds keyboard and gamepad focus, and its fixed controls (`MenuControls`) can't be rebound. While one is open `DriverControls.MenuOpen` holds the handbrake and stops a walker, but talking still works.
+- **Escape** closes the top screen, and opens `PauseMenu` only if nothing took the press. A screen that calls `DriverControls.SetMenuOpen` is counted by itself. One that reads its own Escape must do nothing while `PauseMenu.Showing`.
+- **The mouse** is locked by `FirstPerson.HoldMouse`, called every frame by whichever camera is in use, and free while any menu or debug panel is open or there is nobody to look round with. Nothing else should set `Cursor.lockState`.
+- **Looking round** passes through `FirstPerson.Adjust` once in each camera, which applies the player's speed and inverting. The emote wheel takes the movement as it is.
+- **Text size** is in `MenuStyle.Scale` for menus and the dashboard, and `MenuStyle.PromptScale` for prompts. Draw prompts with `MenuStyle.Prompt`. From the top there is room for the unstuck prompt (0.665 of the way down), the dashboard's hint (0.737) and the walker's or horn's prompt (0.78).
+- **Keys ramp** (`KeyRamp`): a steering or throttle key eases in, and a stick or trigger passes straight through. That happens on the player's machine. One bit tells the host that keys are steering, so the wheel springs back faster.
 - **The Controls and paint screens** use `MenuGui` too. Only one is open at a time, over the run's screens. Each menu says for itself whether it is open (`DriverControls.SetMenuOpen`), as one can be opened from another. `MenuGate` keeps a menu deaf until every button is let go, so a press never works two of them. A button whose label changes, or isn't the only one with it, needs a key of its own for the focus to follow.
 - **Emotes** (`EmoteState`) are decided on the host, which checks each request and how soon it comes, and synced as the emote and a serial number in one `ushort`. The wheel closes while any menu is open. Passengers may use those that `EmoteRules.CanSit` lists: the emote moves the body, head and the arms it needs, and the rest keeps sitting. A payday is owed to each player paid until their own screens are out of the way, which their machine tells the host once.
 - **A new action's default can clash with saved controls.** List it in `DriverProfile.AddedLater`, and `YieldToSaved` leaves it unbound where the player already uses that key.
@@ -76,7 +81,10 @@ Last updated: 2026-12-23
 - `[ServerRpc]` is replaced by `[Rpc(SendTo.Server, InvokePermission = ...)]`.
 - `Object.GetInstanceID()` is a compile error in Unity 6.7. Use `GetEntityId` or your own IDs.
 - `Tools/check-compile.sh` type-checks networking code against signature stubs copied from the 3.2.1 source (`Tools/compile-stubs`). It doesn't run NGO's code generator, so some RPC and NetworkVariable rule violations only show up in Unity.
-- On 2026-12-23 the game was also compiled against the real 3.2.1 source and put through its code generator, with no errors, after each of the three rounds of merges. That isn't part of the tools.
+- On 2026-12-23 the game was also compiled against the real 3.2.1 source and put through its code generator, with no errors, after each of the three rounds of merges, and again on 2026-12-24 after the first round of extras. That isn't part of the tools.
+- **Raise `JoinRequest.Version`** whenever an RPC, NetworkVariable or packed state changes. The host then refuses other builds with a reason. It is 2 now. A host from before there were versions can't refuse anyone.
+- **Silence counts as letting go.** Held controls are resent every 0.05 s for cars and 0.1 s for walkers, and after 0.5 s without any the host lets go of the pedals, or stops the walker (`InputWatch`, `NetworkWalker`). A handbrake stays on. Presses go in a reliable message of their own, so they are neither lost nor repeated.
+- **Leave through `NetSession.Leave`.** A plain `Shutdown` looks like a lost connection.
 - A `NetworkObjectReference` made from an object that isn't spawned throws. A leaving player's car is despawned a moment before it is gone, so check `IsSpawned` first.
 - Set NetworkVariables in `OnNetworkSpawn`, not before `Spawn()`. The spawn message goes out after it, so clients still get the values, and setting them earlier logs a warning.
 
@@ -107,7 +115,7 @@ Sources:
 - **Our own voice code, not Steam's or Photon's**, for the CB and for voices on foot. It needs no SDK and works on Linux and Mono. A CB should sound bad, so 8 kHz IMA ADPCM is enough. Voices on foot use the same packets without the CB effects.
 - `RadioCodec`, `RadioTransmitter` and `RadioReceiver` are plain C# with tests. `MicrophoneInput` and `RadioSpeaker` connect them to Unity and have not been checked with a real microphone.
 - Packets are 163 bytes, 25 a second, sent unreliably: speaker to host, then host to each listener. The host checks the size, and only a car's owner can talk through it, in it or on foot.
-- **Who hears whom** is `VoiceRules.Route`: between two cars, the CB. If either is on foot, by distance: full volume to 3 m, silent at 30 m. The host sends one copy at most, and none to anyone 5 m or more out of earshot. Open mic (F10) never keys the CB.
+- **Who hears whom** is `VoiceRules.Route`: between two cars, the CB. If either is on foot, by distance: full volume to 3 m, silent at 30 m. The host sends one copy at most, and none to anyone 5 m or more out of earshot. Open mic never keys the CB.
 - Lenses glow through the `Headlight` and `Taillight` materials, which the model importer sets up so that builds keep the emissive shader.
 - **Passengers** share the car's CB. People in one car hear each other without it.
 - **Mute and volume** (`VoiceMix`) are each player's own, until they leave the game. Packets from someone muted are dropped before they reach a speaker, so they don't turn other sounds down either.
@@ -129,6 +137,8 @@ Sources:
 - **A Rigidbody capsule, not a CharacterController.** A CharacterController acts like an immovable post, so a car would crash into a person instead of shoving them.
 - **A separate network object per walker**, spawned with `SpawnWithOwnership` when a player gets out. The car stays their player object, so ownership, colour and the radio don't move. `NetSession` registers the prefab with `AddNetworkPrefab` before starting, on every machine.
 - **Host-authoritative like the cars**, so clients feel their ping when walking. Looking round is local and never lags. If walking feels bad over real lag, this is the first place to try client prediction.
+- **Weight** changes speed, acceleration, turning, jumping, air steering and balance, all through `CarryMath.Handling`. Rides use its jump too. The host does the moving, and only whether someone is stumbling is synced.
+- **Getting unstuck** (`UnstuckRules`, `NetworkRun.Unstuck`): the request goes through the player's `NetworkCar`, on foot too. The place is the nearest on the trail that isn't further down, nor in a camp still to be reached. Moving a car goes through `MoveCar`, which unties everything first.
 - **Ragdolls aren't synced.** Everyone is told when someone goes limp and how fast they were thrown, and each machine tumbles its own copy. The host's decides where they stand up, so on a client they may snap a little as they rise.
 - The model is taken out of the walker while limp, because moving a parent drags the tumbling bodies with it.
 - **Riding:** the animal's body carries the rider, whose own capsule is off. `NetworkWalker` syncs which animal, and each machine seats them on its own copy.
@@ -190,6 +200,8 @@ Sources:
 - **Always worked out from stock.** `CarFitter` never multiplies what is on the car, so builds can't compound. The F10 panel changes the stock numbers and the build goes back on top.
 - **A build is one 32-bit number** (`CarBuild`), where 0 is the stock car. Clients get it in the spawn message, so late joiners see it, and fit the same build for looks. Mods are stored by their place in `ModKind`, so only add to the end.
 - **Rolling over** depends on how far below the balance point the tyres pull. `rolloverResistance` moves that point. The stock car can't tip from cornering alone on flat ground (it would need about 3.7 g and the tyres give 1.1), but a short car with a lift kit can (about 1.0 g).
+- **Flipping:** the host's `FlipRules` decides, and a refused press does nothing, as it may be the start of a hold. The host's own rescues call `ResetUpright` without asking.
+- **The handbrake holds** a car slower than 1 m/s by cancelling gravity and pulling it back to where it stopped, never with more force than the tyres or brakes have, so a strong enough rope still drags it. This was only checked with sums along one line.
 - **Loose ground:** `MountainBuilder` sets `CarController.SurfaceUnder` to say which `Surface` a wheel is on. It gives null for anything that isn't part of the mountain, as the online scene has another slope where players wait, which must stay dry when the mountain is icy. In the hand-made test scenes nothing sets it, so everything grips like the trail. On an icy mountain it also sets `CarController.Icy`, which makes every surface slippery, the trail most of all. `SurfaceGrip` only affects sideways grip, because the car has no limit on drive or brake grip.
 - **A loaner is a build too**, with its body in the top four bits and nothing else. Every body is on the car's prefab and `CarBody` shows one. Most part names are on all of them, so find parts with `CarBody.Parts`, and again on `CarBody.Changed`. Measurements and colliders are in `BodyShape`. Loaners are in one piece: no doors to lose.
 - **The body bends to fit the wheelbase** (`BodyStretch`), which needs readable meshes, so `ModelImportSettings` imports vehicles that way. Anything given in the stock car's space goes through `StretchMap`.
@@ -203,7 +215,8 @@ Sources:
 
 - **Plain C#** in `Assets/Scripts/Rules`, with no UnityEngine, so they can be tested without a license. They run on the host, and illegal player requests are refused without changing anything.
 - **The rules know nothing about positions.** The host must check that a player is close enough, and work out for itself whether they are at a camp or on foot, never taking a client's word.
-- **Player ids survive a reconnect.** Netcode client ids don't, so each machine makes up a token once, keeps it in PlayerPrefs and sends it when joining, and `PlayerRoster` turns it into a player id. Only the host sees tokens, because knowing one is enough to take that player's place. A second copy of the game on one machine sends the same token and gets the next seat. Someone who rejoins before the host has noticed they dropped (up to 30 s) also looks like a second copy: on a mountain they are refused until then, and at the garage they come in as a new player.
+- **Player ids survive a reconnect.** Netcode client ids don't, so each machine makes up a token once, keeps it in PlayerPrefs and sends it when joining, and `PlayerRoster` turns it into a player id. Only the host sees tokens, because knowing one is enough to take that player's place. A second copy of the game on one machine sends the same token and gets the next seat. Players also send an id made up at each start of the game, so someone who rejoins before the host has noticed they dropped is let in at once and the old connection closed. After restarting the game they look like a second copy until the host notices (up to 30 s): on a mountain they are refused until then, and at the garage they come in as a new player.
+- **Names and colours** belong to the seat in `PlayerRoster`. The host cleans each name (`PlayerNames`) and sends them all with the run, so late joiners have them. A colour is kept on coming back unless someone here has it. Player ids can't pick colours, as they go past 4.
 - **Loaners are tracked twice:** `RunState` (`Ride`) and `PlayerGarage` (`hasLoaner`). `TeamRun` owns both and keeps them in step, so change the run through it. A test plays 200 random runs to check.
 - **Online, clients get the whole run**, packed by `RunCodec` (about 1 KB at most), whenever anything in it changes. They unpack it into their own `TeamRun`, so screens can ask it for prices and quotes without a round trip. A new field in the rules must be added to `RunCodec`, or clients won't see it. The stage clock is sent separately, once a second.
 - **Everything the screens say about the run** is in `RunText`, with tests that fail when a new enum value has no words.
@@ -250,6 +263,7 @@ Sources:
 
 - **Downhill > Check Everything** (`Editor/Checks`) reads scenes in preview scenes and saves nothing but its report, and compares the project's files before and after. Something it couldn't look at is listed as not checked, never as passed.
 - **It fails on any empty reference** in our scripts. One that may be empty goes in `ModelRules.MayBeEmpty`. Something new that the game needs on a prefab or in the catalogue should get a line in `CheckFiles` or `CheckMaterials`.
+- `CheckSaves` compares each saved number in `GameSettings.Numbers` with what the game makes of it. Add new ones there. `CheckFiles` wants each scene's camera to have the usual field of view, and the check in play looks for the menu, settings and dashboard.
 - **It calls `Awake` itself** on `CarFitter`, `CarCargo` and `WorldCargo`, as Unity doesn't outside Play mode, so those must not start needing anything else to be awake.
 - **Downhill > Check In Play Mode** is driven by the editor's update, asks before leaving unsaved scenes, and leaves Play mode after eight minutes at most. It doesn't host, so nothing online is checked.
 

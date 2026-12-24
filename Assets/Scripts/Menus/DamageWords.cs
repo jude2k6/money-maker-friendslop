@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Downhill.Cars;
 using Downhill.Rules;
 
 namespace Downhill.Menus
 {
     /// <summary>
-    /// What the dashboard says about the car: each kind of damage in plain words with what it does to the driving, where
-    /// its weight is, and its speed. Free of Unity, so it can be tested. Limits are placeholders.
+    /// What the dashboard says about the car: each kind of damage in plain words with what it does to the driving, and where
+    /// its weight is. Free of Unity, so it can be tested. Limits are placeholders.
     /// </summary>
     public static class DamageWords
     {
@@ -76,15 +75,6 @@ namespace Downhill.Menus
             if (!(Math.Max(aside, along) >= 1f)) return null;
             if (aside >= along) return right < 0f ? "Heavy on the left" : "Heavy on the right";
             return front < 0f ? "Heavy at the back" : "Heavy at the front";
-        }
-
-        public static string SpeedUnit(bool mph) => mph ? "mph" : "km/h";
-
-        /// <summary>A speed in m/s as the number on the dial. Never negative.</summary>
-        public static string Speed(float metresPerSecond, bool mph)
-        {
-            float shown = Math.Abs(metresPerSecond) * (mph ? 2.23694f : 3.6f);
-            return float.IsNaN(shown) ? "0" : Math.Round(shown).ToString("0", CultureInfo.InvariantCulture);
         }
     }
 }
