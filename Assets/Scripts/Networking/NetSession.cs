@@ -57,6 +57,8 @@ namespace Downhill.Networking
         bool wasIn, leaving;
         // Host only: players who are back while their old connection still looks alive.
         readonly List<Returning> returning = new List<Returning>();
+        // Host only: what was answered to those Netcode hasn't connected yet.
+        readonly Dictionary<ulong, NetworkManager.ConnectionApprovalResponse> answered = new Dictionary<ulong, NetworkManager.ConnectionApprovalResponse>();
 
         struct Returning { public ulong client, old; public JoinRequest who; public NetworkManager.ConnectionApprovalResponse response; }
 
@@ -132,6 +134,7 @@ namespace Downhill.Networking
             roster = new PlayerRoster();
             run = null;
             returning.Clear();
+            answered.Clear();
             GetReady();
             // Force our values over the transport's own -port/-ip command-line handling.
             transport.SetConnectionData(true, "127.0.0.1", port, "0.0.0.0"); // listen on every interface so LAN friends can join
@@ -176,6 +179,7 @@ namespace Downhill.Networking
         // Host side: who gets in, and where they start.
         void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
+            answered[request.ClientNetworkId] = response;
             var result = JoinRequest.Read(request.Payload, out var who);
             if (result != JoinRequest.Result.Ok)
             {
@@ -207,7 +211,7 @@ namespace Downhill.Networking
         {
             if (returning.Count == 0) return;
             if (net.IsServer && !net.ShutdownInProgress)
-                foreach (var back in returning)
+                foreach (var back in returning.ToArray())
                 {
                     // Without a reason it happens at once. Two requests can name the same old connection.
                     if (roster.PlayerOf(back.old) != PlayerRoster.Nobody) net.DisconnectClient(back.old, null);
@@ -221,7 +225,7 @@ namespace Downhill.Networking
 
         void Admit(ulong client, JoinRequest who, NetworkManager.ConnectionApprovalResponse response)
         {
-            if (net.ConnectedClientsIds.Count >= MaxPlayers)
+            if (roster.Here >= MaxPlayers) // Netcode's own list leaves out anyone else let in this frame
             {
                 Refuse(response, $"The crew is full ({MaxPlayers} players).");
                 return;
@@ -301,11 +305,19 @@ namespace Downhill.Networking
 
         void OnClientDisconnect(ulong clientId)
         {
-            if (net.IsServer) roster.Leave(clientId);
+            if (!net.IsServer) return;
+            roster.Leave(clientId);
+            // Netcode acts on an answer a frame later, even if they have gone by then. It would add a player who isn't
+            // there, with a car, and never notice.
+            if (!answered.Remove(clientId, out var response)) return;
+            response.Approved = response.Pending = false;
+            response.Reason = null;
+            returning.RemoveAll(back => back.client == clientId);
         }
 
         void OnClientConnected(ulong clientId)
         {
+            if (net.IsServer) answered.Remove(clientId);
             if (net.IsServer || clientId != net.LocalClientId) return;
             wasIn = true;
             status = $"Connected to {address}:{port}";
@@ -318,6 +330,7 @@ namespace Downhill.Networking
         void OnStopped(bool wasHost)
         {
             returning.Clear();
+            answered.Clear();
             if (leaving || !isActiveAndEnabled) return; // on purpose, or the game is closing
             if (wasHost) { status = "Hosting stopped because the network failed."; return; }
             status = "";
