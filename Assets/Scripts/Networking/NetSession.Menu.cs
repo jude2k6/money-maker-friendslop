@@ -60,7 +60,7 @@ namespace Downhill.Networking
         {
             LetBackIn();
             if (end == null) return;
-            if (PauseMenu.Showing) { endGate.Shut(); return; } // F11 or F12 opened a screen over the box, and Escape is for that
+            if (PauseMenu.Showing) { endGate.Shut(); return; } // F11 opened a screen over the box, and Escape is for that
             var input = MenuControls.Read();
             if (!endGate.IsOpen(input.held)) input = default;
             if (input.cancelPressed) ShowEnd(null);

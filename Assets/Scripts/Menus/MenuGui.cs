@@ -67,6 +67,10 @@ namespace Downhill.Menus
             // It can be opened half way through a frame, but Unity must lay it out before anything else.
             if (Event.current.type == EventType.Layout) laidOut = visible;
             if (!laidOut) return;
+#if ENABLE_INPUT_SYSTEM
+            // The click that is being bound mustn't also press a button.
+            if (ControlsScreen.TakesClicks && Event.current.isMouse) Event.current.Use();
+#endif
             MenuStyle.Prepare();
             GUI.depth = -2;
             var before = GUI.matrix;

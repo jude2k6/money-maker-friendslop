@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Downhill.Cars
 {
     /// <summary>
-    /// Pick a colour and a finish for each panel of your car, and what you look like. Open with F12, or from the
+    /// Pick a colour and a finish for each panel of your car, and what you look like. Open from the pause menu, or from the
     /// run's screens. Works by mouse, keyboard or gamepad. Changes show at once and are saved. Everything is free for now.
     /// </summary>
     public class PaintScreen : MonoBehaviour
@@ -68,10 +68,6 @@ namespace Downhill.Cars
 
         void Update()
         {
-#if ENABLE_LEGACY_INPUT_MANAGER
-            // Shift+F12 is a debug key (CarDebugHud).
-            if (Input.GetKeyDown(KeyCode.F12) && !(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))) Toggle();
-#endif
             if (!visible) return;
             var input = MenuControls.Read();
             if (!gate.IsOpen(input.held)) input = default;

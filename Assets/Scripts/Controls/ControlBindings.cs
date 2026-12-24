@@ -88,7 +88,7 @@ namespace Downhill.Controls
             }
 
             string json = Driver.asset.SaveBindingOverridesAsJson();
-            var data = new Dictionary<string, string> { { Driver.id, json } };
+            var data = new Dictionary<string, string> { { Driver.id, json }, { ControlLayout.LayoutKey, ControlLayout.Current.ToString() } };
             string path = FilePath;
             try
             {
@@ -146,9 +146,10 @@ namespace Downhill.Controls
                 return;
             }
 
-            if (!data.TryGetValue(driver.id, out string json)) return;
+            string json = ControlLayout.SavedProfile(data);
+            if (json == null) return;
             ApplyJson(driver, json);
-            driver.YieldToSaved();
+            driver.Upgrade(ControlLayout.LayoutOf(data));
             RepairMissing(driver, path);
             savedJson = driver.asset.SaveBindingOverridesAsJson();
         }
@@ -184,6 +185,14 @@ namespace Downhill.Controls
             p.ResetAction(action, DeviceFamily.Keyboard);
             p.ResetAction(action, DeviceFamily.Gamepad);
             Status = $"{action.name} reset to default";
+            var paths = p.BindingPaths();
+            foreach (var mine in paths)
+            {
+                if (mine.action != action.name) continue;
+                foreach (var other in paths)
+                    if (other.action != mine.action && other.family == mine.family && ControlLayout.Shares(other.action, mine.action) && BindingRules.Overlaps(other.path, mine.path))
+                        Status += $". {other.action} uses {Readable(mine.path)} too";
+            }
         }
 
         public static void ResetAll()
@@ -204,10 +213,10 @@ namespace Downhill.Controls
         // ---------- Interactive rebinding ----------
 
         /// <summary>
-        /// Listen for the next key (keyboard bindings) or gamepad control (gamepad bindings) and
-        /// bind it. Escape cancels, and so does waiting. The mouse, the F-keys (debug and menu keys) and Escape itself
-        /// can't be bound. If the new control is already used by another binding in the
-        /// same family, the two swap.
+        /// Listen for the next key or mouse button (keyboard bindings) or gamepad control (gamepad bindings) and
+        /// bind it. Escape cancels, and so does waiting. Moving the mouse or its wheel, the F-keys (debug and menu keys)
+        /// and Escape itself can't be bound. If the new control is already used by another binding that is listened to
+        /// at the same time, the two swap.
         /// </summary>
         public static void StartRebind(DriverProfile p, InputAction action, int bindingIndex)
         {
@@ -222,21 +231,25 @@ namespace Downhill.Controls
 
             var op = action.PerformInteractiveRebinding(bindingIndex)
                 .WithCancelingThrough("<Keyboard>/escape")
-                .WithControlsExcluding("<Mouse>")
-                .WithControlsExcluding("<Pointer>")
                 .WithControlsExcluding("<Keyboard>/anyKey")
                 .WithControlsExcluding("<Keyboard>/escape")
                 .WithControlsExcluding("<Gamepad>/start") // the pause menu's
                 .OnMatchWaitForAnother(0.1f)
                 .WithTimeout(RebindSeconds);
             for (int f = 1; f <= 12; f++) op.WithControlsExcluding($"<Keyboard>/f{f}");
-            op.WithControlsHavingToMatchPath(family == DeviceFamily.Keyboard ? "<Keyboard>" : "<Gamepad>");
+            // Any one of these will do. Of the mouse only its buttons, so that nothing that only moves is taken.
+            if (family == DeviceFamily.Gamepad) op.WithControlsHavingToMatchPath("<Gamepad>");
+            else
+            {
+                op.WithControlsHavingToMatchPath("<Keyboard>");
+                foreach (string button in MouseButtons) op.WithControlsHavingToMatchPath("<Mouse>/" + button);
+            }
 
             op.OnComplete(o =>
             {
                 string newPath = action.bindings[bindingIndex].effectivePath;
                 Status = $"{BindingName(action, bindingIndex)} is now {action.GetBindingDisplayString(bindingIndex)}";
-                ResolveConflicts(p, action, bindingIndex, family, oldPath, newPath);
+                ResolveConflicts(p, action, bindingIndex, oldPath, newPath);
                 FinishRebind();
             });
             op.OnCancel(o =>
@@ -247,6 +260,8 @@ namespace Downhill.Controls
             operation = op;
             op.Start();
         }
+
+        static readonly string[] MouseButtons = { "leftButton", "rightButton", "middleButton", "forwardButton", "backButton" };
 
         public static void CancelRebind()
         {
@@ -262,27 +277,25 @@ namespace Downhill.Controls
             if (driver != null) driver.rebinding = false; // the next read enables the actions again
         }
 
-        static void ResolveConflicts(DriverProfile p, InputAction action, int bindingIndex, DeviceFamily family, string oldPath, string newPath)
+        /// <summary>Actions newer than the first controls that nothing on this device presses, for the Controls screen.</summary>
+        public static bool IsUnboundNewcomer(string action, DeviceFamily family)
         {
-            if (BindingRules.IsUnbound(newPath) || SamePath(oldPath, newPath)) return;
-
-            // Same device family: swap, so no two actions share a control.
-            foreach (var other in p.map.actions)
+            if (Array.IndexOf(ControlLayout.AddedLater, action) < 0) return false;
+            bool any = false;
+            foreach (var b in Driver.BindingPaths())
             {
-                var bindings = other.bindings;
-                for (int i = 0; i < bindings.Count; i++)
-                {
-                    if (other == action && i == bindingIndex) continue;
-                    var b = bindings[i];
-                    if (b.isComposite || DriverProfile.FamilyOf(b) != family || !SamePath(b.effectivePath, newPath)) continue;
-                    other.ApplyBindingOverride(i, oldPath ?? "");
-                    Status += $". Swapped: {BindingName(other, i)} is now {Readable(oldPath)}";
-                }
+                if (b.action != action || b.family != family) continue;
+                if (!BindingRules.IsUnbound(b.path)) return false;
+                any = true;
             }
+            return any;
         }
 
-        static bool SamePath(string a, string b) =>
-            !BindingRules.IsUnbound(a) && !BindingRules.IsUnbound(b) && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        static void ResolveConflicts(DriverProfile p, InputAction action, int bindingIndex, string oldPath, string newPath)
+        {
+            foreach (var (other, i, path) in p.Swap(action, bindingIndex, oldPath, newPath))
+                Status += $". Swapped: {BindingName(other, i)} is now {Readable(path)}";
+        }
 
         static string Readable(string path) =>
             BindingRules.IsUnbound(path) ? "unbound" : InputControlPath.ToHumanReadableString(path, InputControlPath.HumanReadableStringOptions.OmitDevice);

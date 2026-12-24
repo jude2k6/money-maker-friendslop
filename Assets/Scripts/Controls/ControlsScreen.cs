@@ -1,4 +1,5 @@
 #if ENABLE_INPUT_SYSTEM
+using System.Collections.Generic;
 using Downhill.Cars;
 using Downhill.Menus;
 using UnityEngine;
@@ -35,10 +36,15 @@ namespace Downhill.Controls
         // would be bound to that.
         InputAction changing;
         int changingIndex;
+        DeviceFamily changingFamily;
         bool asked;
         float quietUntil;
 
         public static bool IsOpen => instance != null && instance.visible;
+
+        /// <summary>A mouse button is being picked, or has just been: the menus leave clicks alone.</summary>
+        public static bool TakesClicks => instance != null && instance.visible &&
+            (instance.changing != null && instance.changingFamily == DeviceFamily.Keyboard || Time.unscaledTime < instance.quietUntil);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -100,7 +106,8 @@ namespace Downhill.Controls
             var input = MenuControls.Read();
             if (ControlBindings.IsRebinding) quietUntil = Time.unscaledTime + QuietAfterRebind;
             if (Time.unscaledTime < quietUntil) gate.Shut(); // what gets bound mustn't also press or close anything here
-            bool listening = gate.IsOpen(input.held);
+            // Nor may a mouse button still be down when the listening starts.
+            bool listening = gate.IsOpen(input.held || changing != null && DriverControls.MouseDown);
 
             if (changing != null && !ControlBindings.IsRebinding)
             {
@@ -121,6 +128,7 @@ namespace Downhill.Controls
             ControlBindings.CancelRebind();
             changing = action;
             changingIndex = index;
+            changingFamily = DriverProfile.FamilyOf(action.bindings[index]);
             asked = false;
             gate.Shut();
         }
@@ -132,32 +140,38 @@ namespace Downhill.Controls
             var p = ControlBindings.Driver;
             gui.Title("Controls");
             if (changing != null)
-                GUILayout.Label($"Press a key or button for {ControlBindings.BindingName(changing, changingIndex)}. " +
+                GUILayout.Label($"Press a {(changingFamily == DeviceFamily.Keyboard ? "key or mouse button" : "gamepad button")} for {ControlBindings.BindingName(changing, changingIndex)}. " +
                                 $"Escape or {ControlBindings.RebindSeconds:0} seconds' wait cancels.", MenuStyle.Success);
-            else gui.Text("Pick a binding to change it. * marks controls you can't save without.");
+            else gui.Text("Pick a binding to change it. * marks controls you can't save without. Driving and on-foot controls may share a key.");
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("Action", MenuStyle.Heading, GUILayout.Width(ActionWidth));
-            GUILayout.Label("Keyboard", MenuStyle.Heading, GUILayout.Width(BindingWidth));
+            GUILayout.Label("Keyboard and mouse", MenuStyle.Heading, GUILayout.Width(BindingWidth));
             GUILayout.Label("Gamepad", MenuStyle.Heading, GUILayout.Width(BindingWidth));
             GUILayout.EndHorizontal();
 
+            var unbound = new List<string>();
             gui.BeginBody();
             foreach (var def in DriverProfile.Actions)
             {
                 var action = p.Action(def.name);
                 bool kbMissing = p.IsMissing(def.name, DeviceFamily.Keyboard);
                 bool padMissing = p.IsMissing(def.name, DeviceFamily.Gamepad);
+                bool kbEmpty = ControlBindings.IsUnboundNewcomer(def.name, DeviceFamily.Keyboard);
+                bool padEmpty = ControlBindings.IsUnboundNewcomer(def.name, DeviceFamily.Gamepad);
+                if (kbEmpty) unbound.Add(def.label + " (keyboard)");
+                if (padEmpty) unbound.Add(def.label + " (gamepad)");
 
                 GUILayout.BeginHorizontal();
-                GUILayout.Label((def.required ? "* " : "  ") + def.label, kbMissing || padMissing ? MenuStyle.Warning : MenuStyle.Text, GUILayout.Width(ActionWidth));
-                BindingColumn(p, action, DeviceFamily.Keyboard, kbMissing);
-                BindingColumn(p, action, DeviceFamily.Gamepad, padMissing);
+                GUILayout.Label((def.required ? "* " : "  ") + def.label, kbMissing || padMissing || kbEmpty || padEmpty ? MenuStyle.Warning : MenuStyle.Text, GUILayout.Width(ActionWidth));
+                BindingColumn(p, action, DeviceFamily.Keyboard, kbMissing || kbEmpty);
+                BindingColumn(p, action, DeviceFamily.Gamepad, padMissing || padEmpty);
                 gui.Button(def.name + "/reset", "Reset", () => ControlBindings.ResetAction(p, action), GUILayout.ExpandWidth(false));
                 GUILayout.EndHorizontal();
             }
             gui.EndBody();
 
+            if (unbound.Count > 0) gui.Warning("Not bound: " + string.Join(", ", unbound) + ". Where the usual button was in use already, pick another.");
             var problems = ControlBindings.Problems();
             foreach (var problem in problems) gui.Warning(problem);
             if (ControlBindings.Status.Length > 0) gui.Text(ControlBindings.Status);

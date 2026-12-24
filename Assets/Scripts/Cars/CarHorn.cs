@@ -108,13 +108,10 @@ namespace Downhill.Cars
     /// <summary>Tells the driver how to shut a stuck horn up. Only there while they need it.</summary>
     public class StuckHornPrompt : MonoBehaviour
     {
-        string text;
-
-        void OnEnable() => text = $"The horn is stuck! Thump it: {DriverControls.HornHelp()}, over and over";
-
         void OnGUI()
         {
             if (DriverControls.MenuOpen) return;
+            string text = $"The horn is stuck! Thump it: {DriverControls.HornHelp()}, over and over";
             Menus.MenuStyle.Prompt(text, 0.78f, clearOfDashboard: true);
         }
     }

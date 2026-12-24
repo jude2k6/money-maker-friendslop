@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Downhill.Cars;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.Utilities;
 
 namespace Downhill.Controls
@@ -27,30 +28,6 @@ namespace Downhill.Controls
             this.type = type;
             this.controlType = controlType;
         }
-    }
-
-    /// <summary>One set of default keys. The player can use any of the sets.</summary>
-    public sealed class KeyboardDefaults
-    {
-        /// <summary>Short tag used in the stable binding IDs. Never change it, or saved rebinds stop matching.</summary>
-        public string tag;
-        public string throttle, brake, steerLeft, steerRight, handbrake, tow, flip, lights, talk, use, sprint, emote, horn, view;
-
-        public static readonly KeyboardDefaults Wasd = new KeyboardDefaults
-        {
-            tag = "wasd", throttle = "<Keyboard>/w", brake = "<Keyboard>/s", steerLeft = "<Keyboard>/a", steerRight = "<Keyboard>/d",
-            handbrake = "<Keyboard>/space", tow = "<Keyboard>/e", flip = "<Keyboard>/r",
-            lights = "<Keyboard>/q", talk = "<Keyboard>/v", use = "<Keyboard>/f", sprint = "<Keyboard>/leftShift",
-            emote = "<Keyboard>/g", horn = "<Keyboard>/h", view = "<Keyboard>/c",
-        };
-
-        public static readonly KeyboardDefaults Arrows = new KeyboardDefaults
-        {
-            tag = "arrows", throttle = "<Keyboard>/upArrow", brake = "<Keyboard>/downArrow", steerLeft = "<Keyboard>/leftArrow",
-            steerRight = "<Keyboard>/rightArrow", handbrake = "<Keyboard>/rightCtrl", tow = "<Keyboard>/rightShift", flip = "<Keyboard>/backspace",
-            lights = "<Keyboard>/slash", talk = "<Keyboard>/period", use = "<Keyboard>/enter", sprint = "<Keyboard>/rightAlt",
-            emote = "<Keyboard>/comma", horn = "<Keyboard>/semicolon", view = "<Keyboard>/quote",
-        };
     }
 
     /// <summary>
@@ -78,7 +55,8 @@ namespace Downhill.Controls
             new DriveActionDef("Throttle", "Accelerate / walk forward", required: true, InputActionType.Value, "Axis"),
             new DriveActionDef("Brake", "Brake / walk back", required: true, InputActionType.Value, "Axis"),
             new DriveActionDef("Steer", "Steer / walk sideways", required: true, InputActionType.Value, "Axis"),
-            new DriveActionDef("Handbrake", "Handbrake / jump", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Handbrake", "Handbrake", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Jump", "Jump (passenger: grab wheel)", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Tow", "Tie / untie tow rope", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Flip", "Flip upright (hold: get unstuck)", required: true, InputActionType.Button, "Button"),
             new DriveActionDef("Lights", "Lights on / off", required: false, InputActionType.Button, "Button"),
@@ -89,10 +67,10 @@ namespace Downhill.Controls
             new DriveActionDef("Emote", "Emote on foot (hold and point)", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Horn", "Horn", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("View", "First / third person", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("LookBack", "Look back (hold)", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Throw", "Throw / drop (coming later)", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Ping", "Ping (coming later)", required: false, InputActionType.Button, "Button"),
         };
-
-        /// <summary>Actions added after people had saved controls, whose default may be a key they gave to something else.</summary>
-        public static readonly string[] AddedLater = { "Emote", "Horn", "View" };
 
         public static IEnumerable<ActionRule> Rules
         {
@@ -105,15 +83,19 @@ namespace Downhill.Controls
         public readonly string id;
         public readonly InputActionAsset asset;
         public readonly InputActionMap map;
-        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use, sprint, menu, emote, horn, view;
+        public readonly InputAction throttle, brake, steer, handbrake, tow, flip, lights, talk, use, sprint, menu, emote, horn, view, jump, throwIt, lookBack, ping;
 
         /// <summary>True while an interactive rebind on this profile is listening, so reads don't re-enable it.</summary>
         public bool rebinding;
 
         Keyboard boundKeyboard;
         Gamepad boundPad;
+        Mouse boundMouse;
         bool devicesSet;
-        bool padSprint; // clicked on, until they stop
+        readonly Dictionary<System.Guid, string> slots = new Dictionary<System.Guid, string>();
+
+        /// <summary>Mouse buttons count. Not while the mouse is free for clicking (see <see cref="MouseGate"/>).</summary>
+        public bool mouseLive;
 
         public DriverProfile(string id, params KeyboardDefaults[] keyboards)
         {
@@ -145,170 +127,184 @@ namespace Downhill.Controls
             emote = Add("Emote");
             horn = Add("Horn");
             view = Add("View");
+            jump = Add("Jump");
+            throwIt = Add("Throw");
+            lookBack = Add("LookBack");
+            ping = Add("Ping");
 
-            foreach (var k in keyboards)
+            var defaults = ControlLayout.Defaults(keyboards);
+            foreach (var d in defaults)
             {
-                string kb = "kb-" + k.tag;
-                Bind(throttle, kb, k.throttle, KeyboardGroup);
-                Bind(brake, kb, k.brake, KeyboardGroup);
-                steer.AddCompositeBinding("1DAxis");
-                BindPart(steer, kb, "negative", k.steerLeft);
-                BindPart(steer, kb, "positive", k.steerRight);
-                Bind(handbrake, kb, k.handbrake, KeyboardGroup);
-                Bind(tow, kb, k.tow, KeyboardGroup);
-                Bind(flip, kb, k.flip, KeyboardGroup);
-                Bind(lights, kb, k.lights, KeyboardGroup);
-                Bind(talk, kb, k.talk, KeyboardGroup);
-                Bind(use, kb, k.use, KeyboardGroup);
-                Bind(sprint, kb, k.sprint, KeyboardGroup);
-                Bind(emote, kb, k.emote, KeyboardGroup);
-                Bind(horn, kb, k.horn, KeyboardGroup);
-                Bind(view, kb, k.view, KeyboardGroup);
+                var action = Action(d.action);
+                string group = d.family == DeviceFamily.Gamepad ? GamepadGroup : KeyboardGroup;
+                if (d.part.Length == 0)
+                    Bind(action, d, group, d.action == "Steer" && d.slot == "pad" ? SteerCurveProcessor.Name : null);
+                else
+                {
+                    // The two keys of one set follow each other in the list.
+                    if (d.part == "negative") action.AddCompositeBinding("1DAxis");
+                    BindPart(action, d);
+                }
+                slots[d.Id] = d.slot;
             }
-
-            Bind(menu, "kb", "<Keyboard>/tab", KeyboardGroup); // not driving, so one key does for both sets
-
-            // Gamepad (Xbox names; PlayStation and Switch pads use the same positions). Triggers and
-            // stick already have Unity's default deadzones; the stick also gets the steering curve.
-            Bind(throttle, "pad", "<Gamepad>/rightTrigger", GamepadGroup);
-            Bind(brake, "pad", "<Gamepad>/leftTrigger", GamepadGroup);
-            Bind(steer, "pad", "<Gamepad>/leftStick/x", GamepadGroup, SteerCurveProcessor.Name);
-            Bind(steer, "pad-dpad", "<Gamepad>/dpad/x", GamepadGroup);
-            Bind(handbrake, "pad", "<Gamepad>/buttonSouth", GamepadGroup);
-            Bind(tow, "pad", "<Gamepad>/buttonWest", GamepadGroup);
-            Bind(flip, "pad", "<Gamepad>/buttonNorth", GamepadGroup);
-            Bind(lights, "pad", "<Gamepad>/rightShoulder", GamepadGroup);
-            Bind(talk, "pad", "<Gamepad>/leftShoulder", GamepadGroup);
-            Bind(use, "pad", "<Gamepad>/buttonEast", GamepadGroup);
-            Bind(sprint, "pad", "<Gamepad>/leftStickPress", GamepadGroup);
-            Bind(menu, "pad", "<Gamepad>/select", GamepadGroup);
-            Bind(emote, "pad", "<Gamepad>/dpad/up", GamepadGroup);
-            Bind(horn, "pad", "<Gamepad>/rightStickPress", GamepadGroup);
-            Bind(view, "pad", "<Gamepad>/dpad/down", GamepadGroup);
         }
 
-        static void Bind(InputAction action, string slot, string path, string group, string processors = null)
+        static void Bind(InputAction action, DefaultBinding d, string group, string processors)
         {
             action.AddBinding(new InputBinding
             {
-                path = path,
+                path = d.path,
                 groups = group,
                 processors = processors,
-                id = BindingRules.StableId($"{action.name}/{slot}"),
+                id = d.Id,
             });
         }
 
-        static void BindPart(InputAction action, string slot, string part, string path)
+        static void BindPart(InputAction action, DefaultBinding d)
         {
             action.AddBinding(new InputBinding
             {
-                name = part,
-                path = path,
+                name = d.part,
+                path = d.path,
                 groups = KeyboardGroup,
                 isPartOfComposite = true,
-                id = BindingRules.StableId($"{action.name}/{slot}/{part}"),
+                id = d.Id,
             });
         }
 
         public InputAction Action(string name) => map.FindAction(name, throwIfNotFound: true);
 
         /// <summary>
-        /// Listen to the keyboard and one gamepad, the last one used, so a second pad lying on its
+        /// Listen to the keyboard, the mouse and one gamepad, the last one used, so a second pad lying on its
         /// trigger can't drive the car. Only re-resolves bindings when the devices change.
         /// </summary>
         public void UseDevices(Gamepad pad)
         {
             var keyboard = Keyboard.current;
-            if (devicesSet && keyboard == boundKeyboard && pad == boundPad) return;
+            var mouse = Mouse.current;
+            if (devicesSet && keyboard == boundKeyboard && pad == boundPad && mouse == boundMouse) return;
             boundKeyboard = keyboard;
             boundPad = pad;
+            boundMouse = mouse;
             devicesSet = true;
-            var list = new List<InputDevice>(2);
+            var list = new List<InputDevice>(3);
             if (keyboard != null) list.Add(keyboard);
+            if (mouse != null) list.Add(mouse);
             if (pad != null) list.Add(pad);
             asset.devices = new ReadOnlyArray<InputDevice>(list.ToArray());
         }
 
-        public CarInputState Read(Gamepad pad)
+        /// <summary>Gets the actions listening. False while a rebind has them.</summary>
+        bool Listening(Gamepad pad)
         {
             UseDevices(pad);
-            if (rebinding) return default;
+            if (rebinding) return false;
             if (!asset.enabled) asset.Enable();
+            return true;
+        }
 
+        static bool HasMouse(InputAction action)
+        {
+            var controls = action.controls;
+            for (int i = 0; i < controls.Count; i++)
+                if (controls[i].device is Mouse) return true;
+            return false;
+        }
+
+        bool Usable(InputControl control) => mouseLive || !(control.device is Mouse);
+
+        // With the mouse among an action's controls, they are looked at one by one, to leave it out when it is free.
+
+        bool Down(InputAction action)
+        {
+            if (!HasMouse(action)) return action.IsPressed();
+            var controls = action.controls;
+            for (int i = 0; i < controls.Count; i++)
+                if (Usable(controls[i]) && controls[i].IsPressed()) return true;
+            return false;
+        }
+
+        bool Pressed(InputAction action)
+        {
+            if (!HasMouse(action)) return action.WasPressedThisFrame();
+            var controls = action.controls;
+            bool pressed = false;
+            for (int i = 0; i < controls.Count; i++)
+            {
+                if (!Usable(controls[i]) || !(controls[i] is ButtonControl button)) continue;
+                if (button.wasPressedThisFrame) pressed = true;
+                else if (button.isPressed) return false; // it was down already
+            }
+            return pressed;
+        }
+
+        float Value(InputAction action)
+        {
+            if (!mouseLive && HasMouse(action))
+            {
+                var controls = action.controls;
+                for (int i = 0; i < controls.Count; i++)
+                    if (controls[i].device is Mouse && controls[i].IsPressed()) return 0f;
+            }
+            return action.ReadValue<float>();
+        }
+
+        public CarInputState Read(Gamepad pad)
+        {
+            if (!Listening(pad)) return default;
             return new CarInputState
             {
-                throttle = DriveMath.Throttle(throttle.ReadValue<float>(), brake.ReadValue<float>()),
-                steer = DriveMath.Clamp(steer.ReadValue<float>(), -1f, 1f),
-                handbrake = handbrake.IsPressed(),
-                towPressed = tow.WasPressedThisFrame(),
-                resetPressed = flip.WasPressedThisFrame(),
-                lightsPressed = lights.WasPressedThisFrame(),
-                talk = talk.IsPressed(),
-                horn = horn.IsPressed(),
-                usePressed = use.WasPressedThisFrame(),
+                throttle = DriveMath.Throttle(Value(throttle), Value(brake)),
+                steer = DriveMath.Clamp(Value(steer), -1f, 1f),
+                handbrake = Down(handbrake),
+                towPressed = Pressed(tow),
+                resetPressed = Pressed(flip),
+                lightsPressed = Pressed(lights),
+                talk = Down(talk),
+                horn = Down(horn),
+                usePressed = Pressed(use),
             };
         }
 
-        public bool MenuPressed(Gamepad pad)
-        {
-            UseDevices(pad);
-            if (rebinding) return false;
-            if (!asset.enabled) asset.Enable();
-            return menu.WasPressedThisFrame();
-        }
+        public bool MenuPressed(Gamepad pad) => Listening(pad) && Pressed(menu);
 
-        public bool ViewPressed(Gamepad pad)
-        {
-            UseDevices(pad);
-            if (rebinding) return false;
-            if (!asset.enabled) asset.Enable();
-            return view.WasPressedThisFrame();
-        }
+        public bool ViewPressed(Gamepad pad) => Listening(pad) && Pressed(view);
 
-        public bool FlipHeld(Gamepad pad)
-        {
-            UseDevices(pad);
-            if (rebinding) return false;
-            if (!asset.enabled) asset.Enable();
-            return flip.IsPressed();
-        }
+        public bool FlipHeld(Gamepad pad) => Listening(pad) && Down(flip);
 
-        public bool TalkHeld(Gamepad pad)
-        {
-            UseDevices(pad);
-            if (rebinding) return false;
-            if (!asset.enabled) asset.Enable();
-            return talk.IsPressed();
-        }
+        public bool TalkHeld(Gamepad pad) => Listening(pad) && Down(talk);
+
+        public bool LookBackHeld(Gamepad pad) => Listening(pad) && Down(lookBack);
+
+        /// <summary>Whether one of the buttons that nothing uses yet is down, and whether it was pressed just now.</summary>
+        public (bool down, bool pressed) Button(Gamepad pad, InputAction action) =>
+            Listening(pad) ? (Down(action), Pressed(action)) : (false, false);
 
         /// <summary>
-        /// The same controls on foot: the driving keys walk and the handbrake jumps, so rebinding one changes both.
-        /// The sticks and the mouse are read directly, because they aren't bindings anyone needs to change.
+        /// The same controls on foot: the driving keys walk. The sticks and the mouse are read directly, because they
+        /// aren't bindings anyone needs to change.
         /// </summary>
         public OnFootControls ReadOnFoot(Gamepad pad, bool useMouse)
         {
-            UseDevices(pad);
-            if (rebinding) return default;
-            if (!asset.enabled) asset.Enable();
+            if (!Listening(pad)) return default;
 
             var s = new OnFootControls
             {
-                right = DriveMath.Clamp(steer.ReadValue<float>(), -1f, 1f),
-                forward = DriveMath.Throttle(throttle.ReadValue<float>(), brake.ReadValue<float>()),
-                jumpPressed = handbrake.WasPressedThisFrame(),
-                usePressed = use.WasPressedThisFrame(),
-                emotePressed = emote.WasPressedThisFrame(),
-                emoteHeld = emote.IsPressed(),
+                right = DriveMath.Clamp(Value(steer), -1f, 1f),
+                forward = DriveMath.Throttle(Value(throttle), Value(brake)),
+                jumpPressed = Pressed(jump),
+                usePressed = Pressed(use),
+                emotePressed = Pressed(emote),
+                emoteHeld = Down(emote),
+                sprint = Down(sprint),
+                sprintPressed = Pressed(sprint),
             };
+            if (s.sprintPressed) s.sprintByPad = sprint.activeControl?.device is Gamepad;
             if (pad != null)
             {
                 Vector2 walk = pad.leftStick.ReadValue();
                 if (walk != Vector2.zero) { s.right = walk.x; s.forward = walk.y; } // the deadzone is already taken off
             }
-            // Holding the stick in while steering with it is awkward, so on a gamepad one click lasts until they stop.
-            if (sprint.WasPressedThisFrame() && sprint.activeControl?.device is Gamepad) padSprint = true;
-            if (s.right * s.right + s.forward * s.forward < 0.04f) padSprint = false;
-            s.sprint = padSprint || sprint.IsPressed();
             Look(pad, useMouse, ref s);
             return s;
         }
@@ -348,31 +344,76 @@ namespace Downhill.Controls
             {
                 var b = bindings[i];
                 if (b.isComposite) { composite = i; continue; }
-                var family = FamilyOf(b);
-                var path = b.isPartOfComposite
-                    ? BindingPath.Part(b.action, family, composite, PartLabel(b.name), b.effectivePath)
-                    : BindingPath.Plain(b.action, family, b.effectivePath);
-                path.overridden = b.overridePath != null;
-                result.Add(path);
+                result.Add(PathOf(b, composite));
             }
             return result;
         }
 
-        /// <summary>Leaves a newer action unbound where its default is a control the player had already moved elsewhere.</summary>
-        public void YieldToSaved()
+        BindingPath PathOf(InputBinding b, int composite)
+        {
+            var family = FamilyOf(b);
+            var path = b.isPartOfComposite
+                ? BindingPath.Part(b.action, family, composite, PartLabel(b.name), b.effectivePath)
+                : BindingPath.Plain(b.action, family, b.effectivePath);
+            path.overridden = b.overridePath != null;
+            slots.TryGetValue(b.id, out path.slot);
+            return path;
+        }
+
+        /// <summary>Brings overrides just loaded from a file up to date (see <see cref="ControlLayout.Upgrade"/>).</summary>
+        public void Upgrade(int layout)
         {
             var paths = BindingPaths();
-            foreach (string name in AddedLater)
+            var was = new List<BindingPath>(paths);
+            ControlLayout.Upgrade(paths, layout);
+            int n = 0;
+            var bindings = map.bindings;
+            var changes = new List<(System.Guid id, string action, string path)>();
+            for (int i = 0; i < bindings.Count; i++)
             {
-                var action = Action(name);
+                var b = bindings[i];
+                if (b.isComposite) continue;
+                if (paths[n].path != was[n].path || paths[n].overridden != was[n].overridden) changes.Add((b.id, b.action, paths[n].path));
+                n++;
+            }
+            foreach (var (id, action, path) in changes) Override(id, action, path);
+        }
+
+        void Override(System.Guid id, string action, string path)
+        {
+            var found = Action(action);
+            var bindings = found.bindings;
+            for (int i = 0; i < bindings.Count; i++)
+                if (bindings[i].id == id) found.ApplyBindingOverride(i, path);
+        }
+
+        /// <summary>Frees the control one binding was just moved to (see <see cref="BindingRules.Swaps"/>). Returns what changed.</summary>
+        public List<(InputAction action, int index, string path)> Swap(InputAction moved, int bindingIndex, string oldPath, string newPath)
+        {
+            var places = new List<(InputAction action, int index)>();
+            var paths = new List<BindingPath>();
+            int from = -1;
+            foreach (var action in map.actions)
+            {
                 var bindings = action.bindings;
+                int composite = -1;
                 for (int i = 0; i < bindings.Count; i++)
                 {
-                    var b = bindings[i];
-                    if (b.overridePath == null && BindingRules.IsTaken(BindingPath.Plain(name, FamilyOf(b), b.path), paths))
-                        action.ApplyBindingOverride(i, "");
+                    if (bindings[i].isComposite) { composite = i; continue; }
+                    if (action == moved && i == bindingIndex) from = paths.Count;
+                    places.Add((action, i));
+                    paths.Add(PathOf(bindings[i], composite));
                 }
             }
+            var changed = new List<(InputAction, int, string)>();
+            if (from < 0) return changed;
+            foreach (var (index, path) in BindingRules.Swaps(paths, from, oldPath, newPath))
+            {
+                var (action, i) = places[index];
+                action.ApplyBindingOverride(i, path);
+                changed.Add((action, i, path));
+            }
+            return changed;
         }
 
         public List<MissingBinding> FindMissing() => BindingRules.FindMissing(Rules, BindingPaths(), BothFamilies);
@@ -407,8 +448,9 @@ namespace Downhill.Controls
                 if (b.isPartOfComposite) continue;
                 int first = b.isComposite ? i + 1 : i;
                 if (first >= bindings.Count || FamilyOf(bindings[first]) != family) continue;
+                if (!b.isComposite && BindingRules.IsUnbound(b.effectivePath)) continue;
                 string s = action.GetBindingDisplayString(i);
-                parts.Add(string.IsNullOrEmpty(s) ? "(none)" : s);
+                if (!string.IsNullOrEmpty(s)) parts.Add(s);
             }
             return parts.Count == 0 ? "(none)" : string.Join(" / ", parts);
         }
@@ -416,8 +458,8 @@ namespace Downhill.Controls
         /// <summary>One help line, e.g. "W accelerate, S brake/reverse, A/D steer, ...", built from the live bindings.</summary>
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
-            $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright (hold to get unstuck, on foot too), " +
-            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot, {Display(view, family)} first or third person";
+            $"{Display(handbrake, family)} handbrake, {Display(jump, family)} jump, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright (hold to get unstuck, on foot too), " +
+            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot, {Display(view, family)} first or third person, hold {Display(lookBack, family)} to look back";
     }
 }
 #endif
