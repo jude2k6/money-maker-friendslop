@@ -7,6 +7,14 @@ namespace Downhill.Animation
     {
         public float speed;
         public bool carry, fall, talk, panic, tumble;
+        [Tooltip("Of what they carry, kg.")]
+        public float kg;
+        [Tooltip("Walking this way instead of forwards: x is to the right and z ahead.")]
+        public Vector3 way = Vector3.forward;
+        [Tooltip("Jumping again and again, this high, metres. Something heavy to carry makes it lower.")]
+        public float jump;
+        [Tooltip("Turning on the spot, degrees a second.")]
+        public float turn;
         [Tooltip("Thrown about as if it were on a car, to show its loose parts.")]
         public bool shake;
 
@@ -21,7 +29,9 @@ namespace Downhill.Animation
             if (TryGetComponent(out PlayerAnimator player))
             {
                 player.fixedSpeed = speed;
+                player.fixedStep = way;
                 player.Carrying = carry;
+                player.HeldKg = kg;
                 player.Falling = fall;
                 player.Talking = talk;
             }
@@ -36,6 +46,14 @@ namespace Downhill.Animation
 
         void Update()
         {
+            if (jump > 0f && TryGetComponent(out PlayerAnimator jumper))
+            {
+                float up = Mathf.Sqrt(2f * 9.81f * jump) * OnFoot.CarryMath.Handling(kg).jump, since = Mathf.Repeat(Time.time, 2f) - 0.5f;
+                float height = Mathf.Max(0f, up * since - 0.5f * 9.81f * since * since);
+                transform.position = home + Vector3.up * (since > 0f ? height : 0f);
+                jumper.Gap = since > 0f ? height : 0f;
+            }
+            if (turn != 0f) transform.Rotate(0f, turn * Time.deltaTime, 0f);
             if (!shake) return;
             float t = Time.time;
             transform.position = home + new Vector3(Mathf.Sin(t * 2.1f) * 0.25f, Mathf.Abs(Mathf.Sin(t * 5f)) * 0.06f, Mathf.Sin(t * 1.3f) * 0.3f);

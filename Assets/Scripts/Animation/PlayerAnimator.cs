@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Downhill.Animation
 {
     /// <summary>
-    /// Moves the player model (Characters/Player). On foot it walks or runs by itself to match how fast the object
-    /// moves. Set the properties for the rest. Only for looks, so it runs separately on every machine.
+    /// Moves the player model (Characters/Player). On foot it walks, runs, jumps and lands by itself to match how the
+    /// object moves (WalkerMotion, WalkerPoser). Set the properties for the rest. Only for looks, so it runs separately on
+    /// every machine.
     /// </summary>
     [DefaultExecutionOrder(100)] // after the car has moved its steering wheel
     public class PlayerAnimator : MonoBehaviour
@@ -26,37 +27,61 @@ namespace Downhill.Animation
 
         [Tooltip("Walk on the spot at this speed, m/s. Below 0 it follows how the object really moves.")]
         public float fixedSpeed = -1f;
+        [Tooltip("Which way, for that: x is to the right and z forwards.")]
+        public Vector3 fixedStep = Vector3.forward;
 
         /// <summary>Holding something big in both arms.</summary>
         public bool Carrying { get; set; }
-        /// <summary>In the air, or wishing the car wasn't.</summary>
+        /// <summary>What it weighs, kg.</summary>
+        public float HeldKg { get; set; }
+        /// <summary>Wishing the car, or whatever else they sit on, wasn't in the air. On foot it is worked out from Gap.</summary>
         public bool Falling { get; set; }
         public bool Talking { get; set; }
+        /// <summary>Just knocked, and nearly over.</summary>
+        public bool Stumbling { get; set; }
+        /// <summary>From the feet down to the ground, metres. Infinity for none in sight. The rest is about that ground.</summary>
+        public float Gap { get; set; }
+        public bool TooSteep { get; set; }
+        public bool OnIce { get; set; }
+        /// <summary>They stand on something that moves.</summary>
+        public bool OnVehicle { get; set; }
         /// <summary>What they are doing to be seen, on foot or as a passenger, and a number that changes when it starts again.</summary>
         public Emote Emote { get; set; }
         public int EmoteSerial { get; set; }
 
         /// <summary>Sitting with the hips on this transform. Null when on foot.</summary>
         public Transform Seat { get; set; }
-        /// <summary>World points for the hands and feet while sitting.</summary>
+        /// <summary>On foot: how much the hands are on what they hold, 0 to 1. The points are leftHand and rightHand.</summary>
+        [NonSerialized] public float grip;
+        /// <summary>On foot: what they hold is on its way up or down, so they bend to it.</summary>
+        [NonSerialized] public bool reaching;
+        /// <summary>World points for the hands, and while sitting for the feet.</summary>
         [NonSerialized] public Vector3 leftHand, rightHand, leftFoot, rightFoot;
         /// <summary>While sitting: how far the body is thrown to the right and forwards, and how far the head turns, in degrees.</summary>
         [NonSerialized] public float leanRight, leanForward, lookRight;
         /// <summary>How fast whatever they stand on is moving, so riding on a roof doesn't look like running.</summary>
         [NonSerialized] public Vector3 groundVelocity;
 
+        /// <summary>This machine's player looks out through these eyes.</summary>
+        public bool SeenFromInside { get; private set; }
+
+        readonly WalkerMotion motion = new WalkerMotion();
+        readonly WalkerPoser poser = new WalkerPoser();
         readonly PlayerPose pose = new PlayerPose(), target = new PlayerPose(), emoting = new PlayerPose();
         Emote shown; // the one being blended in, or out
         int shownSerial;
         float emoteTime, emoteWeight;
         readonly ModelJoint[] joints = new ModelJoint[Slots.Length];
-        Transform hips, chest;
-        Vector3 lastPosition, hipsRest;
-        float phase, speed, clock;
         /// <summary>Through the walk, as PlayerPose.Walk has it, and how fast it goes in m/s. For the sound of their steps.</summary>
-        public float Phase => phase;
-        public float Pace => Mathf.Abs(speed);
-        bool ready;
+        public float Phase => motion.Phase;
+        public float Pace => motion.Pace;
+        /// <summary>What this machine makes of their movement: steps, jumps, landings. Anything else that needs those should ask here.</summary>
+        public WalkerMotion Motion => motion;
+        Transform hips, chest;
+        Vector3 lastPosition, lastForward, hipsRest;
+        float clock;
+        bool ready, moved, sat; // moved: lastPosition and lastForward are from the frame before
+        Lying lying;
 
         void Awake()
         {
@@ -73,12 +98,20 @@ namespace Downhill.Animation
             clock = UnityEngine.Random.value * 50f; // so a crowd doesn't breathe in step
         }
 
+        // Also after being knocked over.
         void OnEnable()
         {
-            lastPosition = transform.position;
-            speed = 0f;
-            emoteWeight = 0f; // after being knocked over
+            moved = sat = false;
+            motion.Reset();
+            poser.Reset();
+            emoteWeight = 0f;
+            if (lying != null) Play(PlayerMove.GetUp);
         }
+
+        void OnDisable() => lying = null;
+
+        /// <summary>Does something once, for a moment. Everyone who should see it has to be told to start it.</summary>
+        public void Play(PlayerMove move) => poser.Play(move);
 
         void LateUpdate()
         {
@@ -91,32 +124,94 @@ namespace Downhill.Animation
 
         void OnFoot(float dt)
         {
-            Vector3 moved = transform.position - lastPosition - groundVelocity * dt;
+            Vector3 ahead = transform.forward, step = transform.position - lastPosition - groundVelocity * dt;
+            float turned = Vector3.SignedAngle(lastForward, ahead, transform.up);
+            if (!moved) (step, turned, moved) = (Vector3.zero, 0f, true);
             lastPosition = transform.position;
-            // Backwards runs the walk backwards.
-            Vector3 flat = Vector3.ProjectOnPlane(moved, transform.up) / dt;
-            float now = flat.magnitude * (Vector3.Dot(flat, transform.forward) < -0.1f ? -1f : 1f);
-            if (fixedSpeed >= 0f) now = fixedSpeed;
-            else if (Mathf.Abs(now) > 20f) now = speed; // a teleport, not a sprint
-            speed = Mathf.Lerp(speed, now, 1f - Mathf.Exp(-12f * dt));
+            lastForward = ahead;
+            step = fixedSpeed >= 0f ? fixedStep.normalized * (fixedSpeed * dt) : transform.InverseTransformDirection(step);
+            motion.Tick(new MotionSample
+            {
+                dt = dt, right = step.x, up = step.y, forward = step.z, turned = turned,
+                gap = Gap, steep = TooSteep, ice = OnIce, shaky = OnVehicle, carrying = Carrying, kg = HeldKg,
+                balance = CarryMath.Handling(HeldKg).balance,
+            });
 
-            float pace = Mathf.Abs(speed);
-            phase = Mathf.Repeat(phase + PlayerPose.StepRate(pace) * Mathf.Sign(speed) * dt, 1f);
-            if (Falling) target.Fall(clock);
-            else if (pace > 0.15f) target.Walk(phase, pace);
-            else target.Stand(clock);
-            if (Carrying && !Falling) target.Carry();
+            if (sat) poser.StartFrom(pose);
+            sat = false;
             float emote = BlendEmote(dt);
             if (emote > 0f)
             {
                 emoting.Stand(clock);
                 emoting.Perform(shown, emoteTime);
-                target.MoveTowards(emoting, emote);
             }
-            if (Talking) target.Talk(clock);
-            // Quick enough that planted feet barely slide, slow enough to blend one move into the next.
-            pose.MoveTowards(target, 1f - Mathf.Exp(-(Falling ? 10f : emote > 0f && pace < 0.15f ? 18f : 25f) * dt));
+            poser.Tick(dt, clock, motion, new WalkerState
+            {
+                carrying = Carrying, kg = HeldKg, stumbling = Stumbling, falling = Falling, inside = SeenFromInside,
+                grip = grip, reaching = reaching, leftHand = InModel(leftHand), rightHand = InModel(rightHand),
+                emote = emoting, emoteShare = emote,
+            });
+            if (Talking) poser.Shown.Talk(clock);
+            pose.CopyFrom(poser.Shown); // sitting down goes on from here
             Apply();
+            if (lying != null && !lying.Rise(transform, poser)) lying = null;
+        }
+
+        System.Numerics.Vector3 InModel(Vector3 world)
+        {
+            Vector3 p = transform.InverseTransformPoint(world);
+            return new System.Numerics.Vector3(p.x, p.y, p.z);
+        }
+
+        /// <summary>Notes where the ragdoll left each part, to stand up from there once this is switched on again.</summary>
+        internal void GetUpFrom(Transform hips, Transform[] rest)
+        {
+            if (ready) lying = new Lying(hips, rest);
+        }
+
+        /// <summary>How a ragdoll lay when it got up, to move from that into standing.</summary>
+        sealed class Lying
+        {
+            const float Farthest = 1.5f; // metres. Someone who was put somewhere else just stands there
+
+            readonly Transform hips;
+            readonly Transform[] rest;
+            readonly Vector3[] at;
+            readonly Quaternion[] turn;
+            Vector3 hipsAt;
+            Quaternion hipsTurn;
+            bool started;
+
+            public Lying(Transform hips, Transform[] rest)
+            {
+                this.hips = hips;
+                this.rest = rest;
+                (hipsAt, hipsTurn) = (hips.position, hips.rotation);
+                at = Array.ConvertAll(rest, t => t.localPosition);
+                turn = Array.ConvertAll(rest, t => t.localRotation);
+            }
+
+            /// <summary>After the pose has been applied. False once it is over.</summary>
+            public bool Rise(Transform model, WalkerPoser poser)
+            {
+                if (!started)
+                {
+                    started = true;
+                    if ((hips.position - hipsAt).sqrMagnitude > Farthest * Farthest)
+                    {
+                        if (poser.Move == PlayerMove.GetUp) poser.Play(PlayerMove.None);
+                        return false;
+                    }
+                    hipsAt = model.InverseTransformPoint(hipsAt);
+                    hipsTurn = Quaternion.Inverse(model.rotation) * hipsTurn;
+                }
+                float up = poser.Move == PlayerMove.GetUp ? Mathf.SmoothStep(0f, 1f, poser.Through / 0.6f) : 1f;
+                if (up >= 1f) return false;
+                hips.SetPositionAndRotation(Vector3.Lerp(model.TransformPoint(hipsAt), hips.position, up), Quaternion.Slerp(model.rotation * hipsTurn, hips.rotation, up));
+                for (int i = 0; i < rest.Length; i++)
+                    rest[i].SetLocalPositionAndRotation(Vector3.Lerp(at[i], rest[i].localPosition, up), Quaternion.Slerp(turn[i], rest[i].localRotation, up));
+                return true;
+            }
         }
 
         /// <summary>How much of the pose is the emote's, from 0 to 1.</summary>
@@ -126,7 +221,7 @@ namespace Downhill.Animation
             {
                 (shown, shownSerial, emoteTime) = (Emote, EmoteSerial, 0f);
             }
-            if (Falling || Carrying) return emoteWeight = 0f;
+            if (Seat != null ? Falling || Carrying : Falling || Carrying || motion.Airborne) return emoteWeight = 0f;
             emoteTime += dt;
             bool on = Emote != Emote.None && emoteTime < EmoteRules.Seconds(shown) - EmoteRules.FadeSeconds;
             emoteWeight = Mathf.MoveTowards(emoteWeight, on ? 1f : 0f, dt / EmoteRules.FadeSeconds);
@@ -137,7 +232,12 @@ namespace Downhill.Animation
         {
             transform.rotation = Seat.rotation;
             transform.position = Seat.position - transform.rotation * Vector3.Scale(hipsRest, transform.localScale);
-            lastPosition = transform.position;
+            // Getting off is neither a landing nor a run.
+            motion.Reset();
+            moved = false;
+            sat = true;
+            lying = null;
+            pose[PlayerJoint.HipsTurn] = 0f;
 
             target.Clear();
             target[PlayerJoint.ChestPitch] = 4f + leanForward + Mathf.Sin(clock * 1.6f);
@@ -182,6 +282,9 @@ namespace Downhill.Animation
         {
             for (int i = 0; i < Slots.Length; i++)
                 joints[i].Set(Slots[i].mirrored ? -pose.values[i] : pose.values[i], Slots[i].axis);
+            // The model has no joint for this. The hips were set from scratch just now, so it doesn't add up.
+            float twist = pose[PlayerJoint.HipsTurn];
+            if (twist != 0f) hips.localRotation = Quaternion.AngleAxis(twist, Vector3.up) * hips.localRotation;
         }
 
         /// <summary>Puts on a look. The team colour is for the scarf, and for the overalls if no other was picked.</summary>
@@ -209,6 +312,7 @@ namespace Downhill.Animation
         /// <summary>Leaves only the shadow of the head and hat, for a camera that is inside it.</summary>
         public void HideHead(bool hide)
         {
+            SeenFromInside = hide;
             foreach (var t in GetComponentsInChildren<Transform>(true))
                 if (t.name == "Head")
                     foreach (var r in t.GetComponentsInChildren<Renderer>(true))

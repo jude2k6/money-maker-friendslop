@@ -79,6 +79,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<float> condition = new NetworkVariable<float>(1f);
 
         WorldCargo cargo;
+        bool placed; // on clients: it has been where the host says at least once, so from now on it is seen to change hands
 
         void Awake() => cargo = GetComponent<WorldCargo>();
 
@@ -150,15 +151,19 @@ namespace Downhill.Networking
             if (h.place == Loose)
             {
                 if (!cargo.IsLoose) cargo.Release(Vector3.zero);
+                placed = true;
             }
             else if (!h.holder.TryGet(out NetworkObject holder)) { } // not here yet
             else if (h.place == InHands)
             {
-                if (holder.TryGetComponent(out WalkerHands hands) && cargo.Carrier != hands) cargo.PutInHands(hands);
+                if (!holder.TryGetComponent(out WalkerHands hands)) return;
+                if (cargo.Carrier != hands) cargo.PutInHands(hands, !placed);
+                placed = true;
             }
-            else if (holder.TryGetComponent(out CarCargo car) && (cargo.Car != car || cargo.Slot != h.place - FirstSlot))
+            else if (holder.TryGetComponent(out CarCargo car))
             {
-                cargo.PutOnCar(car, h.place - FirstSlot);
+                if (cargo.Car != car || cargo.Slot != h.place - FirstSlot) cargo.PutOnCar(car, h.place - FirstSlot, !placed);
+                placed = true;
             }
         }
     }

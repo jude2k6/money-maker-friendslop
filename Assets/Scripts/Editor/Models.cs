@@ -100,7 +100,13 @@ namespace Downhill.EditorTools
             if (Act("Characters/Player", "Talking") is ModelShow talk) talk.talk = true;
             if (Act("Characters/Player", "Walking") is ModelShow walk) walk.speed = 1.4f;
             if (Act("Characters/Player", "Running") is ModelShow run) run.speed = 4.5f;
-            if (Act("Characters/Player", "Carrying") is ModelShow carry) { carry.speed = 1.1f; carry.carry = true; }
+            if (Act("Characters/Player", "Carrying") is ModelShow carry) { carry.speed = 1.1f; carry.carry = true; carry.kg = 40f; }
+            if (Act("Characters/Player", "Straining") is ModelShow strain) { strain.speed = 1.1f; strain.carry = true; strain.kg = 250f; }
+            if (Act("Characters/Player", "Sprinting") is ModelShow sprint) sprint.speed = 7f;
+            if (Act("Characters/Player", "Sideways") is ModelShow sideways) { sideways.speed = 3f; sideways.way = Vector3.right; }
+            if (Act("Characters/Player", "Turning") is ModelShow turning) turning.turn = 90f;
+            if (Act("Characters/Player", "Jumping") is ModelShow jumping) jumping.jump = 0.9f;
+            if (Act("Characters/Player", "Jumping with a crate") is ModelShow hopping) { hopping.jump = 0.9f; hopping.carry = true; hopping.kg = 40f; }
             if (Act("Characters/Player", "Falling") is ModelShow fall) fall.fall = true;
             if (Act("Characters/Player", "Tumbling") is ModelShow tumble) { tumble.tumble = true; tumble.gameObject.AddComponent<PlayerRagdoll>(); }
             Act("Rides/Goat", "Goat grazing");

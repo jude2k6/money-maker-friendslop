@@ -1,5 +1,6 @@
 using System;
 using Downhill.Animation;
+using Downhill.Cargo;
 using Downhill.Cars;
 using UnityEngine;
 
@@ -76,7 +77,7 @@ namespace Downhill.OnFoot
         RaycastHit ground;
         bool onIce;
         JumpTimer jumping;
-        float limpTime, airTime, noGroundUntil, offGround, stumbleLeft;
+        float limpTime, noGroundUntil, offGround, stumbleLeft;
         CarPaint wardrobe;
 
         void Awake()
@@ -493,16 +494,77 @@ namespace Downhill.OnFoot
             {
                 model.Talking = Talking;
                 model.Carrying = Hands.Held != null;
+                model.HeldKg = HeldKg;
+                model.Stumbling = Stumbling;
                 model.Emote = Emotes.Current;
                 model.EmoteSerial = Emotes.Serial;
             }
-            if (model == null || Limp || Riding) return;
+            if (model == null || Limp || Riding) { inHands = null; return; }
             if (!Simulate) FindGround();
-            airTime = Grounded ? 0f : airTime + Time.deltaTime;
-            model.Falling = airTime > 0.4f;
-            // Standing on a moving car isn't running.
-            var under = Grounded && ground.collider != null ? ground.collider.GetComponentInParent<CarController>() : null;
-            model.groundVelocity = under != null ? under.Velocity : Vector3.zero;
+            ShowGround();
+            ShowHands();
+        }
+
+        // ---------- How they look on foot, on every machine ----------
+
+        CarController platform; // the car they stand on, or jumped up from
+        WorldCargo inHands;     // what is in their hands, or has just left them
+
+        /// <summary>
+        /// Tells the model what is under it. Not Grounded: here on the host that also depends on how fast they fall, and
+        /// for clients it reaches too far down to see a jump with something heavy.
+        /// </summary>
+        void ShowGround()
+        {
+            const float lookDown = 3f;
+            float middle = capsule.center.y;
+            bool found = Physics.SphereCast(transform.position + Vector3.up * middle, CastRadius, Vector3.down, out var below,
+                middle - CastRadius + lookDown, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore);
+            model.Gap = found ? Mathf.Max(0f, below.distance - (middle - CastRadius)) : float.PositiveInfinity;
+            model.TooSteep = found && model.Gap < Stride && Vector3.Angle(below.normal, Vector3.up) > maxSlope;
+            model.OnIce = OnIce;
+            model.Falling = false; // only for sitting: the model works it out by itself on foot
+
+            // Standing on a moving car isn't running, and jumping on its roof isn't flying past it.
+            var under = found && below.rigidbody != null ? below.collider.GetComponentInParent<CarController>() : null;
+            if (Grounded || under != platform) platform = Grounded ? under : null;
+            model.OnVehicle = platform != null;
+            model.groundVelocity = platform != null ? platform.Velocity : Vector3.zero;
+        }
+
+        /// <summary>Tells the model where its hands go: on what it carries, picks up or puts down, or on a rope.</summary>
+        void ShowHands()
+        {
+            if (Hands.Held != null) inHands = Hands.Held;
+            else if (inHands != null && inHands.Leaving != Hands) inHands = null;
+            model.reaching = false;
+            if (inHands != null)
+            {
+                bool leaving = Hands.Held == null;
+                Vector3 size = inHands.Box.size;
+                // Measured the way they face, even while the item still turns: hands never have to change sides.
+                var palm = PlayerPose.Grip(size.x, size.y, size.z, CarryMath.HoldHeight(size.y));
+                Vector3 middle = inHands.ShownMiddle;
+                Vector3 to = new Vector3(palm.X, palm.Y - size.y * 0.5f, palm.Z);
+                model.leftHand = middle + transform.rotation * new Vector3(-to.x, to.y, to.z);
+                model.rightHand = middle + transform.rotation * to;
+                model.reaching = inHands.Moving;
+                model.grip = leaving ? HandOver.LettingGo(inHands.Moved) : 1f;
+                return;
+            }
+            model.grip = Rope.IsHeld ? 1f : 0f;
+            model.leftHand = Rope.HeldAt - transform.right * 0.04f;
+            model.rightHand = Rope.HeldAt + transform.right * 0.04f + transform.forward * 0.08f;
+        }
+
+        /// <summary>How fast what they stand on moves.</summary>
+        internal Vector3 GroundMoves => platform != null ? platform.Velocity : Vector3.zero;
+
+        /// <summary>Where their eyes are, for this machine's player in first person. Nothing should swing through there.</summary>
+        internal bool SeesFromInside(out Vector3 eyes)
+        {
+            eyes = transform.position + Vector3.up * CameraRig.ViewMath.EyesAboveFeet + transform.forward * CameraRig.ViewMath.EyesAhead;
+            return model != null && model.SeenFromInside;
         }
     }
 }
