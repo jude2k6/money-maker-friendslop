@@ -65,6 +65,9 @@ namespace Downhill.Rules.Run
         /// </summary>
         public bool IsHere(string token) => seats.Exists(s => s.token == token && s.taken);
 
+        /// <summary>How many players have a seat now. Someone who has just been let in counts, though Netcode only lists them from the next frame.</summary>
+        public int Here => seats.Count(s => s.taken);
+
         /// <summary>Seats a client who is joining and returns their player id.</summary>
         /// <param name="name">What they would like to be called. See PlayerNames.Pick.</param>
         public int Sit(ulong client, string token, string launch = null, string name = null)
