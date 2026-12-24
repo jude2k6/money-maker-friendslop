@@ -9,6 +9,82 @@ namespace Downhill.Settings
     public static class GameSettings
     {
         const string TagsPref = "TeammateTags", DailyPref = "DailyBest", ViewPref = "FirstPerson", FieldPref = "FirstPersonField";
+        const string MousePref = "MouseSensitivity", StickPref = "StickSensitivity", MouseYPref = "InvertMouseY", StickYPref = "InvertStickY";
+        const string ThirdFovPref = "ThirdPersonFov", RecentrePref = "RecentreDelay", SpeedFovPref = "FovWidensWithSpeed";
+        const string MphPref = "SpeedInMph", TextPref = "TextScale";
+
+        /// <summary>How fast the mouse looks round, times the usual.</summary>
+        public static float MouseSensitivity
+        {
+            get => SettingsRules.Sensitivity(PlayerPrefs.GetFloat(MousePref, 1f));
+            set => Put(MousePref, SettingsRules.Sensitivity(value));
+        }
+
+        /// <summary>The same for the right stick.</summary>
+        public static float StickSensitivity
+        {
+            get => SettingsRules.Sensitivity(PlayerPrefs.GetFloat(StickPref, 1f));
+            set => Put(StickPref, SettingsRules.Sensitivity(value));
+        }
+
+        public static bool InvertMouseY
+        {
+            get => PlayerPrefs.GetInt(MouseYPref, 0) == 1;
+            set => Put(MouseYPref, value);
+        }
+
+        public static bool InvertStickY
+        {
+            get => PlayerPrefs.GetInt(StickYPref, 0) == 1;
+            set => Put(StickYPref, value);
+        }
+
+        /// <summary>Field of view from behind, in degrees from top to bottom. The scenes' cameras are made with the usual one.</summary>
+        public static int ThirdPersonFov
+        {
+            get => SettingsRules.ThirdPersonFov(PlayerPrefs.GetInt(ThirdFovPref, SettingsRules.UsualThirdPersonFov));
+            set => Put(ThirdFovPref, SettingsRules.ThirdPersonFov(value));
+        }
+
+        /// <summary>Seconds without looking round before the view swings back. 0 is off. One of SettingsRules.RecentreDelays.</summary>
+        public static float RecentreDelay
+        {
+            get => SettingsRules.RecentreDelay(PlayerPrefs.GetFloat(RecentrePref, SettingsRules.UsualRecentreDelay));
+            set => Put(RecentrePref, SettingsRules.RecentreDelay(value));
+        }
+
+        public static bool FovWidensWithSpeed
+        {
+            get => PlayerPrefs.GetInt(SpeedFovPref, 1) == 1;
+            set => Put(SpeedFovPref, value);
+        }
+
+        public static bool SpeedInMph
+        {
+            get => PlayerPrefs.GetInt(MphPref, 0) == 1;
+            set => Put(MphPref, value);
+        }
+
+        /// <summary>How much bigger than usual the menus and their text are. One of SettingsRules.TextScales.</summary>
+        public static float TextScale
+        {
+            get => SettingsRules.TextScale(PlayerPrefs.GetFloat(TextPref, 1f));
+            set => Put(TextPref, SettingsRules.TextScale(value));
+        }
+
+        static void Put(string key, float value)
+        {
+            PlayerPrefs.SetFloat(key, value);
+            PlayerPrefs.Save();
+        }
+
+        static void Put(string key, int value)
+        {
+            PlayerPrefs.SetInt(key, value);
+            PlayerPrefs.Save();
+        }
+
+        static void Put(string key, bool value) => Put(key, value ? 1 : 0);
 
         public static bool TeammateTags
         {
