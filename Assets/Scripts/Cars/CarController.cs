@@ -116,6 +116,10 @@ namespace Downhill.Cars
             set { driverless = value; if (value) input = default; }
         }
 
+        /// <summary>Whether the driver may flip the car. The machine simulating it decides, and a client works out the same from what it sees.</summary>
+        public FlipRules Flipping { get; } = new FlipRules();
+        public FlipAnswer CanFlip => Flipping.Ask(transform.up.y, Velocity.magnitude);
+
         /// <summary>World velocity. On clients it's estimated from movement, since the body is kinematic there.</summary>
         public Vector3 Velocity => Simulate ? Body.linearVelocity : remoteVelocity;
         public CarInputState Input => input;
@@ -143,6 +147,11 @@ namespace Downhill.Cars
         float currentSteer;
         Vector3 remoteVelocity;
         Vector3 lastRemotePosition;
+        int rearGrounded;
+        bool holding; // on the handbrake, and as good as stopped
+        Vector2 crept; // how far since then: to the right and forwards
+
+        const float KeyReturn = 1.6f; // times steerSpeed, on the way back to the middle
 
         void OnEnable() => all.Add(this);
         void OnDisable() => all.Remove(this);
@@ -187,7 +196,11 @@ namespace Downhill.Cars
             if (input.resetPressed)
             {
                 input.resetPressed = false;
-                ResetUpright();
+                if (CanFlip == FlipAnswer.Ok)
+                {
+                    ResetUpright(FlipRules.Config.lift);
+                    Flipping.Flipped();
+                }
             }
             if (input.towPressed)
             {
@@ -208,15 +221,18 @@ namespace Downhill.Cars
             UpdateSteering(dt);
 
             int drivenGrounded = 0;
-            GroundedWheelCount = 0;
+            GroundedWheelCount = rearGrounded = 0;
             for (int i = 0; i < wheels.Length; i++)
             {
                 if (!IsDetached(i) && CastWheel(wheels[i]))
                 {
                     GroundedWheelCount++;
                     if (wheels[i].driven) drivenGrounded++;
+                    if (i >= 2) rearGrounded++;
                 }
             }
+            Flipping.Tick(GroundedWheelCount, dt);
+            Hold(dt);
 
             for (int i = 0; i < wheels.Length; i++)
             {
@@ -249,6 +265,15 @@ namespace Downhill.Cars
                 GroundedWheelCount++;
                 wheels[i].spin += ForwardSpeed / wheelRadius * Mathf.Rad2Deg * dt;
             }
+            Flipping.Tick(GroundedWheelCount, dt);
+        }
+
+        void Hold(float dt)
+        {
+            holding = input.handbrake && Body.linearVelocity.sqrMagnitude < HandbrakeMath.HoldsBelow * HandbrakeMath.HoldsBelow;
+            if (!holding || GroundedWheelCount == 0) { crept = Vector2.zero; return; }
+            crept.x = HandbrakeMath.Creep(crept.x, Vector3.Dot(Body.linearVelocity, transform.right), Body.mass * 9.81f * frictionCoefficient, dt);
+            crept.y = HandbrakeMath.Creep(crept.y, ForwardSpeed, brakeForce * HandbrakeMath.RearShare * rearGrounded, dt);
         }
 
         void UpdateSteering(float dt)
@@ -260,7 +285,8 @@ namespace Downhill.Cars
             if (jam != 0f && Mathf.Sign(target) == Mathf.Sign(jam))
                 target *= 1f - Mathf.Abs(jam) * 0.85f;
 
-            currentSteer = Mathf.MoveTowards(currentSteer, target, steerSpeed * dt);
+            bool back = Mathf.Abs(target) < Mathf.Abs(currentSteer);
+            currentSteer = Mathf.MoveTowards(currentSteer, target, steerSpeed * (input.keySteering && back ? KeyReturn : 1f) * dt);
         }
 
         float SteerAngleNow()
@@ -312,7 +338,8 @@ namespace Downhill.Cars
             float load = Mathf.Max(0f, w.compression * springStiffness + springVel * springDamping);
             Body.AddForceAtPosition(transform.up * load, point);
 
-            Vector3 fwd = Vector3.ProjectOnPlane(WheelForward(i), normal).normalized;
+            // Which way the wheels point makes no difference to a car that is held.
+            Vector3 fwd = Vector3.ProjectOnPlane(holding ? transform.forward : WheelForward(i), normal).normalized;
             Vector3 right = Vector3.Cross(normal, fwd);
             Vector3 vel = Body.GetPointVelocity(point);
             float fwdSpeed = Vector3.Dot(vel, fwd);
@@ -346,7 +373,16 @@ namespace Downhill.Cars
             }
 
             if (input.handbrake && rear)
-                longitudinal -= Mathf.Clamp(fwdSpeed, -1f, 1f) * brakeForce * 0.25f;
+            {
+                float most = brakeForce * HandbrakeMath.RearShare;
+                float push = holding ? (Vector3.Dot(Physics.gravity, fwd) * Body.mass + HandbrakeMath.PullBack * crept.y) / rearGrounded : 0f;
+                longitudinal += HandbrakeMath.Hold(fwdSpeed, most, push, most);
+            }
+            if (holding)
+            {
+                float push = (Vector3.Dot(Physics.gravity, right) * Body.mass + HandbrakeMath.PullBack * crept.x) / GroundedWheelCount;
+                lateral = HandbrakeMath.Hold(sideSpeed, massPerWheel * lateralGrip, push, load * frictionCoefficient * surface);
+            }
 
             if (parked)
             {
@@ -417,8 +453,11 @@ namespace Downhill.Cars
             WheelDetached?.Invoke(i);
         }
 
-        /// <summary>Flip upright where the car is, keeping its heading. Damage is kept.</summary>
-        public void ResetUpright()
+        /// <summary>
+        /// Puts the car upright where it is, keeping its heading and its damage, whatever state it is in. For the host's own
+        /// use: a driver's button goes through <see cref="FlipRules"/> first.
+        /// </summary>
+        public void ResetUpright(float lift = 1.5f)
         {
             Vector3 heading = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
             if (heading.sqrMagnitude < 0.01f) heading = Vector3.ProjectOnPlane(transform.up, Vector3.up);
@@ -426,7 +465,7 @@ namespace Downhill.Cars
 
             Body.linearVelocity = Vector3.zero;
             Body.angularVelocity = Vector3.zero;
-            Body.position = transform.position + Vector3.up * 1.5f;
+            Body.position = transform.position + Vector3.up * lift;
             Body.rotation = Quaternion.LookRotation(heading.normalized, Vector3.up);
             transform.SetPositionAndRotation(Body.position, Body.rotation);
         }

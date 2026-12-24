@@ -15,6 +15,9 @@ namespace Downhill.Cars
         /// <summary>-1..1. Negative is left.</summary>
         public float steer;
 
+        /// <summary>Keys steered last, not a stick, so the wheel springs back faster.</summary>
+        public bool keySteering;
+
         public bool handbrake;
 
         /// <summary>One-shot: attach or detach the tow rope.</summary>
