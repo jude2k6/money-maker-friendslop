@@ -58,6 +58,7 @@ namespace Downhill.Networking
             NetworkCar.RefreshColors();
             // Nobody is back until Check finds them. Until then they are like anyone who has dropped out.
             foreach (var player in saved.run.state.players.ToList()) saved.run.TryDisconnect(player.id);
+            modsToPutBack = true;
             inFile = saved.run;
             lastSaved = null;
             Begin(saved.run);

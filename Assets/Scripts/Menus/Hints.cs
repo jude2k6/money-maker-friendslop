@@ -198,10 +198,10 @@ namespace Downhill.Menus
 
         void OnGUI()
         {
+            GUI.depth = 1; // behind every menu and prompt
             if (Event.current.type != EventType.Repaint || hidden || board.Showing == null || DriverControls.MenuOpen) return;
             MenuStyle.Prepare();
             if (style == null || style.normal.background == null) style = new GUIStyle(MenuStyle.Hud) { alignment = TextAnchor.MiddleLeft, fontSize = 19 };
-            GUI.depth = 1; // behind every menu and prompt
             var before = GUI.matrix;
             float scale = MenuStyle.Scale, width = Screen.width / scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));

@@ -124,8 +124,9 @@ namespace Downhill.OnFoot
         void PassThrough(PlayerWalker them, bool on)
         {
             var mine = GetComponent<CapsuleCollider>();
+            if (!mine.enabled || !mine.gameObject.activeInHierarchy) return; // Unity can't be told about a collider that is switched off, and forgets by itself
             foreach (var theirs in them.GetComponentsInChildren<Collider>())
-                if (theirs.attachedRigidbody == them.Body) Physics.IgnoreCollision(mine, theirs, on); // not the parts they tumble with
+                if (theirs.enabled && theirs.gameObject.activeInHierarchy && theirs.attachedRigidbody == them.Body) Physics.IgnoreCollision(mine, theirs, on); // not the parts they tumble with
         }
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

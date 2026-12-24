@@ -55,6 +55,7 @@ namespace Downhill.Menus
 
         void OnGUI()
         {
+            GUI.depth = 2; // behind every menu and prompt, and before PingMarkers, which keeps clear of them
             if (Event.current.type != EventType.Repaint || run == null || !run.IsSpawned) return;
             var cam = Camera.main;
             if (cam == null || !GameSettings.TeammateTags || DriverControls.MenuOpen || CrashTheatre.OnScreen != null) return;
@@ -69,7 +70,6 @@ namespace Downhill.Menus
             shown.Clear();
             foreach (var tag in tags) shown.Add(tag.at);
 
-            GUI.depth = 2; // behind every menu and prompt, and before PingMarkers, which keeps clear of them
             var before = GUI.matrix;
             var tint = GUI.color;
             var text = GUI.contentColor;

@@ -31,6 +31,7 @@ static class SaveTests
     {
         failures = 0;
         EveryField();
+        ModsLyingAtTheGarage();
         OldFile();
         Refusals();
         RandomRuns();
@@ -163,6 +164,22 @@ static class SaveTests
         Check(notSaved.All(name => known[name.Split('.')[0]].GetField(name.Split('.')[1], AllFields) != null), "everything listed as not saved still exists");
         Check(!Encoding.UTF8.GetString(RunCodec.Write(run)).Contains("secret") && !saved.Describe().Contains("secret"), "tokens aren't in what clients are sent, or in the words about a save");
         Check(saved.Describe().StartsWith("Endless, before mountain ") && saved.Describe().Contains("Ann $") && saved.Describe().Contains("Bob $"), "which are: " + saved.Describe());
+    }
+
+    // NetworkRun lays these out again after going on with a save. The list is all it goes by.
+    static void ModsLyingAtTheGarage()
+    {
+        Console.WriteLine("Saving: a mod knocked off at the garage");
+        var run = new TeamRun(RunMode.Season, 5, new[] { 0, 1 });
+        run.state.players[0].wallet.Add(5000);
+        run.rules.SpawnLostMod(ModKind.Winch, 0.5f);
+        int id = run.garage.lostMods[0].id;
+        var result = RunSave.Read(FileOf(run, TwoSeats()), out var saved);
+        int Count() => saved.run.garage.lostMods.Concat(saved.run.garages.Values.SelectMany(g => g.fitted.Concat(g.shed))).Count(m => m.id == id);
+        Check(result == RunSave.Result.Ok && saved.run.garage.lostMods.Count == 1 && Count() == 1, "it is in the save, and nobody has it");
+        Check(saved.run.TryScavengeMod(1, id) && Count() == 1 && saved.run.garage.lostMods.Count == 0 && !saved.run.TryScavengeMod(0, id), "once picked up there is still only one");
+        RunSave.Read(FileOf(saved.run, TwoSeats()), out saved);
+        Check(saved.run.garage.lostMods.Count == 0 && Count() == 1, "and the next save has nothing left to lay out");
     }
 
     static string SourceFolder([CallerFilePath] string path = "") => Path.GetDirectoryName(path);

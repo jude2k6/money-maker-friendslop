@@ -162,7 +162,7 @@ namespace Downhill.OnFoot
         {
             if (door.time >= BoardingMoves.DoorSeconds) return;
             door.time = float.PositiveInfinity;
-            if (door.joint != null && IsWhole(door)) door.joint.Set(0f);
+            if (door.joint != null) door.joint.Set(0f);
         }
 
         void LateUpdate()
@@ -179,7 +179,12 @@ namespace Downhill.OnFoot
         void Swing(Door door)
         {
             if (door.time >= BoardingMoves.DoorSeconds) return;
-            if (door.joint == null || !IsWhole(door)) { door.time = float.PositiveInfinity; return; } // knocked loose meanwhile
+            if (door.joint == null || !IsWhole(door)) // knocked loose meanwhile, which CarAnimator shows from here, or held shut
+            {
+                door.time = float.PositiveInfinity;
+                if (door.joint != null) door.joint.Set(0f);
+                return;
+            }
             door.time += Time.deltaTime;
             if (door.time >= BoardingMoves.DoorSeconds) { door.joint.Set(0f); return; }
             var axis = door.joint.axes[0];

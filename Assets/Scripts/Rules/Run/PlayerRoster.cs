@@ -153,6 +153,12 @@ namespace Downhill.Rules.Run
             if (id != Nobody) seats[id].taken = false;
         }
 
+        /// <summary>Frees the seats of clients who are gone without anyone having said so, or they would be missed for good.</summary>
+        public void LeaveUnless(System.Func<ulong, bool> isHere)
+        {
+            foreach (var seat in seats) if (seat.taken && !isHere(seat.client)) seat.taken = false;
+        }
+
         /// <summary>Keeps this player out for as long as this roster lasts, which is as long as the host hosts.</summary>
         public void Ban(int id)
         {

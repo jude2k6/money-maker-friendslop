@@ -45,6 +45,7 @@ namespace Downhill.Cargo
         /// <summary>For cargo that needs two cars, and null for the rest. Strapped on, it is still loose.</summary>
         public CargoStraps Straps { get; private set; }
 
+        Pose held; // where its holder last had it
         Vector3 home;
         Quaternion homeRotation;
         float safeUntil;
@@ -340,12 +341,16 @@ namespace Downhill.Cargo
         {
             if (Carrier != null) Stand(Carrier.transform, Carrier.HoldPoint(this));
             else if (Car != null) Stand(Car.transform, Car.StowPoint(Slot, this));
+            // On a client whose holder has just left the game. The host's word on where it fell comes a moment later, and
+            // until then NetworkTransform would put it back where it was picked up.
+            else if (!IsLoose && !Simulate) transform.SetPositionAndRotation(held.position, held.rotation);
         }
 
         void Stand(Transform holder, Vector3 localPoint)
         {
             Quaternion rotation = holder.rotation * Quaternion.Euler(0f, 90f * Turn, 0f);
-            transform.SetPositionAndRotation(holder.TransformPoint(localPoint) - rotation * Foot, rotation);
+            held = new Pose(holder.TransformPoint(localPoint) - rotation * Foot, rotation);
+            transform.SetPositionAndRotation(held.position, held.rotation);
         }
 
         /// <summary>The middle of its underside, in its own space.</summary>

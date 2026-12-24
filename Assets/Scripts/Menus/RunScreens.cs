@@ -193,9 +193,9 @@ namespace Downhill.Menus
 
         void OnGUI()
         {
+            GUI.depth = -1; // over the debug overlays and prompts
             if (run == null || !run.IsSpawned) return;
             MenuStyle.Prepare();
-            GUI.depth = -1; // over the debug overlays and prompts
             var before = GUI.matrix;
             float scale = MenuStyle.Scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));

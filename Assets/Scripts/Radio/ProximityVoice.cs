@@ -24,6 +24,27 @@ namespace Downhill.Radio
     }
 
     /// <summary>
+    /// How many voice packets the host passes on for one speaker. Talking makes 25 a second, and a hitch can bring a
+    /// second or two of them at once, so only a broken or tampered with game ever meets this.
+    /// </summary>
+    public sealed class VoiceLimit
+    {
+        public const double PerSecond = 60, AtOnce = 60;
+
+        double left = AtOnce, last = double.NegativeInfinity;
+
+        /// <summary>Whether to pass one on now. Counts it if so.</summary>
+        public bool Allows(double time)
+        {
+            left = Math.Min(AtOnce, left + Math.Max(0, time - last) * PerSecond);
+            last = time;
+            if (left < 1) return false;
+            left--;
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Who hears whom, and how loud. Drivers hear each other over the CB only. Anyone on foot, speaking or
     /// listening, goes by distance instead: there is no CB out of the car. A passenger inside has the car's CB, and one
     /// on the roof doesn't. People on the same car just hear each other.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Downhill.Cars;
 using Downhill.Rules.Run;
 using Unity.Netcode;
@@ -225,6 +226,7 @@ namespace Downhill.Networking
 
         void Admit(ulong client, JoinRequest who, NetworkManager.ConnectionApprovalResponse response)
         {
+            roster.LeaveUnless(c => c == client || answered.ContainsKey(c) || net.ConnectedClientsIds.Contains(c));
             if (roster.Here >= MaxPlayers) // Netcode's own list leaves out anyone else let in this frame
             {
                 Refuse(response, $"The crew is full ({MaxPlayers} players).");

@@ -60,6 +60,7 @@ namespace Downhill.Cars
 
         void OnGUI()
         {
+            GUI.depth = 100; // behind every panel
             float severity = Mathf.Clamp01(car.damage.windshield);
             if (severity < 0.01f || viewBlocked <= 0f || Event.current.type != EventType.Repaint) return;
             if (CrashTheatre.OnScreen != null) return; // another view, which isn't through this glass
@@ -67,7 +68,6 @@ namespace Downhill.Cars
             var view = FollowCamera.Following(car.Body);
             if (view == null || view.LooksAside) return;
             if (Mathf.Abs(severity - drawn) > 0.01f) Draw(severity);
-            GUI.depth = 100; // behind every panel
             GUI.color = new Color(1f, 1f, 1f, viewBlocked);
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), cracks, ScaleMode.StretchToFill);
             GUI.color = Color.white;

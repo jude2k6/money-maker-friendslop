@@ -62,6 +62,7 @@ namespace Downhill.Menus
 
         void OnGUI()
         {
+            GUI.depth = 1; // behind every menu and prompt
             if (Event.current.type != EventType.Repaint || !Shows(out var state, out var layout)) return;
             shownFrame = Time.frameCount;
             MenuStyle.Prepare();
@@ -73,7 +74,6 @@ namespace Downhill.Menus
             if (round == null) round = Disc();
             Gather();
 
-            GUI.depth = 1; // behind every menu and prompt
             var before = GUI.matrix;
             var tint = GUI.color;
             float scale = MenuStyle.Scale;

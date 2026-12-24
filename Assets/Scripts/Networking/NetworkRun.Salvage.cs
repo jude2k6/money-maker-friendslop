@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Downhill.Cars;
 using Downhill.OnFoot;
+using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
 using Downhill.Rules.Mountain;
 using Downhill.Rules.Run;
@@ -24,6 +25,7 @@ namespace Downhill.Networking
         TeamRun partsOf; // the run and mountain that everything lying about belongs to
         int partsMountain, sledStages;
         bool partsUp;
+        bool modsToPutBack; // the run came from a save, which knows of the mods lying about but not where
 
         void StartSalvage()
         {
@@ -64,13 +66,20 @@ namespace Downhill.Networking
             int mountainNumber = Run != null ? Run.state.mountain : 0;
             if (partsOf != Run || partsMountain != mountainNumber || partsUp != onMountain)
             {
+                bool anotherRun = partsOf != Run;
                 partsOf = Run;
                 partsMountain = mountainNumber;
                 partsUp = onMountain;
                 sledStages = 0;
-                foreach (var part in LoosePart.All.ToList()) if (!part.Gone) RemovePart(part);
+                foreach (var part in LoosePart.All.ToList())
+                {
+                    if (part.Gone) continue;
+                    if (anotherRun) part.ModId = 0; // the ids start again with each run, so this one could be someone else's
+                    RemovePart(part);
+                }
             }
             LinkMods();
+            PutBackMods();
             PutOutSleds();
 
             var players = cars.Values.Where(its => its.car != null).Select(its => its.PlayerPosition).ToList();
@@ -106,6 +115,42 @@ namespace Downhill.Networking
                 var mod = lost.Find(m => m.kind == (ModKind)part.index && LoosePart.All.All(p => p.Gone || p.ModId != m.id));
                 if (mod != null) part.ModId = mod.id;
                 part.Claimable = mod != null;
+            }
+        }
+
+        /// <summary>
+        /// A mod knocked off at the garage is in the save, though the part itself went with the last session. It is laid
+        /// beside the first player's car, for whoever picks it up.
+        /// </summary>
+        void PutBackMods()
+        {
+            if (!modsToPutBack || Run == null) return;
+            if (PartPrefab == null || Run.state.phase != RunPhase.Garage) { modsToPutBack = false; return; }
+            var beside = cars.OrderBy(pair => pair.Key).Select(pair => pair.Value.car).FirstOrDefault(car => car != null);
+            if (beside == null) return; // nobody is here yet
+            modsToPutBack = false;
+            int turn = 0;
+            foreach (var mod in Run.garage.lostMods)
+            {
+                if (LoosePart.All.Any(p => !p.Gone && p.ModId == mod.id)) continue;
+                var part = MakePart();
+                part.kind = PartKind.Mod;
+                part.index = (int)mod.kind;
+                part.ModId = mod.id;
+                part.Show(NetworkManager.NetworkConfig.PlayerPrefab);
+                part.Body.mass = 60f; // as when it broke off
+                Vector3 at = beside.transform.position + Vector3.up * 3f; // on the roof, if there is no room round the car
+                for (int tries = 0; tries < 12; tries++)
+                {
+                    Vector3 spot = beside.transform.position + Quaternion.Euler(0f, beside.transform.eulerAngles.y + 90f + 30f * turn++, 0f) * Vector3.forward * 4f;
+                    if (!Physics.Raycast(spot + Vector3.up * 2f, Vector3.down, out var ground, 5f, ~0, QueryTriggerInteraction.Ignore) || ground.rigidbody != null) continue;
+                    if (Physics.CheckSphere(ground.point + Vector3.up * 1.2f, 1f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    at = ground.point + Vector3.up * 0.3f;
+                    break;
+                }
+                part.transform.SetPositionAndRotation(at, Quaternion.identity);
+                part.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
+                Physics.SyncTransforms(); // so the next one sees it
             }
         }
 

@@ -57,10 +57,11 @@ namespace Downhill.Menus
         /// <summary>Call first in OnGUI: Unity only has a skin to copy from in there.</summary>
         public static void Prepare()
         {
-            if (Panel != null && panelFill != null) return;
-            panelFill = Fill(PanelColor);
-            hudFill = Fill(HudColor);
-            coverFill = Fill(Color.black);
+            // The fills outlast a play in the editor, but what the button took from the skin doesn't.
+            if (Panel != null && panelFill != null && Button.normal.background != null) return;
+            if (panelFill == null) panelFill = Fill(PanelColor);
+            if (hudFill == null) hudFill = Fill(HudColor);
+            if (coverFill == null) coverFill = Fill(Color.black);
 
             Panel = Box(panelFill, 28);
             Hud = Box(hudFill, 10);

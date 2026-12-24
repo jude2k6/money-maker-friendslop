@@ -403,10 +403,13 @@ namespace Downhill.EditorTools.Checks
             var own = local != null ? local.GetComponent<CarBoarding>() : null;
             if (own == null || own.walkerPrefab == null) { report.Fail("The player can get out", "there is no car to get out of, or nobody to put beside it", CheckFiles.BuildScenes); yield break; }
             var view = ViewProblems("while driving");
+            var doors = CarBody.Parts<ModelJoint>(own).Where(j => j.name == "Door_L" || j.name == "Door_R").ToList();
+            var boarding = new List<string>();
             own.GetOut();
             yield return null;
             yield return null;
             var walker = own.Walker;
+            if (walker != null && walker.model != null) yield return SeeDoor(doors, "getting out", () => walker.model.IsBoarding, boarding);
             if (walker == null || walker.model == null) { report.Fail("The player can get out", "nobody is standing beside the car", "Look at CarBoarding.GetOut"); yield break; }
             report.Judge("Getting out puts the player's own controls and foot sounds on them", 2,
                 new[] { typeof(LocalWalkerInput), typeof(FootSounds) }.Where(t => walker.GetComponent(t) == null).Select(t => "no " + t.Name).ToList(), "LocalCarInput adds the first and PlayerWalker the second");
@@ -442,13 +445,31 @@ namespace Downhill.EditorTools.Checks
             bool inside = own.GetIn(walker);
             yield return null;
             yield return null;
+            if (inside) yield return SeeDoor(doors, "getting in", () => own.TryGetComponent(out CarDriver seat) && seat.driver != null && seat.driver.IsBoarding, boarding);
             var back = new List<string>();
             if (!inside || own.Car.Driverless) back.Add("nobody is at the wheel");
             if (own.Walker != null) back.Add("they are still standing outside as well");
             if (CameraRig.FollowCamera.Following(own.Car.Body) == null) back.Add("the camera didn't come back to the car");
+            report.Judge("A door opens and shuts behind them, both ways", 2, boarding, "Look at CarEntrance and BoardingMoves", CheckResult.Warn);
             report.Judge("They get in again", 1, back, "Look at CarBoarding.GetIn and LocalWalkerInput.OnDestroy");
             view.AddRange(ViewProblems("back in the car"));
             report.Judge("There is always one camera and one audio listener", 3, view, "Look at Ears and SpectateCamera");
+        }
+
+        /// <summary>One of the doors swings open and shut again, and the move into or out of the seat comes to an end.</summary>
+        static IEnumerator SeeDoor(List<ModelJoint> doors, string when, Func<bool> stillMoving, List<string> wrong)
+        {
+            if (doors.Count == 0) { wrong.Add("the car has no doors"); yield break; }
+            float Open() => doors.Max(d => d == null || d.axes.Length == 0 ? 0f : Mathf.Abs(d.axes[0].value));
+            float widest = 0f;
+            for (int i = 0; i < 24; i++) // longer than BoardingMoves.DoorSeconds
+            {
+                widest = Mathf.Max(widest, Open());
+                yield return Wait(0.05);
+            }
+            if (widest < 5f) wrong.Add("no door opened " + when);
+            if (Open() > 0.5f) wrong.Add("a door stayed open after " + when);
+            if (stillMoving()) wrong.Add($"they never finished {when}");
         }
 
         /// <summary>They turn a crate, throw it, and are left with empty arms and the crate lying ahead.</summary>
@@ -477,7 +498,7 @@ namespace Downhill.EditorTools.Checks
             report.Judge("A crate can be turned and thrown", 1, wrong, Rule, CheckResult.Warn);
         }
 
-        /// <summary>On a flat floor: they push a parked car, it stops when they do, and they climb a block. The car's lamps follow its pedals.</summary>
+        /// <summary>On a flat floor: they push a parked car, it stops when they do, they climb a block, and they pull a teammate up a higher one. The car's lamps follow its pedals.</summary>
         static IEnumerator PushingAndClimbing(PlayerWalker walker)
         {
             Vector3 back = walker.transform.position;
@@ -485,6 +506,7 @@ namespace Downhill.EditorTools.Checks
             var floor = Floor();
             CarController car = null;
             GameObject block = null;
+            PlayerWalker mate = null;
             try
             {
                 car = SpawnCar(FloorMiddle + Vector3.up * 1.2f, default, "Car to push");
@@ -544,9 +566,38 @@ namespace Downhill.EditorTools.Checks
                 if (walker.transform.position.y < floorTop + 0.8f) climb.Add("they aren't on top");
                 if (walker.Climbing || walker.Actions.Current == PlayerMove.Mantle) climb.Add("the climb never ended");
                 report.Judge("They climb a block as high as their chest", 1, climb, "Look at PlayerWalker.FindLedge and MantleMath", CheckResult.Warn);
+
+                // Someone below it who can't get up alone, as it is too high to climb.
+                block.transform.position = spot + new Vector3(0f, 0.3f, 1.5f);
+                block.transform.localScale = new Vector3(3f, 1.8f, 2f);
+                float ledge = block.transform.position.y + 0.9f, edge = spot.z + 0.5f;
+                walker.MoveTo(new Vector3(spot.x, ledge + 0.05f, edge + 0.4f));
+                mate = UnityEngine.Object.Instantiate(walker.Car.walkerPrefab, new Vector3(spot.x, floorTop + 0.05f, edge - 0.6f), Quaternion.identity);
+                mate.name = "Teammate to pull up";
+                byte down = WalkMath.PackFacing(180f);
+                walker.SetInput(new WalkInputState { facing = down });
+                yield return Wait(1);
+                walker.SetInput(new WalkInputState { facing = down, usePressed = true, useHeld = true });
+                bool gives = false, takes = false;
+                for (int i = 0; i < 25; i++)
+                {
+                    yield return Wait(0.1);
+                    gives |= walker.Actions.Current == PlayerMove.Help;
+                    takes |= mate.Climbing;
+                }
+                walker.SetInput(new WalkInputState());
+                yield return Wait(0.5);
+                var help = new List<string>();
+                if (!gives) help.Add("no hand was given");
+                else if (!takes) help.Add("the teammate wasn't pulled");
+                if (mate.transform.position.y < ledge - 0.2f) help.Add("the teammate isn't on top");
+                if (mate.Limp || walker.Limp) help.Add("one of them fell over");
+                if (mate.Climbing || mate.Hand.Busy || walker.Hand.Busy) help.Add("they never let go");
+                report.Judge("Holding Use pulls a teammate up a ledge", 1, help, "Look at HelpingHand.Find and FindWayUp, and HelpMath", CheckResult.Warn);
             }
             finally
             {
+                if (mate != null) UnityEngine.Object.Destroy(mate.gameObject);
                 if (walker != null)
                 {
                     walker.SetInput(new WalkInputState());

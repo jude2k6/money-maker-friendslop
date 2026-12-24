@@ -33,7 +33,27 @@ static class VoiceTests
         Distance();
         OpenMic();
         Mixing();
+        Limit();
         return failures;
+    }
+
+    static void Limit()
+    {
+        Console.WriteLine("Voice limit");
+        int Passed(double perSecond, double seconds, VoiceLimit limit, double from = 100)
+        {
+            int passed = 0;
+            for (int i = 0; i < (int)(perSecond * seconds); i++) if (limit.Allows(from + i / perSecond)) passed++;
+            return passed;
+        }
+        double talking = (double)RadioCodec.SampleRate / RadioCodec.FrameSamples;
+        Check(VoiceLimit.PerSecond >= 2 * talking && Passed(talking, 600, new VoiceLimit()) == (int)(talking * 600), $"ten minutes of talking, {talking} packets a second, all gets through");
+        var hitch = new VoiceLimit();
+        int all = (int)(talking * 2), got = 0;
+        for (int i = 0; i < all; i++) if (hitch.Allows(100)) got++;
+        Check(got == all && Passed(talking, 10, hitch, 100) == (int)(talking * 10), "so does two seconds of it arriving at once, and what follows");
+        int flood = Passed(5000, 10, new VoiceLimit());
+        Check(flood <= VoiceLimit.AtOnce + 10 * VoiceLimit.PerSecond + 1, $"a flood of 50000 in ten seconds is cut to {flood}");
     }
 
     static void Routing()

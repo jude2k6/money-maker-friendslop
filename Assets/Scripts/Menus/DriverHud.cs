@@ -165,6 +165,7 @@ namespace Downhill.Menus
 
         void OnGUI()
         {
+            GUI.depth = 1; // behind every menu and prompt
             if (Event.current.type != EventType.Repaint || car == null || DriverControls.MenuOpen || CrashTheatre.OnScreen != null) return;
             MenuStyle.Prepare();
             if (dial == null || dial.normal.background == null)
@@ -175,7 +176,6 @@ namespace Downhill.Menus
                 plain.normal.background = null;
                 middle = new GUIStyle(MenuStyle.Hud) { fontSize = 24, wordWrap = false };
             }
-            GUI.depth = 1; // behind every menu and prompt
             var before = GUI.matrix;
             var text = GUI.contentColor;
             float scale = MenuStyle.Scale, width = Screen.width / scale, height = Screen.height / scale;

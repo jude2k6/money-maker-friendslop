@@ -47,6 +47,7 @@ namespace Downhill.Menus
 
         void OnGUI()
         {
+            GUI.depth = 1; // behind every menu and prompt
             if (Event.current.type != EventType.Repaint || run == null || !run.IsSpawned || CrashTheatre.OnScreen != null) return;
             run.Chat.Now(Time.unscaledTimeAsDouble, lines);
             lines.RemoveAll(l => Of(run, l.player) == null || TeammateTags.Speaks(l.player));
@@ -55,7 +56,6 @@ namespace Downhill.Menus
             if (style == null || style.normal.background == null)
                 style = new GUIStyle(MenuStyle.Hud) { fontSize = 17, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(8, 8, 2, 2) };
 
-            GUI.depth = 1; // behind every menu and prompt
             var before = GUI.matrix;
             float scale = MenuStyle.Scale, left = Mathf.Max(Edge, RouteStrip.Taken), bottom = Screen.height / scale - BottomClear, widest = 0f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));

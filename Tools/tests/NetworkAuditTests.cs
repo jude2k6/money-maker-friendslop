@@ -37,6 +37,8 @@ static class NetworkAuditTests
         roster.Leave(3);
         roster.Leave(99);
         Check(roster.Here == 3, "leaving gives it back, once, and someone who was refused had none");
+        roster.LeaveUnless(c => c != 1);
+        Check(roster.Here == 2 && roster.PlayerOf(1) == PlayerRoster.Nobody && roster.Sit(1, "p1") == 1, "a connection that went unnoticed gives its seat back, and they still get their own id");
         roster.Sit(2, "p2");
         Check(roster.Here == 3, "a connection never has two");
         roster.Restore(roster.Save(id => id != 1));

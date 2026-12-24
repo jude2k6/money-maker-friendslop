@@ -68,6 +68,7 @@ namespace Downhill.Menus
 
         void OnGUI()
         {
+            GUI.depth = 1; // behind every menu and prompt, and after TeammateTags
             if (Event.current.type != EventType.Repaint || run == null || !run.IsSpawned || run.Pings.Count == 0) return;
             var cam = Camera.main;
             if (cam == null || GameSettings.Callouts == CalloutMode.Off || CrashTheatre.OnScreen != null || DriverControls.MenuOpen && !SpectateCamera.Watching) return;
@@ -88,7 +89,6 @@ namespace Downhill.Menus
             var hint = Hints.Taken;
             if (hint.height > 0f) taken.Add(new Box(hint.x, hint.y, hint.width, hint.height));
 
-            GUI.depth = 1; // behind every menu and prompt, and after TeammateTags
             var before = GUI.matrix;
             var text = GUI.contentColor;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));

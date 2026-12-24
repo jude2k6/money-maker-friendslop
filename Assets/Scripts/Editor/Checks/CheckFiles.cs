@@ -136,6 +136,9 @@ namespace Downhill.EditorTools.Checks
             var wrong = new List<string>();
             void Need(bool ok, string what) { if (!ok) wrong.Add(what); }
 
+            // CarEntrance opens them for people getting in and out.
+            foreach (var door in prefab.GetComponentsInChildren<ModelJoint>(true).Where(j => j.name == "Door_L" || j.name == "Door_R"))
+                Need(door.axes.Length > 0 && Mathf.Max(Mathf.Abs(door.axes[0].low), Mathf.Abs(door.axes[0].high)) > 20f, CheckEverything.PathOf(door.transform) + " can't open");
             if (prefab.TryGetComponent(out CarBody body))
             {
                 Need(body.own.Length == BodyShape.Own.boxes.Length + 1 && body.own.All(p => p != null), "its own body isn't whole");

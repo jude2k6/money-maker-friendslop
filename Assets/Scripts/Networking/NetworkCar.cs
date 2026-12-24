@@ -511,11 +511,13 @@ namespace Downhill.Networking
             else SubmitVoiceRpc(sequence, keyed, packet);
         }
 
+        readonly VoiceLimit voiceLimit = new VoiceLimit(); // host only
+
         // Unreliable: voice that arrives late is no use.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
         void SubmitVoiceRpc(ushort sequence, bool keyed, byte[] packet)
         {
-            if (packet != null && packet.Length == RadioCodec.PacketBytes) RouteVoice(sequence, keyed, packet);
+            if (packet != null && packet.Length == RadioCodec.PacketBytes && voiceLimit.Allows(Time.unscaledTimeAsDouble)) RouteVoice(sequence, keyed, packet);
         }
 
         /// <summary>Host only. Each other player gets it over their CB, from nearby, or not at all.</summary>
