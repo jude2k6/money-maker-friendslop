@@ -84,7 +84,7 @@ Each player has their own machine: there is no split-screen. Use any gamepad, or
 
 **Horn:** a hard crash can jam it on. Press the horn button over and over to free it.
 
-**Emotes:** wave, point, cheer, dance or facepalm while standing still with empty hands. Letting go without pointing repeats the last one. Moving, or being knocked, stops it. When a quota is met, everyone who was paid and is on foot celebrates by themselves.
+**Emotes:** wave, point, cheer, dance or facepalm while standing still with empty hands. Passengers can do all but dance. Letting go without pointing repeats the last one. Moving, or being knocked, stops it. When a quota is met, everyone who was paid and is on foot celebrates by themselves once they close the payout.
 
 **Talking:** hold the talk button. Between cars it is the CB, at any distance. If either of you is on foot, you hear each other by distance instead, up to about 30 m. People in the same car always hear each other. The run's screens (Tab) have mute and volume for each player, and there the host can also kick someone. F10 has **Open mic**, so that you needn't hold the button on foot, and the voice volume. The CB always needs the button.
 

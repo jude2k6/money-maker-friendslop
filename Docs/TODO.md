@@ -117,7 +117,9 @@ Last updated: 2026-12-23
 - [ ] Reach a camp in a borrowed car while its owner walks, and the other way round: is everyone in the right place, with the right car?
 - [x] Emotes on foot and a payday celebration, posed in code instead of as Unity animation clips (`Emotes`, `PlayerPose.Emotes`; compiles, rules, wheel and poses tested, not run yet, placeholder lengths)
 - [ ] Try every emote (hold G, comma or D-pad up): by mouse, right stick and number keys, on the host and a client. Do the poses look right from all sides, and does moving, a knock or opening a menu stop them?
-- [ ] Meet a quota on foot: does everyone paid celebrate, on every machine, and can it be seen at all behind the payout screen, or the replay after the last mountain?
+- [x] Emotes for passengers, all but the dance, and a payday celebration that waits until the payout screen is closed (`EmoteRules.CanSit`, `NetworkRun.Emotes`; compiles, seated rules and poses tested, not run yet)
+- [ ] Emote as a passenger in every body and on a roof, as host and client: arms through the roof or door, the other hand and the feet staying put, and grabbing the wheel stopping it
+- [ ] Meet a quota on foot, with a client: does each player paid celebrate once, seen on every machine, when they close the payout, or the last page after the replay?
 - [ ] Check that controls saved before there were emotes still load, and that Emote is left unbound if its key was already in use
 - [x] Player customisation: skin, headgear and clothes, on the second tab of F12 (`PlayerLook`; compiles, packing tested, not run yet)
 - [ ] Rebuild the test scenes and try it: one hat at a time, on foot and at the wheel, after a restart, and for a client who joins later
@@ -211,6 +213,8 @@ Last updated: 2026-12-23
 - [x] A best-crash replay beside the awards (`Replay/`, `NetworkCrashReplay`; compiles, recording, scoring and packing tested, not run yet, placeholder numbers)
 - [ ] Run **Downhill > Build Test Scenes** first, as an old run prefab has no replay. Then end a run after a few crashes, with a client: does it start by itself on both, show the same crash, and leave the game as it was when skipped?
 - [ ] Look at the replay: ground and props in the right place, wheels on the ground, thrown parts, a loaner, a player who has left, the camera's view among trees, a clear day even if the mountain has fog or night, its weather back afterwards, and the frame rate with two cameras drawing
+- [x] The logging truck and rockslide rocks in the replay (`GhostTruck`, `CrashTheatre.CopyRock`; compiles, recording and packing tested, not run yet)
+- [ ] Crash into the truck, and into a rockslide, as host and client: are they in the replay, where they were, the right way round, with wheels turning, and touching the car at the hit?
 - [ ] Did it pick the crash the crew would have? If not, tune the points in `ReplayConfig`
 - [x] Gamepad and keyboard navigation of the Controls and paint screens, as the run's screens have (compiles, focus tested, not run yet)
 - [ ] Use both with only a gamepad and only a keyboard: open them from the run's screens, rebind A, B, Enter and an arrow key, cancel a rebind, and let one time out. Nothing may be pressed or closed by the button that was bound
