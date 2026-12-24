@@ -291,6 +291,9 @@ namespace Downhill.OnFoot
             else if (WalkMath.Stumbles(change, hitBy, KnockLimit)) stumbleLeft = WalkMath.StumbleSeconds;
         }
 
+        /// <summary>Network clients: what the host says, for how they look.</summary>
+        public void ShowStumble(bool on) => Stumbling = on;
+
         /// <summary>Goes limp, thrown at this speed. The host decides when they get up. Clients are told.</summary>
         public void KnockDown(Vector3 velocity)
         {
