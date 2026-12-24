@@ -49,6 +49,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<bool> grabbing = new NetworkVariable<bool>(); // the wheel
         readonly NetworkVariable<bool> roped = new NetworkVariable<bool>(); // holding on to a car's rope
         readonly NetworkVariable<NetworkObjectReference> ropeCar = new NetworkVariable<NetworkObjectReference>();
+        readonly NetworkVariable<bool> stumbling = new NetworkVariable<bool>();
 
         PlayerWalker walker;
         bool linked;
@@ -56,6 +57,7 @@ namespace Downhill.Networking
         float lastSendTime;
         ushort sendSequence, lastReceivedSequence;
         bool receivedAny;
+        float silentFor; // on the host, seconds of its own time, so that a hitch there doesn't stop everyone
 
         void Awake() => walker = GetComponent<PlayerWalker>();
 
@@ -96,6 +98,7 @@ namespace Downhill.Networking
             if (IsServer) return;
             ShowMount();
             walker.Emotes.Show(emote.Value);
+            walker.ShowStumble(stumbling.Value);
         }
 
         void SendEmote(Emote chosen)
@@ -135,7 +138,9 @@ namespace Downhill.Networking
         void FixedUpdate()
         {
             if (!IsSpawned || !IsServer) return;
+            StopIfSilent();
             emote.Value = walker.Emotes.Packed;
+            stumbling.Value = walker.Stumbling;
             Vector3 v = walker.ThrownAt;
             tumble.Value = walker.Limp ? new TumbleSync { limp = true, x = v.x, y = v.y, z = v.z } : default;
             bool riding = walker.Mount is Sled && walker.Mount != null;
@@ -165,7 +170,7 @@ namespace Downhill.Networking
 
             if (s.jumpPressed || s.usePressed) SubmitButtonsRpc(s.jumpPressed, s.usePressed);
             bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ || s.sprint != lastSent.sprint || s.facing != lastSent.facing;
-            if (!changed && Time.unscaledTime - lastSendTime < inputResendInterval) return;
+            if (!WalkMath.ShouldSend(changed, Time.unscaledTime - lastSendTime, inputResendInterval)) return; // a change that has to wait still counts as one next frame
             SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ, s.sprint, s.facing);
             lastSent = s;
             lastSendTime = Time.unscaledTime;
@@ -178,7 +183,18 @@ namespace Downhill.Networking
             if (receivedAny && (short)(sequence - lastReceivedSequence) <= 0) return;
             receivedAny = true;
             lastReceivedSequence = sequence;
+            silentFor = 0f;
             lastSent = new WalkInputState { moveX = x, moveZ = z, sprint = sprint, facing = facing };
+            walker.SetInput(lastSent);
+        }
+
+        /// <summary>Someone whose connection drops would walk on until the host noticed. They stand still, facing the same way, until they are heard again.</summary>
+        void StopIfSilent()
+        {
+            if (IsOwner || !receivedAny) return;
+            silentFor += Time.fixedDeltaTime;
+            if (silentFor < WalkMath.SilentAfter || lastSent.moveX == 0f && lastSent.moveZ == 0f && !lastSent.sprint) return;
+            lastSent = new WalkInputState { facing = lastSent.facing };
             walker.SetInput(lastSent);
         }
 

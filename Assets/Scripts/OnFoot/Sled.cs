@@ -87,7 +87,7 @@ namespace Downhill.OnFoot
                 velocity = ahead * along + right * across + normal * off;
                 if (jump)
                 {
-                    velocity += Vector3.up * HopSpeed;
+                    velocity += Vector3.up * (HopSpeed * CarryMath.Handling(load).jump);
                     noGroundUntil = Time.time + 0.25f;
                 }
                 Body.linearVelocity = Vector3.ClampMagnitude(velocity + carried, MaxSpeed);

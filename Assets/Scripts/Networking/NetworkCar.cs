@@ -638,5 +638,16 @@ namespace Downhill.Networking
             else
                 rope.ShowRemote(null, null);
         }
+
+        // ---------- Getting unstuck: see NetworkRun.Unstuck.cs ----------
+
+        /// <summary>Asks the host to put this machine's player back on the trail, with the car they drive or on foot. NetworkRun.Unstuck has the answer.</summary>
+        public static void AskToBeUnstuck()
+        {
+            if (mine != null && mine.IsSpawned) mine.SubmitUnstuckRpc();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitUnstuckRpc() => NetworkRun.Unstick(OwnerClientId);
     }
 }

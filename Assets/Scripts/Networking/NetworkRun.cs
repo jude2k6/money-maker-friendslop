@@ -93,6 +93,7 @@ namespace Downhill.Networking
             gameObject.AddComponent<RunPanel>().run = this;
             gameObject.AddComponent<RunScreens>().run = this;
             gameObject.AddComponent<NetworkStorm>().run = this;
+            gameObject.AddComponent<UnstuckPrompt>().run = this;
             StartSalvage();
             StartCrew();
             if (IsServer) return;

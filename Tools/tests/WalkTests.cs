@@ -49,6 +49,49 @@ static class WalkTests
         Check(!WalkMath.KnocksDown(4.5f, 0, 7) && WalkMath.KnocksDown(8, 0, 7), "a jump is safe and a long drop isn't");
         Check(WalkMath.KnocksDown(4.5f, 9, 7) && !WalkMath.KnocksDown(1, 9, 7), "a moving car knocks people down more easily, but not a nudge");
 
+        Check(WalkMath.Stumbles(5.5f, 0, 7) && !WalkMath.Stumbles(4.5f, 0, 7) && WalkMath.Stumbles(3, 9, 7) && !WalkMath.Stumbles(2.5f, 9, 7), "a little less than that is a stumble");
+        Check(WalkMath.IceGrip(true) < WalkMath.IceGrip(false) && WalkMath.IceGrip(false) < 1 && WalkMath.IceGrip(true) > 0, "ice is hard to start on, and harder to stop on");
+        Check(WalkMath.IsStep(.3f, 5, 50) && !WalkMath.IsStep(.4f, 5, 50) && !WalkMath.IsStep(.3f, 70, 50) && !WalkMath.IsStep(0, 0, 50) && !WalkMath.IsStep(-.2f, 0, 50), "low flat ledges are steps, and walls, steep tops and drops aren't");
+
+        Console.WriteLine("Jumping");
+        const float dt = .02f;
+        // Pressed at one time, on the ground outside another two. When do they jump?
+        float Jumps(float press, float leaves, float lands)
+        {
+            var timer = new JumpTimer();
+            float at = -1;
+            for (int i = 0; i < 100; i++)
+            {
+                float t = i * dt;
+                if (!timer.Tick(Math.Abs(t - press) < dt / 2, t < leaves - dt / 2 || t > lands - dt / 2, dt)) continue;
+                if (at >= 0) return -2; // twice
+                at = t;
+            }
+            return at;
+        }
+        Check(Near(Jumps(.5f, 9, 9), .5f), "on the ground a jump is at once, and only one");
+        Check(Near(Jumps(.5f, .1f, .6f), .6f) && Jumps(.5f, .1f, .66f) < -.5f, "pressed just before landing it waits, but not for long");
+        Check(Near(Jumps(.56f, .5f, 9), .56f) && Jumps(.64f, .5f, 9) < -.5f, "and just after walking off an edge it still works");
+        var twice = new JumpTimer();
+        Check(twice.Tick(true, true, dt) && !twice.Tick(true, false, dt), "but nobody jumps again in the air");
+
+        Console.WriteLine("Telling the host");
+        int Sent(float fps, bool changing)
+        {
+            int sent = 0;
+            float last = -1;
+            for (int i = 0; i < fps * 10; i++)
+            {
+                float t = i / fps;
+                if (!WalkMath.ShouldSend(changing, t - last, .1f)) continue;
+                sent++;
+                last = t;
+            }
+            return sent / 10;
+        }
+        Check(Sent(60, true) >= 28 && Sent(60, true) <= 31 && Sent(240, true) <= 32 && Sent(20, true) >= 19, "about 30 messages a second at most while looking round");
+        Check(Sent(60, false) >= 8 && Sent(60, false) <= 10 && WalkMath.SilentAfter > .1f * 3, "and enough while nothing changes that a few can be lost");
+
         Console.WriteLine("Rattling parts");
         Check(Rattle.Turn(0, 1, 0, 0, 0, 5, 1, 0, 0) > 0 && Rattle.Turn(0, -1, 0, 0, 0, 5, 1, 0, 0) < 0, "a tall part leans with the push, and a hanging one swings the other way");
         Check(Near(Rattle.Turn(0, 1, 0, 0, 7, 0, 1, 0, 0), 0) && Near(Rattle.Turn(0, 1, 0, 5, 0, 0, 1, 0, 0), 0), "a push along the part, or along its hinge, does nothing");

@@ -215,7 +215,7 @@ namespace Downhill.World
                 now = Vector3.MoveTowards(now, along, (Dazed ? 4f : Spec.acceleration) * dt);
                 if (jump && !Dazed)
                 {
-                    now.y = Mathf.Max(now.y, 0f) + Spec.jump;
+                    now.y = Mathf.Max(now.y, 0f) + Spec.jump * CarryMath.Handling(Rider != null ? load : 0f).jump;
                     noGroundUntil = Time.time + 0.25f;
                 }
                 else

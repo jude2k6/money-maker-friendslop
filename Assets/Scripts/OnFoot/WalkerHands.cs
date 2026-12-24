@@ -33,8 +33,8 @@ namespace Downhill.OnFoot
             get => held;
             internal set { held = value; Reshape(); }
         }
-        /// <summary>Share of normal speed they can walk at.</summary>
-        public float SpeedShare => Held != null ? CarryMath.SpeedShare(Held.Type.weightKg) : 1f;
+        /// <summary>What it weighs, or 0. Known on every machine.</summary>
+        public float HeldKg => Held != null ? Held.Type.weightKg : 0f;
 
         static readonly List<Collider> found = new List<Collider>();
         PlayerWalker walker;
@@ -250,6 +250,13 @@ namespace Downhill.OnFoot
         public void Drop(Vector3 velocity)
         {
             if (Held != null) Held.ReleaseClear(velocity, walker.Body, transform.position + Vector3.up);
+        }
+
+        /// <summary>Puts down whatever they hold, whether or not there is a good place for it.</summary>
+        public void SetDown()
+        {
+            if (Held != null) PutDown();
+            Drop(Vector3.zero);
         }
 
         /// <summary>Stands it on the ground in front of them, or beside or behind if there's no room. Keeps hold if there's none anywhere.</summary>

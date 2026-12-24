@@ -47,7 +47,7 @@ SOURCES=(
   "$ROOT"/Assets/Scripts/Editor/Checks/{CheckReport,FbxFile,ModelRules,CarRules,SceneText,MotionWatch,MountainRules}.cs
 )
 # Unity-free, and built on Rules/Mountain, so they are tested with it.
-WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps,WeatherMath,TruckRoute,SlideClock,AnimalMind,LifeCodec,LifeSounds,StormMath,StormSound,GroundPaint,SledSpots}.cs "$ROOT/Assets/Scripts/OnFoot/SledMath.cs")
+WORLD=("$ROOT"/Assets/Scripts/World/{StageGround,StageProps,WeatherMath,TruckRoute,SlideClock,AnimalMind,LifeCodec,LifeSounds,StormMath,StormSound,GroundPaint,SledSpots}.cs "$ROOT"/Assets/Scripts/OnFoot/{SledMath,UnstuckRules}.cs)
 REPLAY=("$ROOT"/Assets/Scripts/Replay/{CrashClip,CrashRecorder,ReplayCodec,ReplayView,ReplayGround}.cs)
 TESTS=("$ROOT"/Tools/tests/*.cs)
 if [[ $# -gt 0 ]]; then
