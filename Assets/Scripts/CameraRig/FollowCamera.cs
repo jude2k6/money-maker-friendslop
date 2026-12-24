@@ -78,7 +78,7 @@ namespace Downhill.CameraRig
 
         void Update()
         {
-            wantInside = FirstPerson.Wanted();
+            wantInside = target != null && FirstPerson.Wanted(); // or typing an address to join would switch it
             if (Driver() == null) { FirstPerson.ReleaseMouse(); return; }
             var look = DriverControls.ReadLook(FirstPerson.HoldMouse());
             float turn = look.lookX * mouseDegreesPerPixel + look.stickX * stickDegreesPerSecond * Time.deltaTime;
