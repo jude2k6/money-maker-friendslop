@@ -1,27 +1,28 @@
+using Downhill.Settings;
 using UnityEngine;
 
 namespace Downhill.Menus
 {
     /// <summary>
     /// How the menus look. Everything about it is here, because the art direction isn't decided yet.
-    /// Sizes are for a 1080p screen and scale with its height.
+    /// Sizes are for a 1080p screen and scale with its height and the text size setting.
     /// </summary>
     public static class MenuStyle
     {
         public const float PanelWidth = 1040f, PanelHeight = 860f, HudWidth = 700f;
         /// <summary>The paint screen, which leaves room to see the car.</summary>
         public const float LowPanelHeight = 560f;
-        const float SmallestScale = 0.6f; // any smaller can't be read
 
         static readonly Color PanelColor = new Color(0.1f, 0.11f, 0.13f, 0.96f), HudColor = new Color(0f, 0f, 0f, 0.55f);
         /// <summary>Tints the button that Enter or A would press.</summary>
         public static readonly Color Focus = new Color(1f, 0.75f, 0.25f);
         static readonly Color Bad = new Color(1f, 0.5f, 0.45f), Good = new Color(0.55f, 0.9f, 0.5f);
 
-        public static GUIStyle Panel, Hud, Title, Heading, Text, Warning, Success, Button, Cover;
+        public static GUIStyle Panel, Hud, Title, Heading, Text, Value, Warning, Success, Button, Cover;
         static Texture2D panelFill, hudFill, coverFill;
 
-        public static float Scale => Mathf.Max(SmallestScale, Screen.height / 1080f);
+        /// <summary>By the screen's height and the player's text size.</summary>
+        public static float Scale => SettingsRules.UiScale(Screen.width, Screen.height, GameSettings.TextScale);
 
         /// <summary>Call first in OnGUI: Unity only has a skin to copy from in there.</summary>
         public static void Prepare()
@@ -44,6 +45,10 @@ namespace Downhill.Menus
             Text = Label(19, Color.white);
             Warning = Label(19, Bad);
             Success = Label(19, Good);
+            Value = Label(19, Color.white);
+            Value.alignment = TextAnchor.MiddleCenter;
+            Value.wordWrap = false;
+            Value.clipping = TextClipping.Clip;
             Button = new GUIStyle(GUI.skin.button) { fontSize = 19, wordWrap = false, padding = new RectOffset(14, 14, 7, 7) };
         }
 

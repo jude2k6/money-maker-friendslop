@@ -1,3 +1,4 @@
+using Downhill.Settings;
 using UnityEngine;
 
 namespace Downhill.Radio
@@ -9,7 +10,24 @@ namespace Downhill.Radio
     [RequireComponent(typeof(AudioSource))]
     public class RadioSpeaker : MonoBehaviour
     {
-        public static float Volume = 0.8f;
+        const string VolumePref = "RadioVolume";
+        // Kept here too, as PlayerPrefs can't be read on the audio thread.
+        static float volume = 0.8f;
+
+        /// <summary>How loud the CB is, saved in PlayerPrefs.</summary>
+        public static float Volume
+        {
+            get => volume;
+            set
+            {
+                volume = SettingsRules.Volume(value, 0.8f);
+                PlayerPrefs.SetFloat(VolumePref, volume);
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Load() => volume = SettingsRules.Volume(PlayerPrefs.GetFloat(VolumePref, 0.8f), 0.8f);
+
         /// <summary>For testing alone: play your own transmission back to you. Use headphones.</summary>
         public static bool HearMyself;
 
