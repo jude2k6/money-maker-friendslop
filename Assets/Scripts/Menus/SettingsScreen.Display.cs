@@ -115,6 +115,8 @@ namespace Downhill.Menus
             gui.Choice("Speed in", new[] { "km/h", "mph" }, GameSettings.SpeedInMph ? 1 : 0, to => GameSettings.SpeedInMph = to == 1);
             gui.OnOff("Teammate tags", GameSettings.TeammateTags, on => GameSettings.TeammateTags = on);
             gui.Text("Names and distances over your crew, with a note when one is on foot or in trouble.");
+            gui.OnOff("Route strip", GameSettings.RouteStrip, on => GameSettings.RouteStrip = on);
+            gui.Text("The bar on the left: how far it is to the next camp, and where the storm and your crew are.");
         }
 
         void Sensitivity(string label, float value, Action<float> set) =>

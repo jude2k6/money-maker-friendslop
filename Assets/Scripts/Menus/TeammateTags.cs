@@ -120,7 +120,7 @@ namespace Downhill.Menus
                 y = seen.z > 0f ? y : height / 2f;
             }
             float tall = lines * LineHeight;
-            var rect = new Rect(Mathf.Clamp(x - Width / 2f, Edge, width - Width - Edge), Mathf.Clamp(y - tall, TopClear, height - BottomClear), Width, tall);
+            var rect = new Rect(Mathf.Clamp(x - Width / 2f, Mathf.Max(Edge, RouteStrip.Taken), width - Width - Edge), Mathf.Clamp(y - tall, TopClear, height - BottomClear), Width, tall);
             // Teammates close together: stack the tags rather than print one over another.
             for (int i = 0; i < tags.Count; i++)
                 if (rect.Overlaps(tags[i].at)) { rect.y = tags[i].at.y - tall - 2f; i = -1; }

@@ -11,7 +11,7 @@ namespace Downhill.Settings
         const string TagsPref = "TeammateTags", DailyPref = "DailyBest", ViewPref = "FirstPerson", FieldPref = "FirstPersonField";
         const string MousePref = "MouseSensitivity", StickPref = "StickSensitivity", MouseYPref = "InvertMouseY", StickYPref = "InvertStickY";
         const string ThirdFovPref = "ThirdPersonFov", RecentrePref = "RecentreDelay", SpeedFovPref = "FovWidensWithSpeed";
-        const string MphPref = "SpeedInMph", TextPref = "TextScale";
+        const string MphPref = "SpeedInMph", TextPref = "TextScale", RoutePref = "RouteStrip";
 
         /// <summary>For Check Everything: the settings that are numbers, whether they are saved as whole ones, and what is made of them.</summary>
         public static readonly (string key, bool whole, Func<float> used)[] Numbers =
@@ -102,6 +102,13 @@ namespace Downhill.Settings
                 PlayerPrefs.SetInt(TagsPref, value ? 1 : 0);
                 PlayerPrefs.Save();
             }
+        }
+
+        /// <summary>The bar down the side with the camps, the storm and the crew.</summary>
+        public static bool RouteStrip
+        {
+            get => PlayerPrefs.GetInt(RoutePref, 1) == 1;
+            set => Put(RoutePref, value);
         }
 
         /// <summary>See through their own eyes, rather than from behind.</summary>
