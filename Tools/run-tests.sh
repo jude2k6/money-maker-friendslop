@@ -28,7 +28,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Cars/CarDamageState.cs"
   "$ROOT/Assets/Scripts/Cars/CarDamageCopy.cs"
   "$ROOT/Assets/Scripts/Cars/SurfaceGrip.cs"
-  "$ROOT"/Assets/Scripts/Cars/{FlipRules,HandbrakeMath}.cs
+  "$ROOT"/Assets/Scripts/Cars/{FlipRules,HandbrakeMath,LampRules}.cs
   "$ROOT"/Assets/Scripts/Cars/{StretchMap,BodyShape,CrackPattern,RocketState,RocketSound,Leftovers}.cs
   "$ROOT"/Assets/Scripts/Cars/{EngineSound,CarNoise,HornState}.cs
   "$ROOT"/Assets/Scripts/Sound/{Synth,SoundRecipes,SoundMix,FootNoise}.cs

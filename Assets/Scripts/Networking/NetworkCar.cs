@@ -101,7 +101,7 @@ namespace Downhill.Networking
         // Steering, so clients can turn the wheels they see. 8 bits is plenty for a visual.
         readonly NetworkVariable<sbyte> steer = new NetworkVariable<sbyte>();
 
-        readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
+        readonly NetworkVariable<byte> lamps = new NetworkVariable<byte>(); // Cars.Lamps: headlights, brake and reversing
         readonly NetworkVariable<byte> playerColor = new NetworkVariable<byte>(); // which of playerColors
         readonly NetworkVariable<ulong> paintJob = new NetworkVariable<ulong>(); // PaintJob.packed
         readonly NetworkVariable<ulong> playerLook = new NetworkVariable<ulong>(); // PlayerLook.packed
@@ -185,8 +185,8 @@ namespace Downhill.Networking
                 towTarget.OnValueChanged += OnTowChanged;
                 towToFront.OnValueChanged += OnTowChanged;
                 ApplyTowVisual();
-                lightsOn.OnValueChanged += OnLightsChanged;
-                if (lights != null) lights.On = lightsOn.Value;
+                lamps.OnValueChanged += OnLampsChanged;
+                if (lights != null) lights.Lit = (Lamps)lamps.Value;
                 rocketState.OnValueChanged += OnRocketChanged;
                 if (rocket != null) rocket.ShowRemote(new RocketState(rocketState.Value), initial: true);
                 hornState.OnValueChanged += OnHornChanged;
@@ -260,7 +260,7 @@ namespace Downhill.Networking
             towing.OnValueChanged -= OnTowChanged;
             towTarget.OnValueChanged -= OnTowChanged;
             towToFront.OnValueChanged -= OnTowChanged;
-            lightsOn.OnValueChanged -= OnLightsChanged;
+            lamps.OnValueChanged -= OnLampsChanged;
             rocketState.OnValueChanged -= OnRocketChanged;
             hornState.OnValueChanged -= OnHornChanged;
             if (fitter != null) fitter.BrokeOff -= SendModBrokeOff;
@@ -279,9 +279,9 @@ namespace Downhill.Networking
             if (IsPlayers) ProximitySpeaker.Forget(OwnerClientId);
         }
 
-        void OnLightsChanged(bool previous, bool current)
+        void OnLampsChanged(byte previous, byte current)
         {
-            if (lights != null) lights.On = current;
+            if (lights != null) lights.Lit = (Lamps)current;
         }
 
         /// <summary>Clients fit the same build so that the car looks right. The host does the driving.</summary>
@@ -410,7 +410,7 @@ namespace Downhill.Networking
 
             // Setting a NetworkVariable to an equal value sends nothing, so this is cheap.
             damage.Value = DamageSync.From(car.damage);
-            if (lights != null) lightsOn.Value = lights.On;
+            if (lights != null) lamps.Value = (byte)lights.Lit;
             driver.Value = DriverNow;
             if (fitter != null) build.Value = fitter.Build.packed;
             if (rocket != null) rocketState.Value = rocket.State.packed;

@@ -19,6 +19,7 @@ namespace Downhill.Cars
 
         CarController car;
         CarRadio radio;
+        CarLights lamps;
         Transform wheel, mic, pedals;
         Vector3 lastVelocity, thrown;
         float airTime;
@@ -38,6 +39,7 @@ namespace Downhill.Cars
         {
             car = GetComponent<CarController>();
             radio = GetComponent<CarRadio>();
+            lamps = GetComponent<CarLights>();
             if (TryGetComponent(out CarBody body)) body.Changed += FindSeat;
             FindSeat();
         }
@@ -94,7 +96,8 @@ namespace Downhill.Cars
             if (voice != null && voice.IsTalking && mic != null) driver.rightHand = mic.position;
 
             // Right foot to the throttle or the brake, a little apart.
-            float press = car.Input.throttle;
+            // A car that is only shown has no pedals here, just the lamps to go by.
+            float press = car.Simulate ? car.Input.throttle : lamps != null && (lamps.Braking || lamps.Reversing) ? -1f : 0f;
             Vector3 ankle = pedals.position + transform.up * 0.11f;
             driver.leftFoot = ankle - transform.right * 0.13f;
             driver.rightFoot = ankle + transform.right * (press < 0f ? 0.05f : 0.13f) + transform.forward * (Mathf.Abs(press) * 0.04f);
