@@ -71,7 +71,7 @@ namespace Downhill.Radio
         {
             if (!users.Contains(this)) return;
             // Another microphone was picked, or someone else has started it afresh. The next Begin takes the new one.
-            if (clip != shared || sharedSetting != VoiceSettings.Device) { Close(); return; }
+            if (!ReferenceEquals(clip, shared) || sharedSetting != VoiceSettings.Device) { Close(); return; }
             if (transmitter == null)
             {
                 if (Time.unscaledTime - lastUsed > StayOpenSeconds) Close();

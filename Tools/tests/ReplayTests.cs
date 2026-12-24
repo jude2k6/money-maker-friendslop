@@ -210,6 +210,7 @@ static class ReplayTests
         Check(facts.wheels == 2 && facts.doors == 1 && facts.rolls == 2 && Math.Abs(facts.inAir - 1f) < 0.01f, "it counts what came off in the crash, the rolls and the time in the air");
         Check(facts.Score(Config) > plain + 20f, "which all make it better");
         Check(facts.Describe(20f) == "72 km/h, 2 wheels lost, a door torn off, rolled 2 times" && new CrashFacts().Describe(10f) == "36 km/h", "and says so");
+        Check(new CrashFacts().Describe(10f, true) == "22 mph", "in miles for those who count in them");
         for (int i = 0; i < clip.frames; i++) car.poses[i].turn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)Math.PI);
         Check(CrashFacts.Of(clip).rolls == 0, "lying on its roof all along isn't rolling");
         var two = Clip(cars: 2);

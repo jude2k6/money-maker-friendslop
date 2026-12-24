@@ -118,13 +118,25 @@ namespace Downhill.OnFoot
     {
         const float Reach = 120f, DeadZone = 30f; // mouse pixels
 
+        static EmoteWheel latest; // for Dismiss
+
         public bool IsOpen { get; private set; }
+
+        /// <summary>Closes the wheel opened last, without picking. False if it wasn't open.</summary>
+        public static bool Dismiss()
+        {
+            bool was = latest != null && latest.IsOpen;
+            latest?.Close();
+            latest = null;
+            return was;
+        }
         Emote last = EmoteRules.Choosable[0];
         float x, y;
 
         public void Open()
         {
             IsOpen = true;
+            latest = this;
             x = y = 0f;
         }
 

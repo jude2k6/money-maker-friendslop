@@ -81,6 +81,7 @@ namespace Downhill.Menus
         void OnDestroy()
         {
             DriverControls.SetMenuOpen(this, false);
+            OnlyBlind = OnlyRunPage = false;
             StopReplay();
             StopStunts();
             if (run == null) return;
@@ -135,11 +136,16 @@ namespace Downhill.Menus
             gui.Reset(poppedUp ? PopUpDeafSeconds : 0f);
         }
 
-        /// <summary>The Controls or paint screen is over ours, and has the controls.</summary>
+        /// <summary>The only reason a menu has the controls is that the ground is still being built, so the pause menu may open.</summary>
+        public static bool OnlyBlind { get; private set; }
+        /// <summary>The run's page is open with nothing over it.</summary>
+        public static bool OnlyRunPage { get; private set; }
+
+        /// <summary>The pause, Controls, paint or settings screen is over ours, and has the controls.</summary>
 #if ENABLE_INPUT_SYSTEM
-        static bool Covered => ControlsScreen.IsOpen || PaintScreen.IsOpen || SettingsScreen.IsOpen;
+        static bool Covered => ControlsScreen.IsOpen || PaintScreen.IsOpen || SettingsScreen.IsOpen || PauseMenu.IsOpen;
 #else
-        static bool Covered => PaintScreen.IsOpen || SettingsScreen.IsOpen;
+        static bool Covered => PaintScreen.IsOpen || SettingsScreen.IsOpen || PauseMenu.IsOpen;
 #endif
 
         void Update()
@@ -150,7 +156,11 @@ namespace Downhill.Menus
             if (Team == null || !State.IsOver) pickingMode = false;
 
             bool blind = Blind;
-            if (WatchReplay()) return;
+            if (WatchReplay())
+            {
+                OnlyBlind = OnlyRunPage = false;
+                return;
+            }
             if (Covered) gate.Shut(); // or the button that closes it would close ours too
             else if (!blind)
             {
@@ -158,6 +168,8 @@ namespace Downhill.Menus
                 else if (open) UseMenu();
             }
             DriverControls.SetMenuOpen(this, open || blind);
+            OnlyBlind = blind && !open && !Covered;
+            OnlyRunPage = open && !blind && !Covered;
             if (!celebrate || open || blind || Covered) return;
             celebrate = false;
             run.CelebratePayday();

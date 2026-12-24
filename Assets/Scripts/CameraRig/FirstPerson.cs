@@ -16,13 +16,13 @@ namespace Downhill.CameraRig
         static bool lensOn;
         static float usualField, usualNear;
         static int toggled = -1;
-        static bool mouseHeld, mouseFreed;
+        static bool mouseHeld;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             headless = null;
-            lensOn = mouseHeld = mouseFreed = false;
+            lensOn = mouseHeld = false;
             toggled = -1;
         }
 
@@ -55,12 +55,24 @@ namespace Downhill.CameraRig
             lensOn = on;
         }
 
-        /// <summary>Holds the mouse for looking round, unless a menu needs it or Escape has let it go. True while it does.</summary>
+        /// <summary>
+        /// Applies the player's speed and invert settings to how far the mouse and stick were moved. For looking
+        /// round only: the emote wheel points with the movement as it is.
+        /// </summary>
+        public static void Adjust(ref OnFootControls look)
+        {
+            float mouse = GameSettings.MouseSensitivity, stick = GameSettings.StickSensitivity;
+            look.lookX *= mouse;
+            look.lookY *= GameSettings.InvertMouseY ? -mouse : mouse;
+            look.stickX *= stick;
+            look.stickY *= GameSettings.InvertStickY ? -stick : stick;
+        }
+
+        /// <summary>Holds the mouse for looking round, unless a menu or debug panel needs it. True while it does.</summary>
         public static bool HoldMouse()
         {
-            if (DriverControls.EscapePressed && !DriverControls.MenuOpen) mouseFreed = !mouseFreed;
             mouseHeld = true;
-            bool hold = !mouseFreed && !DriverControls.MenuOpen && !TuningPanel.IsOpen && Application.isFocused;
+            bool hold = !DriverControls.MenuOpen && !TuningPanel.IsOpen && !RunPanel.IsOpen && Application.isFocused;
             Cursor.lockState = hold ? CursorLockMode.Locked : CursorLockMode.None;
             return hold;
         }
@@ -68,7 +80,7 @@ namespace Downhill.CameraRig
         public static void ReleaseMouse()
         {
             if (!mouseHeld) return;
-            mouseHeld = mouseFreed = false;
+            mouseHeld = false;
             Cursor.lockState = CursorLockMode.None;
         }
     }

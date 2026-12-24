@@ -226,6 +226,7 @@ namespace Downhill.Controls
                 .WithControlsExcluding("<Pointer>")
                 .WithControlsExcluding("<Keyboard>/anyKey")
                 .WithControlsExcluding("<Keyboard>/escape")
+                .WithControlsExcluding("<Gamepad>/start") // the pause menu's
                 .OnMatchWaitForAnother(0.1f)
                 .WithTimeout(RebindSeconds);
             for (int f = 1; f <= 12; f++) op.WithControlsExcluding($"<Keyboard>/f{f}");

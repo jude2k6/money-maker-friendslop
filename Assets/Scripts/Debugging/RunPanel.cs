@@ -20,6 +20,16 @@ namespace Downhill.Debugging
         public NetworkRun run;
         public bool visible;
 
+        static RunPanel instance;
+        public static bool IsOpen => instance != null && instance.visible;
+
+        public static void Close()
+        {
+            if (instance != null) instance.visible = false;
+        }
+
+        void Awake() => instance = this;
+
         Rect window = new Rect(0, 10, 560, 0);
         string answer = "";
 
