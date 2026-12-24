@@ -1,5 +1,5 @@
-// Tests for pings: their rules and the host's board (Rules/Run/PingRules.cs), the button (Menus/PingWheel.cs), and where
-// their markers go and what they look like (Menus/MarkerMath.cs).
+// Tests for pings: their rules and the host's board (Rules/Run/PingRules.cs), the button (Menus/PingWheel.cs), quick chat
+// (Rules/Run/QuickChat.cs), and where their markers go and what they look like (Menus/MarkerMath.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -109,7 +109,13 @@ static class PingTests
     {
         var wheel = new PingWheel();
         bool aim;
-        PingMeaning? T(ButtonState b, float dt = 0.05f, int number = 0, bool blocked = false) => wheel.Tick(b, number, blocked, dt, out aim);
+        Phrase? said = null;
+        PingMeaning? T(ButtonState b, float dt = 0.05f, int number = 0, bool blocked = false)
+        {
+            var picked = wheel.Tick(b, number, blocked, dt, out aim);
+            said = picked.phrase;
+            return picked.ping;
+        }
         T(Press);
         bool aimed = aim;
         T(Hold);
@@ -120,7 +126,7 @@ static class PingTests
         bool all = true;
         for (int i = 0; i < PingWheel.Choices.Length; i++)
         {
-            double a = i * 2 * Math.PI / PingWheel.Choices.Length;
+            double a = i * 2 * Math.PI / (PingWheel.Choices.Length + 1);
             OpenIt();
             all &= wheel.IsOpen;
             wheel.Point(0f, 0f, (float)Math.Sin(a), (float)Math.Cos(a));
@@ -137,6 +143,66 @@ static class PingTests
         Check(T(Taken) == null && !wheel.IsOpen && T(Release) == null, "nor after a menu has taken the button");
         T(Press);
         Check(T(Hold, blocked: true) == null && T(Release) == null && T(Press, blocked: true) == null && !aim && T(Release) == null, "nor while something else has the controls");
+
+        void Talk() { OpenIt(); wheel.Point(0f, 0f, -1f, 0f); T(Release); }
+        Talk();
+        Check(wheel.Talking && said == null && T(Up) == null && T(Up, 1f) == null && wheel.Talking, "the last choice opens the phrases, which stay open without holding anything");
+        bool spoken = true;
+        for (int i = 0; i < QuickChat.All.Length; i++)
+        {
+            double a = i * 2 * Math.PI / QuickChat.All.Length;
+            if (!wheel.Talking) Talk();
+            T(Up);
+            wheel.Point((float)Math.Sin(a) * 900f, (float)Math.Cos(a) * 900f, 0f, 0f);
+            spoken &= T(Up) == null && said == null;
+            spoken &= T(Press) == null && !aim && said == QuickChat.All[i] && !wheel.IsOpen;
+            spoken &= T(Hold, 1f) == null && said == null && T(Release) == null && said == null && !wheel.Busy;
+            Talk();
+            spoken &= T(Up, number: i + 1) == null && said == QuickChat.All[i];
+        }
+        Check(spoken, "pointing and pressing again says one, once, and so does its number");
+        OpenIt();
+        T(Hold, number: PingWheel.Choices.Length + 1);
+        Check(wheel.Talking && T(Release) == null && wheel.Talking, "opened by its number, letting go of the button leaves them open");
+        T(Press);
+        bool none = said == null && !wheel.IsOpen;
+        T(Release);
+        Talk();
+        T(Up, PingWheel.TalkSeconds);
+        bool late = !wheel.IsOpen;
+        Talk();
+        ChoiceWheel.Dismiss();
+        T(Press);
+        Check(none && late && said == null && aim && T(Release) == PingMeaning.Look, "pointing at none, waiting or Escape says nothing, and the button pings again");
+    }
+
+    static void Chat()
+    {
+        Check(QuickChat.All.Length == 6 && QuickChat.All.Select(p => QuickChat.Words(p)).Distinct().Count() == 6 && QuickChat.All.All(p => QuickChat.Words(p).Length <= 16 && QuickChat.IsValid(p)) && !QuickChat.IsValid((Phrase)6) && !QuickChat.IsValid((Phrase)255),
+            "six short phrases, and no others");
+        var limit = new ChatLimit();
+        int got = 0, other = 0;
+        for (double t = 0; t < 60; t += .1)
+        {
+            if (limit.Allows(0, t)) got++;
+            if (t % 5 < .05 && limit.Allows(1, t)) other++;
+        }
+        var fresh = new ChatLimit();
+        Check(got <= 24 && got >= 20 && fresh.Allows(0, 5) && !fresh.Allows(0, 5.9) && fresh.Allows(0, 6), $"someone who won't stop gets four in ten seconds, a second apart ({got} in a minute)");
+        Check(other > 5, "which costs nobody else theirs");
+
+        var log = new ChatLog();
+        var lines = new List<(int player, Phrase phrase)>();
+        Check(!log.Say(-1, Phrase.Nice, 0) && !log.Say(0, (Phrase)99, 0) && log.Heard == 0, "nonsense isn't heard");
+        log.Say(0, Phrase.Wait, 1);
+        log.Say(1, Phrase.Nice, 2);
+        log.Say(0, Phrase.Sorry, 3);
+        log.Now(3, lines);
+        Check(lines.SequenceEqual(new[] { (1, Phrase.Nice), (0, Phrase.Sorry) }) && log.Of(0, 3) == Phrase.Sorry && log.Heard == 3 && log.LastSpeaker == 0, "each player's latest takes the place of the one before");
+        log.Now(2 + ChatLog.Shows, lines);
+        Check(lines.Count == 1 && log.Of(1, 2 + ChatLog.Shows) == null && log.Of(2, 3) == null, "and goes after a few seconds");
+        log.Clear();
+        Check(log.Of(0, 3) == null, "or when players get other ids");
     }
 
     static void Markers()
@@ -190,6 +256,7 @@ static class PingTests
         Console.WriteLine("Pings");
         Rules();
         Button();
+        Chat();
         Markers();
         return failures;
     }

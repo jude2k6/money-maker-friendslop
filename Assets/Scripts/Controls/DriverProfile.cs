@@ -69,7 +69,7 @@ namespace Downhill.Controls
             new DriveActionDef("View", "First / third person", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("LookBack", "Look back (hold)", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Throw", "Throw / drop (coming later)", required: false, InputActionType.Button, "Button"),
-            new DriveActionDef("Ping", "Ping (hold for more)", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Ping", "Ping (hold: quick chat too)", required: false, InputActionType.Button, "Button"),
         };
 
         public static IEnumerable<ActionRule> Rules
@@ -459,7 +459,7 @@ namespace Downhill.Controls
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
             $"{Display(handbrake, family)} handbrake, {Display(jump, family)} jump, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright (hold to get unstuck, on foot too), " +
-            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot, {Display(view, family)} first or third person, hold {Display(lookBack, family)} to look back, {Display(ping, family)} ping (hold for more)";
+            $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot, {Display(view, family)} first or third person, hold {Display(lookBack, family)} to look back, {Display(ping, family)} ping (hold for more, and quick chat)";
     }
 }
 #endif

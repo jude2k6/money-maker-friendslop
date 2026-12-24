@@ -1,3 +1,4 @@
+using System.Linq;
 using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Controls;
@@ -13,7 +14,7 @@ namespace Downhill.Menus
 {
     /// <summary>
     /// The ping button of this machine's player, on foot, driving or as a passenger. What it marks is in the middle of their
-    /// view, in first and third person alike. While watching a teammate it does nothing, as behind any menu. NetworkRun
+    /// view, in first and third person alike. Quick chat is behind the same button. While watching a teammate it does nothing, as behind any menu. NetworkRun
     /// adds this to itself.
     /// </summary>
     [DefaultExecutionOrder(-50)] // before the cameras look round
@@ -28,7 +29,8 @@ namespace Downhill.Menus
         struct Aim { public bool hit; public PingOn on; public int target; public Vector3 at; }
 
         readonly PingWheel wheel = new PingWheel();
-        static readonly string[] Names = System.Array.ConvertAll(PingWheel.Choices, PingRules.Words);
+        static readonly string[] Names = System.Array.ConvertAll(PingWheel.Choices, PingRules.Words).Append("Quick chat").ToArray();
+        static readonly string[] Phrases = System.Array.ConvertAll(QuickChat.All, QuickChat.Words);
         Aim aimed;
         string note;
         float notedAt, placedAt = -10f;
@@ -45,7 +47,7 @@ namespace Downhill.Menus
             bool blocked = Blocked;
             if (!blocked && button.pressed && GameSettings.Callouts == CalloutMode.Off)
             {
-                Note("Pings are switched off in the settings");
+                Note("Pings and quick chat are switched off in the settings");
                 blocked = true;
             }
             int number = 0;
@@ -53,12 +55,13 @@ namespace Downhill.Menus
             {
                 var look = DriverControls.ReadLook(Cursor.lockState == CursorLockMode.Locked);
                 wheel.Point(look.lookX, look.lookY, look.stickX, look.stickY);
-                number = DriverControls.NumberPressed(PingWheel.Choices.Length);
+                number = DriverControls.NumberPressed(wheel.Count);
             }
-            var chosen = wheel.Tick(button, number, blocked, Time.unscaledDeltaTime, out bool aim);
+            var picked = wheel.Tick(button, number, blocked, Time.unscaledDeltaTime, out bool aim);
             if (wheel.IsOpen) FirstPerson.TakeLook();
             if (aim) aimed = TakeAim();
-            if (chosen != null) Place(chosen.Value);
+            if (picked.ping != null) Place(picked.ping.Value);
+            if (picked.phrase != null) run.Say(picked.phrase.Value);
         }
 
         NetworkCar Me
@@ -139,8 +142,9 @@ namespace Downhill.Menus
         {
             if (wheel.IsOpen)
             {
-                int chosen = wheel.Pointed(Names.Length);
-                WheelView.Draw(Names, chosen, centre: PingRules.Words(PingMeaning.Look), centreChosen: chosen < 0);
+                int chosen = wheel.Pointed(wheel.Count);
+                if (wheel.Talking) WheelView.Draw(Phrases, chosen, centre: (chosen < 0 ? "Point at one, then press " : "Say it: ") + DriverControls.PingHelp());
+                else WheelView.Draw(Names, chosen, centre: PingRules.Words(PingMeaning.Look), centreChosen: chosen < 0);
             }
             else if (note != null && Time.unscaledTime - notedAt < NoteSeconds && !DriverControls.MenuOpen) MenuStyle.Prompt(note, NoteDown);
         }

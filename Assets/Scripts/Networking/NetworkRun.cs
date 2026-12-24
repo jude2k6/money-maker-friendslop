@@ -100,6 +100,7 @@ namespace Downhill.Networking
             StartSalvage();
             StartCrew();
             StartPings();
+            StartChat();
             if (IsServer) StartSave();
             if (IsServer) return;
             sync.OnValueChanged += OnSync;
@@ -197,6 +198,7 @@ namespace Downhill.Networking
             yetToCelebrate.Clear();
             unstuckAt.Clear(); // going on with a saved run can give someone else the same id
             pingBoard.Clear(); // for the same reason
+            chatLimit.Clear();
             report.Value = new ReportSync(); // the last run's
             Check();
         }

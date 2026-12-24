@@ -13,7 +13,8 @@ namespace Downhill.Menus
     /// <summary>
     /// A small name and distance over each teammate. It is drawn on top of the world, so fog, night and the storm
     /// don't hide it. Teammates out of view have no tag unless they are in trouble, when it waits at the edge. So
-    /// does the tag that shows a player on foot the way back to their own car.
+    /// does the tag that shows a player on foot the way back to their own car. What a teammate says in quick chat is on
+    /// their tag for a moment, however close they are.
     /// NetworkRun adds this to itself.
     /// </summary>
     public class TeammateTags : MonoBehaviour
@@ -40,6 +41,10 @@ namespace Downhill.Menus
                 return shown;
             }
         }
+
+        static readonly HashSet<int> speaking = new HashSet<int>();
+        /// <summary>This player's tag is on the screen, with what they are saying on it.</summary>
+        public static bool Speaks(int player) => Time.frameCount - shownFrame <= 1 && speaking.Contains(player);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -84,6 +89,7 @@ namespace Downhill.Menus
         {
             tags.Clear();
             others.Clear();
+            speaking.Clear();
             NetworkCar mine = null;
             foreach (var car in Cars.CarController.All)
             {
@@ -114,11 +120,16 @@ namespace Downhill.Menus
                 var doing = TagRules.State(wrecked, driven == null, driven != null ? driven.transform.up.y : 1f, behind, config);
                 float distance = Vector3.Distance(at, mine.VoicePoint);
                 float alpha = TagRules.Alpha(distance, doing, config);
+                var said = ChatList.Of(run, id);
+                if (said != null) alpha = 1f;
                 if (alpha <= 0.02f) continue;
 
                 Color color = TagRules.Trouble(doing) ? Trouble : doing == TagState.OnFoot ? Walking : Color.white;
                 color.a = alpha;
-                Add(cam, width, height, at, TagRules.Note(doing) != null ? 2 : 1, atEdge: TagRules.Trouble(doing), color, TagRules.Label(RunText.Player(id), distance, doing));
+                string text = TagRules.Label(RunText.Player(id), distance, doing);
+                int lines = TagRules.Note(doing) != null ? 2 : 1;
+                if (said != null) { text += "\n" + QuickChat.Words(said.Value); lines++; }
+                if (Add(cam, width, height, at, lines, atEdge: TagRules.Trouble(doing), color, text) && said != null) speaking.Add(id);
             }
 
             if (mine.Aboard != null) return;
@@ -129,14 +140,15 @@ namespace Downhill.Menus
         }
 
         /// <param name="atEdge">Out of view it waits at the edge of the screen, instead of not being there.</param>
-        void Add(Camera cam, float width, float height, Vector3 at, int lines, bool atEdge, Color color, string text)
+        /// <returns>It is on the screen.</returns>
+        bool Add(Camera cam, float width, float height, Vector3 at, int lines, bool atEdge, Color color, string text)
         {
             Vector3 seen = cam.WorldToViewportPoint(at + Vector3.up * Above);
             float x = seen.x * width, y = (1f - seen.y) * height;
             bool inView = seen.z > 0f && seen.x >= 0f && seen.x <= 1f && seen.y >= 0f && seen.y <= 1f;
             if (!inView)
             {
-                if (!atEdge) return;
+                if (!atEdge) return false;
                 // At the side they are on, which behind the camera isn't what the sums above give.
                 bool right = cam.transform.InverseTransformPoint(at).x >= 0f;
                 x = right ? width : 0f;
@@ -144,10 +156,13 @@ namespace Downhill.Menus
             }
             float tall = lines * LineHeight;
             var rect = new Rect(Mathf.Clamp(x - Width / 2f, Mathf.Max(Edge, RouteStrip.Taken), width - Width - Edge), Mathf.Clamp(y - tall, TopClear, height - BottomClear), Width, tall);
+            var chat = ChatList.Taken;
+            if (rect.Overlaps(chat)) rect.y = chat.y - tall - 2f;
             // Teammates close together: stack the tags rather than print one over another.
             for (int i = 0; i < tags.Count; i++)
                 if (rect.Overlaps(tags[i].at)) { rect.y = tags[i].at.y - tall - 2f; i = -1; }
             tags.Add(new Tag { at = rect, color = color, text = text });
+            return true;
         }
     }
 }

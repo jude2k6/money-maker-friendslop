@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace Downhill.Settings
 {
-    /// <summary>What this player gets of the crew's pings. The numbers are saved, so they don't change.</summary>
+    /// <summary>What this player gets of the crew's pings and quick chat. The numbers are saved, so they don't change.</summary>
     public enum CalloutMode { On, NoSound, Off }
 
     /// <summary>

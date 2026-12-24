@@ -125,7 +125,7 @@ namespace Downhill.Settings
             set => Put(RoutePref, value);
         }
 
-        /// <summary>Whether this player sees and hears the crew's pings, and can place their own.</summary>
+        /// <summary>Whether this player sees and hears the crew's pings and quick chat, and can use their own.</summary>
         public static CalloutMode Callouts
         {
             get => SettingsRules.Callouts(PlayerPrefs.GetInt(CalloutsPref, 0));

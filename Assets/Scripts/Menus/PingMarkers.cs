@@ -83,6 +83,8 @@ namespace Downhill.Menus
             var area = new Box(left, TopClear, width - left - Edge, height - TopClear - BottomClear);
             taken.Clear();
             foreach (var tag in TeammateTags.Shown) taken.Add(new Box(tag.x, tag.y, tag.width, tag.height));
+            var chat = ChatList.Taken;
+            if (chat.height > 0f) taken.Add(new Box(chat.x, chat.y, chat.width, chat.height));
 
             GUI.depth = 1; // behind every menu and prompt, and after TeammateTags
             var before = GUI.matrix;

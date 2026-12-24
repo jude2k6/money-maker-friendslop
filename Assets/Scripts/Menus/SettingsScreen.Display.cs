@@ -121,8 +121,8 @@ namespace Downhill.Menus
             gui.Text("Names and distances over your crew, with a note when one is on foot or in trouble.");
             gui.OnOff("Route strip", GameSettings.RouteStrip, on => GameSettings.RouteStrip = on);
             gui.Text("The bar on the left: how far it is to the next camp, and where the storm and your crew are.");
-            gui.Choice("Pings", new[] { "On", "No sound", "Off" }, (int)GameSettings.Callouts, to => GameSettings.Callouts = (CalloutMode)to);
-            gui.Text($"{DriverControls.PingHelp()} marks what you point at for the crew. Hold it to say more. Muting someone hides theirs.");
+            gui.Choice("Pings and quick chat", new[] { "On", "No sound", "Off" }, (int)GameSettings.Callouts, to => GameSettings.Callouts = (CalloutMode)to);
+            gui.Text($"{DriverControls.PingHelp()} marks what you point at for the crew. Hold it to say more, or for quick chat. Muting someone hides theirs.");
         }
 
         void Sensitivity(string label, float value, Action<float> set) =>

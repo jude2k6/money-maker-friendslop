@@ -22,7 +22,7 @@ namespace Downhill.Sound
         Starter, Stall, Backfire, HornDies,
         Knock, CrashLight, CrashHeavy, Glass, PanelBang, WheelOff, RopeSnap,
         StepDirt, StepGrass, StepScree, StepIce, StepHard, JumpScuff, LandThud,
-        Ping,
+        Ping, Phrase,
     }
 
     /// <summary>What cargo sounds as if it is made of.</summary>
@@ -105,6 +105,7 @@ namespace Downhill.Sound
                 case SoundId.JumpScuff: return Brush(0.18f, 300, 1500, 0.2f, 66);
                 case SoundId.LandThud: return Hit(0.32f, 62, 0.05f, 0.3f, 3, 200, 600, 0.01f, 67);
                 case SoundId.Ping: return Blip((880, 0f), (1320, 0.07f));
+                case SoundId.Phrase: return Blip((660, 0f), (660, 0.09f), (880, 0.16f));
                 default: throw new ArgumentOutOfRangeException(nameof(id), id, "There is no recipe for it.");
             }
         }
