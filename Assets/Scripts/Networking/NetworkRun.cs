@@ -176,6 +176,7 @@ namespace Downhill.Networking
             if (mode == RunMode.Daily) Run.state.date = Today;
             foreach (var its in cars.Values) its.Forget();
             cars.Clear();
+            yetToCelebrate.Clear();
             Check();
             return true;
         }
@@ -243,7 +244,7 @@ namespace Downhill.Networking
         public bool Settle()
         {
             if (Run == null || !Change(Run.TrySettle)) return false;
-            CelebratePayday();
+            OwePayday();
             return true;
         }
 

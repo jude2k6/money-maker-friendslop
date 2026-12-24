@@ -30,6 +30,7 @@ namespace Downhill.Menus
         readonly MenuGate gate = new MenuGate();
         readonly List<Notice> notices = new List<Notice>();
         bool open, payoutUnread, pickingMode, sure;
+        bool celebrate; // once nothing hides it
         int tab;
         Page shown;
         Notice answer; // to the last request, for the foot of the page
@@ -102,6 +103,7 @@ namespace Downhill.Menus
         void OnPhase(RunPhase phase)
         {
             RecordDaily(phase);
+            celebrate = phase == RunPhase.Garage || phase == RunPhase.Won;
             if (phase == RunPhase.Garage) payoutUnread = true; // the only way there mid-run is from the quota check
             replayUntil = phase == RunPhase.Won || phase == RunPhase.Fired ? Time.unscaledTime + ReplayWait : 0f;
             if (phase == RunPhase.Driving) SetOpen(false);
@@ -156,6 +158,9 @@ namespace Downhill.Menus
                 else if (open) UseMenu();
             }
             DriverControls.SetMenuOpen(this, open || blind);
+            if (!celebrate || open || blind || Covered) return;
+            celebrate = false;
+            run.CelebratePayday();
         }
 
         void UseMenu()
