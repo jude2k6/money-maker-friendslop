@@ -17,6 +17,8 @@ namespace Downhill.Animation
         /// <summary>They stand on something that moves, and the two may not quite keep up with each other online.</summary>
         public bool shaky;
         public bool ice;
+        /// <summary>They are pulling themselves up on to something, which is neither a jump nor a landing.</summary>
+        public bool climbing;
         public bool carrying;
         /// <summary>What they carry, kg.</summary>
         public float kg;
@@ -99,6 +101,8 @@ namespace Downhill.Animation
 
         float offTime, risen, peak, biggest, groundClimb, wanderRight, wanderForward, slowForward, still, brisk, slowFor, skidTime = 1f, skidSize;
         bool backwards, fresh = true;
+        float climbed = float.PositiveInfinity; // seconds since they stopped climbing, until their feet are down
+        const float ClimbLinger = 0.4f; // over the network the movement comes a little later than the news of the climb
         Median rightNow, forwardNow, upNow;
 
         /// <summary>They are somewhere else or have just been doing something else. What came before must not show.</summary>
@@ -112,6 +116,7 @@ namespace Downhill.Animation
             skidTime = 1f;
             rightNow = forwardNow = upNow = default;
             fresh = true;
+            climbed = float.PositiveInfinity;
         }
 
         public void Tick(in MotionSample s)
@@ -140,10 +145,26 @@ namespace Downhill.Animation
 
             dipTime += dt;
             skidTime += dt;
+            if (Climbing(s)) return;
             LeaveOrLand(s);
             Walk(s);
             Turn(s);
             Slide(s, raw);
+        }
+
+        /// <summary>Whatever goes on until they are up there doesn't count. If they fall off instead, that begins afterwards.</summary>
+        bool Climbing(in MotionSample s)
+        {
+            if (s.climbing) climbed = 0f;
+            else if (climbed < ClimbLinger && s.gap > Touching) climbed += s.dt;
+            else climbed = float.PositiveInfinity;
+            if (climbed > ClimbLinger) return false;
+            Airborne = Jumped = Walking = false;
+            offTime = risen = peak = biggest = groundClimb = AirTime = AirShown = wanderRight = wanderForward = brisk = slowFor = 0f;
+            Aside = Slip = Glide = 0f;
+            Twist *= (float)Math.Exp(-6f * s.dt);
+            Step = -1f;
+            return true;
         }
 
         void LeaveOrLand(in MotionSample s)

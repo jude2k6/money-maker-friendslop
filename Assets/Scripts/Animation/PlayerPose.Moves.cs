@@ -9,7 +9,7 @@ namespace Downhill.Animation
     /// length in WalkerPoser.Seconds and a pose in PlayerPose.Perform, and start them with PlayerAnimator.Play. Those
     /// will need the host to send which one it is and a number that changes each time, the way EmoteState does.
     /// </summary>
-    public enum PlayerMove : byte { None, GetUp, Push }
+    public enum PlayerMove : byte { None, GetUp, Throw, Push, Mantle, WindUp }
 
     // What the body does when someone on foot jumps, lands, carries, slips and so on. WalkerPoser decides when.
     public partial class PlayerPose
@@ -25,6 +25,7 @@ namespace Downhill.Animation
         {
             if (move == PlayerMove.GetUp) GetUp(through);
             else if (move == PlayerMove.Push) Push();
+            else if (move == PlayerMove.Mantle) Mantle(through);
         }
 
         // ---------- In the air ----------

@@ -158,7 +158,7 @@ static class PushTests
         var before = new PlayerPose();
         for (int i = 0; i < 300; i++)
         {
-            if (i % 20 == 0) poser.Play(PlayerMove.Push); // as PlayerWalker does
+            if (i == 0) poser.Play(PlayerMove.Push);
             motion.Tick(new MotionSample { dt = 1 / 60f, forward = 1.2f / 60f, balance = 1 });
             poser.Tick(1 / 60f, i / 60f, motion, new WalkerState());
             var p = poser.Shown;
@@ -171,8 +171,9 @@ static class PushTests
             before.CopyFrom(p);
         }
         Check(miss < .06f, $"both hands stay on the car while walking behind it (within {miss * 100:0.0} cm)");
-        Check(jump < 9, $"without a twitch when it starts again ({jump:0.0} degrees in a frame)");
+        Check(jump < 9, $"without a twitch ({jump:0.0} degrees in a frame)");
         Check(PlayerBody.Chest(before).Out(new Vector3(0, .3f, 0)).Z > .1f, "leaning into it");
+        poser.Play(PlayerMove.None);
         for (int i = 0; i < 60; i++) { motion.Tick(new MotionSample { dt = 1 / 60f, balance = 1 }); poser.Tick(1 / 60f, 5 + i / 60f, motion, new WalkerState()); }
         Check(poser.Move == PlayerMove.None && PlayerBody.End(poser.Shown, true, false).Y < .8f, "and the arms come down when they stop");
     }

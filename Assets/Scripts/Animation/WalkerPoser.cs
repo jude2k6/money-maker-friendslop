@@ -44,9 +44,12 @@ namespace Downhill.Animation
         bool fresh = true;
 
         /// <summary>How long a move takes, seconds.</summary>
-        public static float Seconds(PlayerMove move) => move == PlayerMove.GetUp ? 0.6f : move == PlayerMove.Push ? PlayerPose.PushSeconds : 0f;
+        public static float Seconds(PlayerMove move) => move == PlayerMove.GetUp ? 0.6f : move == PlayerMove.Push ? PlayerPose.PushSeconds : move == PlayerMove.Mantle ? OnFoot.MantleMath.Seconds : 0f;
         /// <summary>How far through the move they are, 0 to 1.</summary>
-        public float Through => Move == PlayerMove.None ? 1f : Math.Min(1f, moveTime / Seconds(Move));
+        public float Through => Seconds(Move) <= 0f ? 1f : Math.Min(1f, moveTime / Seconds(Move));
+
+        /// <summary>It stays as it is at its end until something else is played, which can be None.</summary>
+        public static bool Holds(PlayerMove move) => move == PlayerMove.Push || move == PlayerMove.WindUp;
 
         /// <summary>The next pose is shown at once, and nothing carries on from before.</summary>
         public void Reset()
@@ -82,7 +85,7 @@ namespace Downhill.Animation
             if (s.inside) KeepClear(target);
 
             // Slow enough to blend one move into the next, and then quick enough that planted feet don't slide.
-            stepping = m.Walking && Move == PlayerMove.None ? Math.Min(1f, stepping + dt * 4f) : 0f;
+            stepping = m.Walking && (Move == PlayerMove.None || Move == PlayerMove.Push) ? Math.Min(1f, stepping + dt * 4f) : 0f;
             float rate = m.Flailing || s.falling ? 10f : m.Airborne || emoting && !m.Walking ? 18f : 25f + 75f * stepping;
             pose.MoveTowards(target, fresh ? 1f : 1f - (float)Math.Exp(-rate * dt));
 
@@ -129,10 +132,10 @@ namespace Downhill.Animation
         void RunMove(float dt, WalkerMotion m, bool handsFull)
         {
             if (Move == PlayerMove.None) return;
-            // They can already walk off, and then there's no time to be graceful.
+            // They can already walk off after a fall, and then there's no time to be graceful.
             moveTime += dt * (Move == PlayerMove.GetUp && (m.Airborne || m.Pace > 1f) ? 2.5f : 1f);
-            if (moveTime >= Seconds(Move)) Move = PlayerMove.None;
-            else if (!handsFull) target.Perform(Move, Through);
+            if (moveTime >= Seconds(Move) && !Holds(Move)) Move = PlayerMove.None;
+            else if (!handsFull || Move == PlayerMove.Mantle) target.Perform(Move, Through);
         }
 
         void Hands(float dt, in WalkerState s)

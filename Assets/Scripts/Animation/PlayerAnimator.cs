@@ -130,7 +130,7 @@ namespace Downhill.Animation
             motion.Tick(new MotionSample
             {
                 dt = dt, right = step.x, up = step.y, forward = step.z, turned = turned,
-                gap = Gap, steep = TooSteep, ice = OnIce, shaky = OnVehicle, carrying = Carrying, kg = HeldKg,
+                gap = Gap, steep = TooSteep, ice = OnIce, shaky = OnVehicle, climbing = poser.Move == PlayerMove.Mantle, carrying = Carrying, kg = HeldKg,
                 balance = CarryMath.Handling(HeldKg).balance,
             });
 
