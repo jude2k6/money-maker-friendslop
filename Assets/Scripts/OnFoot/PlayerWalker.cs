@@ -70,6 +70,8 @@ namespace Downhill.OnFoot
         /// <summary>For being dragged behind a car.</summary>
         public RopeGrab Rope { get; private set; }
         public EmoteState Emotes { get; } = new EmoteState();
+        /// <summary>The last thing they did that the host has to tell everyone about. Start one with Act.</summary>
+        public ActionState Actions { get; } = new ActionState();
 
         CapsuleCollider capsule;
         PlayerRagdoll ragdoll;
@@ -148,6 +150,20 @@ namespace Downhill.OnFoot
         public void RequestEmote(Emote emote)
         {
             if (Simulate) Emotes.Request(emote, EmoteBlocks());
+        }
+
+        /// <summary>Does something for everyone to see, or stops with None. Only for looks, and only where they are simulated.</summary>
+        public void Act(PlayerMove move)
+        {
+            if (!Simulate) return;
+            Actions.Start(move);
+            if (model != null && !Limp && !Riding) model.Play(move);
+        }
+
+        /// <summary>Network clients: what the host says they do.</summary>
+        public void ShowAction(ushort packed)
+        {
+            if (Actions.Show(packed) && model != null && !Limp && !Riding) model.Play(Actions.Current);
         }
 
         EmoteBlock EmoteBlocks()

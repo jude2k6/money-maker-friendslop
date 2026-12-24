@@ -37,7 +37,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Animation/Swing.cs"
   "$ROOT"/Assets/Scripts/CameraRig/{ViewMath,WatchRules}.cs
   "$ROOT"/Assets/Scripts/Animation/{PlayerPose,PlayerPose.Emotes,PlayerPose.Moves,PlayerBody,WalkerMotion,WalkerPoser}.cs
-  "$ROOT/Assets/Scripts/OnFoot/Emotes.cs"
+  "$ROOT"/Assets/Scripts/OnFoot/{Emotes,ActionState}.cs
   "$ROOT/Assets/Scripts/OnFoot/WalkMath.cs"
   "$ROOT/Assets/Scripts/OnFoot/FootWatch.cs"
   "$ROOT/Assets/Scripts/OnFoot/CarryMath.cs"

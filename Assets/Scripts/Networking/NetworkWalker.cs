@@ -41,6 +41,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<NetworkObjectReference> carObject = new NetworkVariable<NetworkObjectReference>();
         readonly NetworkVariable<TumbleSync> tumble = new NetworkVariable<TumbleSync>();
         readonly NetworkVariable<ushort> emote = new NetworkVariable<ushort>(); // EmoteState.Packed
+        readonly NetworkVariable<ushort> action = new NetworkVariable<ushort>(); // ActionState.Packed
 
         readonly NetworkVariable<ushort> mount = new NetworkVariable<ushort>(); // the animal they are on: its id plus 1. Or one of the three below
         readonly NetworkVariable<NetworkObjectReference> sled = new NetworkVariable<NetworkObjectReference>();
@@ -98,6 +99,7 @@ namespace Downhill.Networking
             if (IsServer) return;
             ShowMount();
             walker.Emotes.Show(emote.Value);
+            walker.ShowAction(action.Value);
             walker.ShowStumble(stumbling.Value);
         }
 
@@ -140,6 +142,7 @@ namespace Downhill.Networking
             if (!IsSpawned || !IsServer) return;
             StopIfSilent();
             emote.Value = walker.Emotes.Packed;
+            action.Value = walker.Actions.Packed;
             stumbling.Value = walker.Stumbling;
             Vector3 v = walker.ThrownAt;
             tumble.Value = walker.Limp ? new TumbleSync { limp = true, x = v.x, y = v.y, z = v.z } : default;

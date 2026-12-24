@@ -4,12 +4,12 @@ using System.Numerics;
 namespace Downhill.Animation
 {
     /// <summary>
-    /// Something done once, for a moment. Machines start these for themselves from what they see. Things a player chooses to
-    /// do, such as throwing, pushing, climbing or getting into a car, belong here too: add them to the end, give them a
-    /// length in WalkerPoser.Seconds and a pose in PlayerPose.Perform, and start them with PlayerAnimator.Play. Those
-    /// will need the host to send which one it is and a number that changes each time, the way EmoteState does.
+    /// Something done once, for a moment, or for as long as it takes (WalkerPoser.Holds). Machines start GetUp for
+    /// themselves from what they see. Things a player chooses to do are started on the host with PlayerWalker.Act, which
+    /// tells everyone (ActionState). To add one: put it at the end, as the numbers are sent, and give it a length in
+    /// WalkerPoser.Seconds and a pose in PlayerPose.Perform. Push and Mantle have a number but no length or pose yet.
     /// </summary>
-    public enum PlayerMove : byte { None, GetUp }
+    public enum PlayerMove : byte { None, GetUp, Throw, Push, Mantle, WindUp }
 
     // What the body does when someone on foot jumps, lands, carries, slips and so on. WalkerPoser decides when.
     public partial class PlayerPose

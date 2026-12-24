@@ -46,7 +46,10 @@ namespace Downhill.Animation
         /// <summary>How long a move takes, seconds.</summary>
         public static float Seconds(PlayerMove move) => move == PlayerMove.GetUp ? 0.6f : 0f;
         /// <summary>How far through the move they are, 0 to 1.</summary>
-        public float Through => Move == PlayerMove.None ? 1f : Math.Min(1f, moveTime / Seconds(Move));
+        public float Through => Seconds(Move) <= 0f ? 1f : Math.Min(1f, moveTime / Seconds(Move));
+
+        /// <summary>It stays as it is at its end until something else is played, which can be None.</summary>
+        public static bool Holds(PlayerMove move) => move == PlayerMove.Push || move == PlayerMove.WindUp;
 
         /// <summary>The next pose is shown at once, and nothing carries on from before.</summary>
         public void Reset()
@@ -129,9 +132,9 @@ namespace Downhill.Animation
         void RunMove(float dt, WalkerMotion m, bool handsFull)
         {
             if (Move == PlayerMove.None) return;
-            // They can already walk off, and then there's no time to be graceful.
-            moveTime += dt * (m.Airborne || m.Pace > 1f ? 2.5f : 1f);
-            if (moveTime >= Seconds(Move)) Move = PlayerMove.None;
+            // They can already walk off after a fall, and then there's no time to be graceful.
+            moveTime += dt * (Move == PlayerMove.GetUp && (m.Airborne || m.Pace > 1f) ? 2.5f : 1f);
+            if (moveTime >= Seconds(Move) && !Holds(Move)) Move = PlayerMove.None;
             else if (!handsFull) target.Perform(Move, Through);
         }
 
