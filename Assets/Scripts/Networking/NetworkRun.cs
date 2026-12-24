@@ -193,6 +193,8 @@ namespace Downhill.Networking
             foreach (var its in cars.Values) its.Forget();
             cars.Clear();
             yetToCelebrate.Clear();
+            unstuckAt.Clear(); // going on with a saved run can give someone else the same id
+            report.Value = new ReportSync(); // the last run's
             Check();
         }
 

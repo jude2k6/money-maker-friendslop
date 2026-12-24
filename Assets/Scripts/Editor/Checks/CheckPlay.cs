@@ -7,10 +7,12 @@ using Downhill.Cargo;
 using Downhill.Cars;
 using Downhill.Controls;
 using Downhill.Menus;
+using Downhill.OnFoot;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Garage;
 using Downhill.Rules.Mountain;
 using Downhill.Rules.Run;
+using Downhill.Sound;
 using Downhill.Towing;
 using Downhill.World;
 using UnityEditor;
@@ -22,7 +24,7 @@ namespace Downhill.EditorTools.Checks
 {
     /// <summary>
     /// Downhill > Check In Play Mode: plays by itself for a few minutes and watches the physics. First the tow test,
-    /// then every kind of car, two-car cargo and a tow rope on a flat floor, then a whole mountain. Reports to the
+    /// then getting out for a walk, every kind of car, two-car cargo and a tow rope on a flat floor, then a whole mountain. Reports to the
     /// console and Logs/check-play.txt, and always leaves Play mode, which brings the open scenes back.
     /// <para>
     /// It is driven by the editor, not by a component, as scripts in an Editor folder can't be put on objects. What it
@@ -41,7 +43,7 @@ namespace Downhill.EditorTools.Checks
         /// <summary>The parts of the check, in order.</summary>
         static readonly (string area, Func<IEnumerator> run)[] Parts =
         {
-            ("Tow test", TowTest), ("Cars on a floor", EveryCar), ("Two-car cargo and rope", Straps), ("Mountain", Mountain),
+            ("Tow test", TowTest), ("On foot", OnFoot), ("Cars on a floor", EveryCar), ("Two-car cargo and rope", Straps), ("Mountain", Mountain),
         };
 
         static bool Running { get => SessionState.GetBool(Key + "Running", false); set => SessionState.SetBool(Key + "Running", value); }
@@ -250,7 +252,7 @@ namespace Downhill.EditorTools.Checks
             else final.Fail("Saved paint, clothes, controls and tuning are the same as before", "something saved changed", "If you didn't change it while this ran, that is a bug in this check");
 
             CheckEverything.Finish(final, $"Downhill > Check In Play Mode, {DateTime.Now:yyyy-MM-dd HH:mm}, Unity {Application.unityVersion}, {SinceStart:0} s", ReportPath,
-                "One player, on this machine, in the editor. This says nothing about online play, lag, how driving feels, or anything seen or heard. NetTest wasn't hosted, as that opens a network port.");
+                "One player, on this machine, in the editor. This says nothing about online play, lag, how driving feels, or anything seen or heard. NetTest wasn't hosted, as that opens a network port, so nothing here tried saving a season, the ready check, the route strip or watching a teammate.");
         }
 
         static string OpenNow() => string.Join("\n", CheckEverything.OpenScenes().Select(s => s.path.Length > 0 ? s.path : "an unsaved scene"));
@@ -367,10 +369,82 @@ namespace Downhill.EditorTools.Checks
             One<PauseMenu>();
             One<SettingsScreen>();
             One<DriverHud>();
-            report.Judge("The menu, the settings and the dashboard made themselves, once each", 3, screens, "Look at the method marked RuntimeInitializeOnLoadMethod in the one that is wrong");
+            One<SoundStage>();
+#if ENABLE_INPUT_SYSTEM
+            One<DeviceWatch>();
+            One<ControlsScreen>();
+            const int made = 6;
+#else
+            const int made = 4;
+#endif
+            report.Judge("The menu, the settings, the controls, the dashboard and the sound made themselves, once each", made, screens, "Look at the method marked RuntimeInitializeOnLoadMethod in the one that is wrong");
             report.Judge("Cars on their wheels can't be flipped", cars.Count, cars.Where(c => c.GroundedWheelCount == 4 && c.transform.up.y > 0.7f && c.CanFlip == FlipAnswer.Ok).Select(c => c.name).ToList(), "Look at FlipRules");
             report.Judge("Cargo isn't damaged by being put down", WorldCargo.All.Count, WorldCargo.All.Where(c => c.item.condition < 0.999f).Select(c => $"{c.name} is at {c.item.condition:P0}").ToList(), PlayIt, CheckResult.Warn);
             report.Note("Frame time on the test slope", frames.Describe() + ", in the editor, with VSync if it is on");
+        }
+
+        /// <summary>One view and one pair of ears, whoever has the camera.</summary>
+        static List<string> ViewProblems(string when)
+        {
+            var wrong = new List<string>();
+            int views = UnityEngine.Object.FindObjectsByType<Camera>().Count(c => c.isActiveAndEnabled && c.targetTexture == null);
+            int ears = UnityEngine.Object.FindObjectsByType<AudioListener>().Count(l => l.isActiveAndEnabled);
+            if (views != 1) wrong.Add($"{views} cameras {when}");
+            if (ears != 1) wrong.Add($"{ears} audio listeners {when}");
+            return wrong;
+        }
+
+        /// <summary>The tow test's player gets out, stands, jumps, walks and gets in again.</summary>
+        static IEnumerator OnFoot()
+        {
+            var local = UnityEngine.Object.FindAnyObjectByType<LocalCarInput>();
+            var own = local != null ? local.GetComponent<CarBoarding>() : null;
+            if (own == null || own.walkerPrefab == null) { report.Fail("The player can get out", "there is no car to get out of, or nobody to put beside it", CheckFiles.BuildScenes); yield break; }
+            var view = ViewProblems("while driving");
+            own.GetOut();
+            yield return null;
+            yield return null;
+            var walker = own.Walker;
+            if (walker == null || walker.model == null) { report.Fail("The player can get out", "nobody is standing beside the car", "Look at CarBoarding.GetOut"); yield break; }
+            report.Judge("Getting out puts the player's own controls and foot sounds on them", 2,
+                new[] { typeof(LocalWalkerInput), typeof(FootSounds) }.Where(t => walker.GetComponent(t) == null).Select(t => "no " + t.Name).ToList(), "LocalCarInput adds the first and PlayerWalker the second");
+            view.AddRange(ViewProblems("on foot"));
+            if (walker.TryGetComponent(out LocalWalkerInput keys)) keys.enabled = false; // or a hand on the keyboard would join in
+
+            var motion = walker.model.Motion;
+            var wrong = new List<string>();
+            yield return Wait(1.5);
+            int jumps = motion.Jumps, landings = motion.Landings;
+            yield return Wait(1.5);
+            if (motion.Jumps != jumps || motion.Landings != landings) wrong.Add("standing still counted as a jump or a landing");
+            (jumps, landings) = (motion.Jumps, motion.Landings);
+            walker.SetInput(new WalkInputState { jumpPressed = true });
+            yield return Wait(1.5);
+            if (motion.Jumps != jumps + 1 || motion.Landings != landings + 1) wrong.Add($"one jump was seen as {motion.Jumps - jumps}, with {motion.Landings - landings} landings");
+            report.Judge("The model sees one jump and one landing, and none while standing", 2, wrong, "Look at WalkerMotion, which the poses and the foot sounds both go by");
+
+            Vector3 from = walker.transform.position, away = Vector3.ProjectOnPlane(from - own.transform.position, Vector3.up).normalized;
+            walker.SetInput(new WalkInputState { moveX = away.x, moveZ = away.z });
+            yield return Wait(0.8);
+            float pace = motion.Pace;
+            walker.SetInput(new WalkInputState());
+            yield return Wait(0.5);
+            var walk = new List<string>();
+            if (Vector3.Distance(from, walker.transform.position) < 1f) walk.Add("they hardly moved");
+            if (pace < 1f) walk.Add("the model didn't step");
+            if (walker.Limp) walk.Add("they fell over");
+            report.Judge("They walk away from the car, and the legs go with it", 1, walk, PlayIt);
+
+            bool inside = own.GetIn(walker);
+            yield return null;
+            yield return null;
+            var back = new List<string>();
+            if (!inside || own.Car.Driverless) back.Add("nobody is at the wheel");
+            if (own.Walker != null) back.Add("they are still standing outside as well");
+            if (CameraRig.FollowCamera.Following(own.Car.Body) == null) back.Add("the camera didn't come back to the car");
+            report.Judge("They get in again", 1, back, "Look at CarBoarding.GetIn and LocalWalkerInput.OnDestroy");
+            view.AddRange(ViewProblems("back in the car"));
+            report.Judge("There is always one camera and one audio listener", 3, view, "Look at Ears and SpectateCamera");
         }
 
         static IEnumerator EveryCar()

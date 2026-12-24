@@ -232,6 +232,13 @@ static class ControlLayoutTests
         t.Tick(false, false, false);
         Check(t.Tick(true, true, false).pressed, "the next press is");
 
+        // The horn and the sprint are one button on a gamepad.
+        var horn = new FreshHold();
+        Check(!horn.Tick(true, true), "still sprinting on getting in doesn't sound the horn");
+        Check(!horn.Tick(true, false), "however long it is held");
+        Check(!horn.Tick(false, false) && horn.Tick(true, false) && horn.Tick(true, false), "but the next press does, for as long as it is held");
+        Check(!horn.Tick(false, true) && horn.Tick(true, false), "getting in without it held, the first press does");
+
         var device = new LastDevice();
         Check(device.Family == DeviceFamily.Keyboard, "prompts start with the keyboard");
         device.Tick(false, true, true);

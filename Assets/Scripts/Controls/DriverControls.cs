@@ -64,11 +64,18 @@ namespace Downhill.Controls
             throwing = new ButtonTracker();
             pinging = new ButtonTracker();
             Throw = Ping = default;
+            honk = new FreshHold();
+            hornSounds = false;
 #endif
+            drivenFrame = walkedFrame = -10;
             ramp.Reset();
             rampedFrame = -1;
             menuClosedFrame = -1;
         }
+
+        // When each set of controls was last asked for, which says whether they are driving or on foot. A key can do
+        // something else in the other.
+        static int drivenFrame = -10, walkedFrame = -10;
 
         /// <summary>
         /// This frame's input.
@@ -78,6 +85,8 @@ namespace Downhill.Controls
         public static CarInputState Read()
         {
 #if ENABLE_INPUT_SYSTEM
+            bool newFrame = Time.frameCount != drivenFrame, gotIn = Time.frameCount - drivenFrame > 1;
+            drivenFrame = Time.frameCount;
             if (MenuOpen)
             {
                 ramp.Reset();
@@ -85,6 +94,8 @@ namespace Downhill.Controls
             }
             var s = Profile.Read(CurrentGamepad);
             EaseKeys(ref s);
+            if (newFrame) hornSounds = honk.Tick(s.horn, gotIn); // on a gamepad it is the sprint button, still held in
+            s.horn = hornSounds;
             return s;
 #else
             return default;
@@ -125,6 +136,7 @@ namespace Downhill.Controls
         /// <summary>The controls while they are out of the car. Call once per frame from Update.</summary>
         public static OnFootControls ReadOnFoot(bool useMouse)
         {
+            walkedFrame = Time.frameCount;
 #if ENABLE_INPUT_SYSTEM
             if (MenuOpen) return default;
             return Profile.ReadOnFoot(CurrentGamepad, useMouse);
@@ -148,6 +160,8 @@ namespace Downhill.Controls
         static MouseGate mouse = new MouseGate();
         static LastDevice device = new LastDevice();
         static ButtonTracker throwing = new ButtonTracker(), pinging = new ButtonTracker();
+        static FreshHold honk = new FreshHold();
+        static bool hornSounds;
 
         /// <summary>The player's controls, told whether mouse buttons count just now.</summary>
         static DriverProfile Profile
@@ -192,12 +206,12 @@ namespace Downhill.Controls
 
             var p = Profile;
             var t = p.Button(pad, p.throwIt);
-            Throw = throwing.Tick(t.down, t.pressed, MenuOpen);
+            Throw = throwing.Tick(t.down, t.pressed, MenuOpen || Time.frameCount - walkedFrame > 1); // it is the lights while driving
             var g = p.Button(pad, p.ping);
             Ping = pinging.Tick(g.down, g.pressed, MenuOpen);
         }
 
-        /// <summary>The throw / drop button. Nothing acts on it yet.</summary>
+        /// <summary>The throw / drop button, on foot or as a passenger. Never pressed while driving. Nothing acts on it yet.</summary>
         public static ButtonState Throw { get; private set; }
 
         /// <summary>The ping button. Nothing acts on it yet.</summary>

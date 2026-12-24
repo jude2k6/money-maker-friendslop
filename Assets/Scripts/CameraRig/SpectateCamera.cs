@@ -67,6 +67,7 @@ namespace Downhill.CameraRig
                 view = Camera.main;
                 if (view == null) return;
                 from = me.VoicePoint;
+                FirstPerson.Show(view, null); // or the body they leave behind would have no head. Whoever takes the view back asks again
                 Ears.StayHere(view);
                 DriverControls.SetMenuOpen(this, true);
                 gate.Shut(); // whatever picked it is still held down

@@ -34,6 +34,9 @@ namespace Downhill.Menus
         /// <summary>How much of the screen's left side it takes, in MenuStyle's units. 0 when it isn't there.</summary>
         public static float Taken => Time.frameCount - shownFrame <= 1 ? Reach : 0f;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => shownFrame = -10; // frames are counted from 0 again
+
         readonly List<(int id, NetworkCar car)> crew = new List<(int, NetworkCar)>();
         readonly StormConfig usualStorm = new StormConfig();
         SteadyMetres toGo;

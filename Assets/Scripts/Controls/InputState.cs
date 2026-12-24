@@ -41,6 +41,21 @@ namespace Downhill.Controls
         }
     }
 
+    /// <summary>A button that is held to do something, but was something else a moment ago: it must be let go of first.</summary>
+    public sealed class FreshHold
+    {
+        bool waiting;
+
+        /// <param name="held">It is down.</param>
+        /// <param name="fresh">What it does has only just come into play, such as the horn on getting into a car.</param>
+        /// <returns>Down, and meant for this.</returns>
+        public bool Tick(bool held, bool fresh)
+        {
+            waiting = held && (waiting || fresh);
+            return held && !waiting;
+        }
+    }
+
     /// <summary>
     /// Whether mouse buttons count. Only while the mouse is held for looking round, and only once every button has been
     /// seen up since it was: the click that closed a screen, skipped a replay or brought the mouse back does nothing else.
