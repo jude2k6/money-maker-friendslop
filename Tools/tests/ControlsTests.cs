@@ -93,6 +93,8 @@ static class ControlsTests
         Check(none.Count == 1 && none[0].action == "Throttle" && none[0].family == DeviceFamily.Gamepad, "<none> counts as unbound");
         Check(BindingRules.IsUnbound(null) && BindingRules.IsUnbound("  ") && BindingRules.IsUnbound(" <None> ") && !BindingRules.IsUnbound("<Keyboard>/w"),
             "IsUnbound: null, blank and <none>, but not a real key");
+        Check(BindingRules.IsBlankName(" ") && BindingRules.IsBlankName("\t") && BindingRules.IsBlankName("\u001b") && !BindingRules.IsBlankName("") && !BindingRules.IsBlankName("Page Up"),
+            "IsBlankName: the characters Linux gives for Space, Tab and Escape, but not a real name or none at all");
 
         Check(Missing(With(b => b.action == "Tow" || b.action == "Handbrake", "")).Count == 0, "optional actions may be unbound");
 

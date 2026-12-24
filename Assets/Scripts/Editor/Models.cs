@@ -136,7 +136,7 @@ namespace Downhill.EditorTools
     class ModelImportSettings : AssetPostprocessor
     {
         // Raise this when the settings change, or models that are already imported keep the old ones.
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
         // After URP's own (-980), which picks the shader and makes everything solid.
         public override int GetPostprocessOrder() => 0;
 
@@ -166,7 +166,8 @@ namespace Downhill.EditorTools
             if (!name.StartsWith(Glow.Headlight) && !name.StartsWith(Glow.Taillight)) return;
             material.EnableKeyword("_EMISSION");
             material.SetColor("_EmissionColor", Color.black);
-            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            // URP works the keyword out again from this flag after importing, and switches it off without it.
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission;
         }
 
         /// <summary>What URP's Lit inspector does when you pick Transparent.</summary>

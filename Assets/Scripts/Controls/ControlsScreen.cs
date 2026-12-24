@@ -202,7 +202,7 @@ namespace Downhill.Controls
                 if (b.isComposite || DriverProfile.FamilyOf(b) != family) continue;
 
                 int index = i;
-                string shown = action.GetBindingDisplayString(i);
+                string shown = DriverProfile.NameOf(action, i);
                 if (string.IsNullOrEmpty(shown) || BindingRules.IsUnbound(b.effectivePath)) shown = "(none)";
                 string prefix = b.isPartOfComposite ? DriverProfile.PartLabel(b.name) + ": " : "";
                 string key = $"{action.name}/{i}";

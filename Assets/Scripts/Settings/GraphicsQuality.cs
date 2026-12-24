@@ -90,8 +90,7 @@ namespace Downhill.Settings
         {
             var distances = new float[32]; // 0 is as far as the camera sees
             distances[SceneryLayer] = Look.treeDistance;
-            camera.layerCullDistances = distances;
-            camera.layerCullSpherical = true; // or turning on the spot would make trees come and go
+            camera.layerCullDistances = distances; // measured straight ahead: URP has no layerCullSpherical
         }
 
         static void Restore()

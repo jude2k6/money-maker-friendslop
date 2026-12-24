@@ -295,7 +295,11 @@ namespace Downhill.EditorTools
             var tex = new Texture2D(64, 64, TextureFormat.RGBA32, true) { name = name + "Checker" };
             for (int y = 0; y < 64; y++)
             for (int x = 0; x < 64; x++)
-                tex.SetPixel(x, y, ((x / 32) + (y / 32)) % 2 == 0 ? a : b);
+            {
+                Color c = ((x / 32) + (y / 32)) % 2 == 0 ? a : b;
+                c.a = 0f; // the terrain shader reads alpha as shininess
+                tex.SetPixel(x, y, c);
+            }
             tex.Apply();
             ReplaceAsset(tex, $"{GenFolder}/{name}Checker.asset");
 

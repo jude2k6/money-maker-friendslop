@@ -155,6 +155,7 @@ namespace Downhill.Cars
         Vector2 crept; // how far since then: to the right and forwards
 
         const float KeyReturn = 1.6f; // times steerSpeed, on the way back to the middle
+        const float MostSpringLean = 30f; // degrees from the car's own up, for the push of the springs
 
         void OnEnable() => all.Add(this);
         void OnDisable() => all.Remove(this);
@@ -339,7 +340,10 @@ namespace Downhill.Cars
             // Suspension.
             float springVel = (w.compression - w.lastCompression) / dt;
             float load = Mathf.Max(0f, w.compression * springStiffness + springVel * springDamping);
-            Body.AddForceAtPosition(transform.up * load, point);
+            // Straight out of the ground, not along the car: one that sits nose or tail heavy leans, and its springs
+            // would push it along level ground. Up to a limit, so a wheel meeting a rock face isn't thrown back by it.
+            Vector3 springWay = Vector3.Angle(transform.up, normal) <= MostSpringLean ? normal : Vector3.RotateTowards(transform.up, normal, MostSpringLean * Mathf.Deg2Rad, 0f);
+            Body.AddForceAtPosition(springWay * load, point);
 
             // Which way the wheels point makes no difference to a car that is held.
             Vector3 fwd = Vector3.ProjectOnPlane(holding ? transform.forward : WheelForward(i), normal).normalized;

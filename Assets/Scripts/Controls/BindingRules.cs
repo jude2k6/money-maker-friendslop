@@ -72,6 +72,14 @@ namespace Downhill.Controls
         public static bool IsUnbound(string path) =>
             string.IsNullOrWhiteSpace(path) || path.Trim().Equals("<none>", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>A name for a control that is there but shows as nothing, such as a space or a tab.</summary>
+        public static bool IsBlankName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            foreach (char c in name) if (char.IsControl(c)) return true;
+            return string.IsNullOrWhiteSpace(name);
+        }
+
         /// <summary>
         /// Whether two paths are pressed by the same thing: the same control, or one inside the other, as the D-pad's
         /// right is inside its left-and-right axis.

@@ -228,7 +228,9 @@ namespace Downhill.CameraRig
         float Free(Vector3 from, Vector3 way)
         {
             float free = way.magnitude;
-            int count = Physics.SphereCastNonAlloc(from, clearance, way, hits, free, ~0, QueryTriggerInteraction.Ignore);
+            if (free < 1e-4f) return free;
+            // Unlike Physics.SphereCast, this one doesn't make the direction a unit long itself.
+            int count = Physics.SphereCastNonAlloc(from, clearance, way / free, hits, free, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 if (!IsScenery(hits[i])) continue;

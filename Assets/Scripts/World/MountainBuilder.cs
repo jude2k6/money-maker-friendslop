@@ -369,9 +369,14 @@ namespace Downhill.World
                     go.AddComponent<SphereCollider>().radius = 0.8f;
                     break;
                 case PropKind.Ramp:
+                    // A new MeshCollider takes the model's own mesh first, which a build can't read and complains about.
+                    var look = go.GetComponent<MeshFilter>();
+                    Mesh shown = look != null ? look.sharedMesh : null;
+                    if (look != null) look.sharedMesh = null;
                     var ramp = go.AddComponent<MeshCollider>();
                     ramp.convex = true;
                     ramp.sharedMesh = rampShape;
+                    if (look != null) look.sharedMesh = shown;
                     break;
                 case PropKind.Arch:
                     foreach (float x in new[] { -7f, 7f })

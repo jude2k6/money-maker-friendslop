@@ -542,6 +542,7 @@ namespace Downhill.OnFoot
             {
                 mantling = pulled = false;
                 Body.linearVelocity = ledge != null ? ledge.GetPointVelocity(to) : Vector3.zero;
+                End(PlayerMove.Mantle);
                 return;
             }
             mantleTime += dt;

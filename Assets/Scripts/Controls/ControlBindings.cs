@@ -248,7 +248,7 @@ namespace Downhill.Controls
             op.OnComplete(o =>
             {
                 string newPath = action.bindings[bindingIndex].effectivePath;
-                Status = $"{BindingName(action, bindingIndex)} is now {action.GetBindingDisplayString(bindingIndex)}";
+                Status = $"{BindingName(action, bindingIndex)} is now {DriverProfile.NameOf(action, bindingIndex)}";
                 ResolveConflicts(p, action, bindingIndex, oldPath, newPath);
                 FinishRebind();
             });

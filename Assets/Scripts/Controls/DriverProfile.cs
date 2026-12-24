@@ -438,6 +438,29 @@ namespace Downhill.Controls
                 if (!bindings[i].isComposite && FamilyOf(bindings[i]) == family) action.RemoveBindingOverride(i);
         }
 
+        /// <summary>
+        /// What a binding is called, such as "Space" or "A/D". On Linux Unity names some keys by the character they type,
+        /// so Space, Tab, Enter and Escape would show as nothing. Those get the name from the keyboard's layout file.
+        /// </summary>
+        public static string NameOf(InputAction action, int index)
+        {
+            var bindings = action.bindings;
+            if (!bindings[index].isComposite)
+            {
+                string name = action.GetBindingDisplayString(index);
+                return !BindingRules.IsBlankName(name) ? name
+                    : InputControlPath.ToHumanReadableString(bindings[index].effectivePath, InputControlPath.HumanReadableStringOptions.OmitDevice);
+            }
+            var parts = new List<string>();
+            bool odd = false;
+            for (int i = index + 1; i < bindings.Count && bindings[i].isPartOfComposite; i++)
+            {
+                parts.Add(NameOf(action, i));
+                odd |= BindingRules.IsBlankName(action.GetBindingDisplayString(i));
+            }
+            return odd ? string.Join("/", parts) : action.GetBindingDisplayString(index);
+        }
+
         /// <summary>The live bindings of one action in one family, as the player would read them, e.g. "A/D" or "W / Up Arrow".</summary>
         public string Display(InputAction action, DeviceFamily family)
         {
@@ -450,7 +473,7 @@ namespace Downhill.Controls
                 int first = b.isComposite ? i + 1 : i;
                 if (first >= bindings.Count || FamilyOf(bindings[first]) != family) continue;
                 if (!b.isComposite && BindingRules.IsUnbound(b.effectivePath)) continue;
-                string s = action.GetBindingDisplayString(i);
+                string s = NameOf(action, i);
                 if (!string.IsNullOrEmpty(s)) parts.Add(s);
             }
             return parts.Count == 0 ? "(none)" : string.Join(" / ", parts);

@@ -70,7 +70,7 @@ namespace Downhill.EditorTools.Checks
 
             var lamps = models.Where(m => m.name.StartsWith(Glow.Headlight) || m.name.StartsWith(Glow.Taillight)).ToList();
             report.Judge("Lamp lenses are set up to glow", lamps.Count,
-                lamps.Where(m => !m.HasProperty("_EmissionColor") || !m.IsKeywordEnabled(Emission) || (m.globalIlluminationFlags & MaterialGlobalIlluminationFlags.EmissiveIsBlack) != 0).Select(Name).ToList(), Reimport);
+                lamps.Where(m => !m.HasProperty("_EmissionColor") || !m.IsKeywordEnabled(Emission) || (m.globalIlluminationFlags & MaterialGlobalIlluminationFlags.RealtimeDirectEmission) == 0).Select(Name).ToList(), Reimport);
 
             var paint = models.Where(m => PaintJob.TryPanel(m.name, out _)).ToList();
             var numbers = new[] { "_BaseColor", "_BaseMap", "_Metallic", "_Smoothness" };
@@ -152,6 +152,11 @@ namespace Downhill.EditorTools.Checks
             var wrong = new List<string>();
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64)) wrong.Add("this Unity can't build for Linux");
             report.Judge("This Unity can build for Linux", 1, wrong, "Add Linux Build Support (Mono) to it in Unity Hub");
+
+            var font = Resources.Load<Font>(Menus.MenuFont.Path);
+            bool shipped = font != null && AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(font)) is TrueTypeFontImporter letters && letters.includeFontData;
+            report.Judge("The menus' font goes into a build, letters and all", 1, shipped ? new string[0] : new[] { font == null ? $"there is no Resources/{Menus.MenuFont.Path}" : "Include Font Data is off" },
+                "Without it a build shows no text at all. Look at MenuFont");
 
             var scenes = BuildScenes();
             if (scenes.Count == 0) { report.Skip("Which shaders a build keeps", "no scenes are in the build", CheckFiles.BuildScenes); return; }

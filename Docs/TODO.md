@@ -6,18 +6,35 @@ Last updated: 2026-12-24
 
 ## Now: first runs in Unity
 
-In this order. Each step is the ground for the next, and the details are in the sections below. None of the four rounds of extras has been run yet.
+In this order. Each step is the ground for the next, and the details are in the sections below. Steps 1 to 3 are done and pass (2026-12-24), and parts of 7 to 9 were driven by script. What is left needs a person: how it looks, sounds and feels.
 
-1. [ ] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Both again after pulling, as old prefabs and an old catalogue lack the newest parts
-2. [ ] Run **Downhill > Check Everything**, and fix or report what it lists (`Logs/check-everything.txt`)
-3. [ ] Run **Downhill > Check In Play Mode** and leave it alone for a few minutes (`Logs/check-play.txt`)
+1. [x] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Both again after pulling, as old prefabs and an old catalogue lack the newest parts
+2. [x] Run **Downhill > Check Everything**, and fix or report what it lists (`Logs/check-everything.txt`)
+3. [x] Run **Downhill > Check In Play Mode** and leave it alone for a few minutes (`Logs/check-play.txt`). Unity's window has to be visible: hidden, it runs at 1 frame a second and the results mean nothing
 4. [ ] Look, before playing: nothing pink, see-through glass, paint colours, lamps, headlight and campfire brightness (E), and the dashboard, prompts and hints at 100% and 150% text size
 5. [ ] Alone in TowTest: drive, brake and reverse, handbrake on the slope, flip, look round, first person, menus and settings, then the horn and the other sounds
 6. [ ] Alone in TowTest on foot: walk, jump, carry, turn, throw and drop, push the car, climb onto it, get in and out, with the door and the move into the seat
-7. [ ] Host NetTest alone, with **Run**: a mountain from garage to payout, with the route strip, a camp, getting unstuck, and save and Continue at the garage
-8. [ ] Build for Linux with `Tools/build-linux.sh` and launch it. Close the editor first, or use **Downhill > Build Linux Player**. Then check the mountain, glass, fog and sounds there
-9. [ ] Host and one client with `Tools/run-local-pair.sh`: driving, towing, cargo and damage in sync, then cargo picked up, stowed, thrown and knocked off as seen by the client, pushing, righting, climbing, giving a hand and getting in and out, pings and quick chat, ready check, watching, lamps, and leaving and rejoining
+7. [ ] Host NetTest alone, with **Run**: a mountain from garage to payout, with the route strip, a camp, getting unstuck, and save and Continue at the garage. By script: garage, three stages, a wreck and its loaner, deliveries, quota, payout, saving and Continue all work. Still to do by hand, with the screens
+8. [ ] Build for Linux with `Tools/build-linux.sh` and launch it. Close the editor first, or use **Downhill > Build Linux Player**. Then check the mountain, glass, fog and sounds there. It builds, runs and joins a host without errors. The start camp, glass and text look right. Fog and sounds aren't checked
+9. [ ] Host and one client with `Tools/run-local-pair.sh`: driving, towing, cargo and damage in sync, then cargo picked up, stowed, thrown and knocked off as seen by the client, pushing, righting, climbing, giving a hand and getting in and out, pings and quick chat, ready check, watching, lamps, and leaving and rejoining. By script, with the host in the editor: the client builds the same mountain, shows both cars and their cargo, and gets its money and loaner back after rejoining. Nobody has driven it yet
 10. [ ] The same with `Tools/lag.sh on 60`, then with a friend and real microphones
+
+Found and fixed in the first runs (2026-12-24):
+
+- No text at all in a Linux build on machines without Arial or Liberation Sans. The game now brings Noto Sans (`MenuFont`)
+- Space, Tab, Enter, Escape, Backspace and Delete had no name in prompts on Linux (`DriverProfile.NameOf`)
+- No lamp or rocket flame could glow, as URP switched emission off again after the import (`ModelImportSettings`)
+- Cars that sit nose or tail heavy crept along level ground, pushed by their own springs (`CarController`). **This changes the handling a little, so tune after it**
+- The camera looked for obstacles with a direction of the wrong length, and gave errors all the time (`FollowCamera`)
+- The test slope shone like a mirror
+- Smaller: climbing never counted as over, errors about ramps in a build, and a warning about culling. URP can't cull by distance all round, so trees at the edge of sight may come and go when turning
+- In Check In Play Mode the player's car rolled into the cargo and broke a door, which spoiled two of its checks. It is held on the handbrake now
+
+Noticed, not changed:
+
+- A car left alone at the garage rolls off down the slope, and can crash hard enough to lose a mod. In one test a new winch was gone, most likely that way
+- `com.unity.ai.inference`, which came with the AI Assistant, puts its shaders into every build (65 of them). If the game doesn't use it, removing it makes builds smaller and the first one quicker
+- A Linux build keeps its settings in `~/.config/unity3d/unknown/unknown/prefs`. Set the company name, and see whether that moves it
 
 If you see this, from reading the code, none of it seen yet:
 
@@ -28,7 +45,7 @@ If you see this, from reading the code, none of it seen yet:
 - **The mouse isn't held on Wayland:** click the window, or try X11
 - **Menu buttons without frames on a second play, or prompts drawn over menus:** both had a likely cause that is fixed now, so report them if they still happen. Restarting the editor should bring the frames back
 
-- [ ] Commit what Unity made on first open: `.meta` files, scenes, prefabs, `Assets/Settings` and the package lock file
+- [x] Commit what Unity made on first open: `.meta` files, scenes, prefabs, `Assets/Settings` and the package lock file
 - [x] Both checks, which change nothing (`Editor/Checks`; compiles, their rules tested, not run yet). They partly cover the items marked (E) for Check Everything and (P) for Check In Play Mode. Each still needs a person for the rest
 - [x] Activate the Unity license and open the project (2026-12-23)
 - [x] Move from the deprecated built-in pipeline to URP, in linear colour (`RenderPipelineSetup`; compiles, not seen in Unity yet)
@@ -72,7 +89,7 @@ If you see this, from reading the code, none of it seen yet:
 
 - [x] Host object that owns `RunState` and the garages, syncs them to clients and keeps loaner state the same in both (`NetworkRun` and `TeamRun`; rules and packing tested, not run in Unity yet)
 - [x] Player ids that survive a reconnect (`PlayerRoster`; tested, not run in Unity yet)
-- [ ] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Old car prefabs lack the new parts and cargo places, and the mountain scene doesn't remake them
+- [x] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Old car prefabs lack the new parts and cargo places, and the mountain scene doesn't remake them
 - [ ] Host NetTest and play a run from the **Run** panel: buy and fit a mod, total a car, get a loaner, repair, meet the quota or be fired
 - [ ] The same with a client: they see it all, can buy and repair, and get their money, car and damage back after leaving and rejoining mid-run. Their lost wheels and doors must not fly off again (fixed, not run yet)
 - [x] Reaching a stop for real, by car or on foot, and what totals a car: one hit of 20 m/s or a second lost wheel (`StopZone`, `GarageRules`; compiles, tested, not run yet, placeholder numbers)
@@ -119,7 +136,7 @@ If you see this, from reading the code, none of it seen yet:
 - [ ] Try the paint shop alone and online: colours show at once, come back after a restart, and reach a client who joins later
 - [x] Rust and other paint finishes: polished, matte, metallic, chrome and rusty (compiles, packing and rust pattern tested, not run yet)
 - [ ] Look at each finish on every panel, on a loaner and in a Linux build: does the rust show, and does chrome have anything to reflect?
-- [ ] Check that paint saved before there were finishes still loads the same (E)
+- [x] Check that paint saved before there were finishes still loads the same (E)
 - [x] Player character: model, walk, run, carry, fall, talk, ragdoll, and a driver in every player's junk car (compiles, poses tested and drawn in Blender, not run yet)
 - [ ] Check the player in Unity: ragdoll tumbling and getting up (gallery > Play, last row), driver's hands on the wheel, camera view with the higher roof
 - [x] Put a driver in the loaners (`CarDriver`, `CarBody`; compiles, not run yet)

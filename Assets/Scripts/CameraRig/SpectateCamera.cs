@@ -163,7 +163,7 @@ namespace Downhill.CameraRig
             eye.y = Mathf.Max(eye.y, GroundAt(eye) + Clearance); // on a slope the hill behind them is always in the way
             Vector3 back = eye - at;
             float wanted = back.magnitude, free = wanted;
-            foreach (var hit in Physics.SphereCastAll(at, 0.25f, back, wanted, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var hit in Physics.SphereCastAll(at, 0.25f, back / wanted, wanted, ~0, QueryTriggerInteraction.Ignore))
                 if (hit.rigidbody == null && hit.distance > 0f && !(hit.collider is TerrainCollider)) free = Mathf.Min(free, hit.distance);
             free = Mathf.Max(Nearest, free);
             distance = fresh ? free : Mathf.Min(wanted, ViewMath.Ease(distance, free, 3f, 15f, dt)); // in quickly and out slowly
