@@ -22,6 +22,19 @@ namespace Downhill.Animation
             }
         }
 
+        /// <summary>Sitting down: an emote's body and head, on top of however they lean.</summary>
+        public void AddBody(PlayerPose emote, float share)
+        {
+            for (int i = (int)PlayerJoint.ChestTurn; i <= (int)PlayerJoint.Jaw; i++) values[i] += emote.values[i] * share;
+        }
+
+        /// <summary>Sitting down: the arms an emote needs. The other stays where it holds on.</summary>
+        public void TakeArms(PlayerPose from, Emote emote, float share)
+        {
+            for (int i = (int)(emote == Emote.Cheer ? PlayerJoint.ArmLPitch : PlayerJoint.ArmRPitch); i <= (int)PlayerJoint.HandR; i++)
+                values[i] += (from.values[i] - values[i]) * share;
+        }
+
         void Wave(float t)
         {
             float a = Sin(t * 10f);

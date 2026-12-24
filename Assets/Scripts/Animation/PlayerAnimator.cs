@@ -32,7 +32,7 @@ namespace Downhill.Animation
         /// <summary>In the air, or wishing the car wasn't.</summary>
         public bool Falling { get; set; }
         public bool Talking { get; set; }
-        /// <summary>What they are doing to be seen, only on foot, and a number that changes when it starts again.</summary>
+        /// <summary>What they are doing to be seen, on foot or as a passenger, and a number that changes when it starts again.</summary>
         public Emote Emote { get; set; }
         public int EmoteSerial { get; set; }
 
@@ -135,7 +135,6 @@ namespace Downhill.Animation
             transform.rotation = Seat.rotation;
             transform.position = Seat.position - transform.rotation * Vector3.Scale(hipsRest, transform.localScale);
             lastPosition = transform.position;
-            emoteWeight = 0f;
 
             target.Clear();
             target[PlayerJoint.ChestPitch] = 4f + leanForward + Mathf.Sin(clock * 1.6f);
@@ -143,6 +142,13 @@ namespace Downhill.Animation
             target[PlayerJoint.HeadRoll] = -leanRight * 0.6f;
             target[PlayerJoint.HeadPitch] = -leanForward * 0.5f;
             target[PlayerJoint.HeadTurn] = lookRight;
+            float emote = BlendEmote(dt);
+            if (emote > 0f)
+            {
+                emoting.Clear();
+                emoting.Perform(shown, emoteTime);
+                target.AddBody(emoting, emote);
+            }
             if (Falling)
             {
                 target[PlayerJoint.Jaw] = 24f;
@@ -157,6 +163,7 @@ namespace Downhill.Animation
             ReachFrom(true, false, rightHand);
             ReachFrom(false, true, leftFoot);
             ReachFrom(false, false, rightFoot);
+            if (emote > 0f) pose.TakeArms(emoting, shown, emote);
             Apply();
         }
 

@@ -64,6 +64,23 @@ static class EmoteTests
         bool same = true;
         for (int i = 0; i < pose.values.Length; i++) same &= Math.Abs(pose.values[i] - before.values[i]) < .01f;
         Check(same, "the dance joins up with itself");
+        bool seated = true;
+        foreach (var emote in EmoteRules.Choosable)
+        {
+            if (!EmoteRules.CanSit(emote)) continue;
+            for (float t = 0f; t < EmoteRules.Seconds(emote); t += .02f)
+            {
+                var act = new PlayerPose(); act.Perform(emote, t);
+                pose.Clear(); // sitting, one hand on a knee, legs bent, leaning
+                pose[PlayerJoint.ChestPitch] = 8f; pose[PlayerJoint.ChestRoll] = 18f;
+                pose[PlayerJoint.ArmLPitch] = -30f; pose[PlayerJoint.LegLPitch] = -80f;
+                pose.AddBody(act, 1f); pose.TakeArms(act, emote, 1f);
+                seated &= pose[PlayerJoint.LegLPitch] == -80f && pose[PlayerJoint.HipsHeight] == 0f && pose[PlayerJoint.ArmRPitch] == act[PlayerJoint.ArmRPitch]
+                    && (pose[PlayerJoint.ArmLPitch] == -30f) == (emote != Emote.Cheer);
+                for (int i = 0; i < pose.values.Length; i++) seated &= pose.values[i] >= Low[i] - .01f && pose.values[i] <= High[i] + .01f;
+            }
+        }
+        Check(seated, "sitting, they only move the body, the head and the arms they need");
         pose.Perform(Emote.Cheer, .1f); pose.Talk(1f);
         before.Clear(); before.Talk(1f);
         Check(pose[PlayerJoint.Jaw] == before[PlayerJoint.Jaw], "a talking mouth still moves during an emote");
@@ -92,6 +109,20 @@ static class EmoteTests
             stopped &= other.Current == Emote.None;
         }
         Check(refused && stopped, "moving, falling, riding, being dragged or carrying refuses and stops one");
+        bool sits = true;
+        foreach (var emote in EmoteRules.Choosable)
+        {
+            var passenger = new EmoteState();
+            sits &= passenger.Request(emote, EmoteBlock.Seated) == (emote != Emote.Dance);
+            passenger.Tick(.02f, EmoteBlock.Seated);
+            sits &= (passenger.Current == emote) == (emote != Emote.Dance);
+            passenger.Tick(.02f, EmoteBlock.Seated | EmoteBlock.Carrying);
+            sits &= passenger.Current == Emote.None && !new EmoteState().Request(emote, EmoteBlock.Seated | EmoteBlock.Limp);
+        }
+        var paid = new EmoteState();
+        paid.Celebrate();
+        paid.Tick(.02f, EmoteBlock.Seated);
+        Check(sits && paid.Current == Emote.None, "a passenger can do all but dance and celebrate, with their hands free");
         s.Request(Emote.Dance, EmoteBlock.None);
         Run(s, 60f);
         Check(s.Current == Emote.Dance, "a dance goes on");

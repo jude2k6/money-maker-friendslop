@@ -141,6 +141,12 @@ namespace Downhill.OnFoot
         {
             var block = EmoteBlock.None;
             if (Limp) block |= EmoteBlock.Limp;
+            if (Riding && Mount is CarSeat seat && seat != null)
+            {
+                // Leaning is no reason to stop, but a hand on the wheel is.
+                if (seat.Grabbing) block |= EmoteBlock.Carrying;
+                return block | EmoteBlock.Seated;
+            }
             if (Riding) block |= EmoteBlock.Riding;
             if (Rope.IsHeld) block |= EmoteBlock.Dragged;
             if (Hands.Held != null) block |= EmoteBlock.Carrying;
@@ -417,14 +423,17 @@ namespace Downhill.OnFoot
         {
             if (Riding && Mount == null) GetOff(); // its mountain was taken down
             if (Riding) SitOnMount();
-            if (model != null) model.Talking = Talking;
+            if (model != null)
+            {
+                model.Talking = Talking;
+                model.Carrying = Hands.Held != null;
+                model.Emote = Emotes.Current;
+                model.EmoteSerial = Emotes.Serial;
+            }
             if (model == null || Limp || Riding) return;
             if (!Simulate) FindGround();
             airTime = Grounded ? 0f : airTime + Time.deltaTime;
             model.Falling = airTime > 0.4f;
-            model.Carrying = Hands.Held != null;
-            model.Emote = Emotes.Current;
-            model.EmoteSerial = Emotes.Serial;
             // Standing on a moving car isn't running.
             var under = Grounded && ground.collider != null ? ground.collider.GetComponentInParent<CarController>() : null;
             model.groundVelocity = under != null ? under.Velocity : Vector3.zero;

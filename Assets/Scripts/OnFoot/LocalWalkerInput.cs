@@ -140,7 +140,7 @@ namespace Downhill.OnFoot
                 float a = i * 2f * Mathf.PI / EmoteRules.Choosable.Length;
                 var at = middle + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * (190f * scale);
                 var emote = EmoteRules.Choosable[i];
-                style.normal.textColor = emote == choice ? Color.yellow : Color.white;
+                style.normal.textColor = InCar != null && !EmoteRules.CanSit(emote) ? Color.gray : emote == choice ? Color.yellow : Color.white;
                 GUI.Box(new Rect(at - size * 0.5f, size), emote == choice ? $"> {i + 1}  {emote} <" : $"{i + 1}  {emote}", style);
             }
         }

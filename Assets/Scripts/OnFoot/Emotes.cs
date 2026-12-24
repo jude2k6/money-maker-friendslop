@@ -3,9 +3,9 @@ using Downhill.Animation;
 
 namespace Downhill.OnFoot
 {
-    /// <summary>Why a player on foot can't emote now, and stops if they were.</summary>
+    /// <summary>Why a player who isn't driving can't emote now, and stops if they were. Seated is on a car, and only stops some.</summary>
     [Flags]
-    public enum EmoteBlock { None = 0, Moving = 1, Airborne = 2, Limp = 4, Riding = 8, Dragged = 16, Carrying = 32 }
+    public enum EmoteBlock { None = 0, Moving = 1, Airborne = 2, Limp = 4, Riding = 8, Dragged = 16, Carrying = 32, Seated = 64 }
 
     /// <summary>How long emotes last and which a player may pick. Plain C#. The numbers are placeholders.</summary>
     public static class EmoteRules
@@ -21,6 +21,11 @@ namespace Downhill.OnFoot
         public const float PaydayWait = 4f;
 
         public static bool CanChoose(Emote emote) => Array.IndexOf(Choosable, emote) >= 0;
+
+        /// <summary>It needs no legs, so a passenger can do it too.</summary>
+        public static bool CanSit(Emote emote) => emote == Emote.Wave || emote == Emote.Point || emote == Emote.Cheer || emote == Emote.Facepalm;
+
+        public static bool Allows(Emote emote, EmoteBlock block) => (CanSit(emote) ? block & ~EmoteBlock.Seated : block) == EmoteBlock.None;
 
         /// <summary>It goes on until something stops it.</summary>
         public static bool Loops(Emote emote) => emote == Emote.Dance;
@@ -53,7 +58,7 @@ namespace Downhill.OnFoot
         /// <summary>A player picked one. False if it isn't theirs to pick, something is in the way, or it is too soon.</summary>
         public bool Request(Emote emote, EmoteBlock block)
         {
-            if (!EmoteRules.CanChoose(emote) || block != EmoteBlock.None || cooldown > 0f) return false;
+            if (!EmoteRules.CanChoose(emote) || !EmoteRules.Allows(emote, block) || cooldown > 0f) return false;
             Start(emote);
             cooldown = EmoteRules.Cooldown;
             return true;
@@ -65,8 +70,8 @@ namespace Downhill.OnFoot
         public void Tick(float dt, EmoteBlock block)
         {
             cooldown = Math.Max(0f, cooldown - dt);
-            if (block != EmoteBlock.None) Cancel();
-            else if (payday > 0f)
+            if (!EmoteRules.Allows(Current, block)) Cancel();
+            if (payday > 0f && EmoteRules.Allows(Emote.Payday, block))
             {
                 payday = 0f;
                 Start(Emote.Payday);
