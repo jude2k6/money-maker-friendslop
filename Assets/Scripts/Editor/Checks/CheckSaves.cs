@@ -45,6 +45,7 @@ namespace Downhill.EditorTools.Checks
             Tuning(report);
             NameAndAddress(report);
             Season(report);
+            Career(report);
             Settings(report);
         }
 
@@ -113,6 +114,15 @@ namespace Downhill.EditorTools.Checks
             if (!found.Any) report.Skip(what, "none is saved on this machine", "To check it, host NetTest and start a Season first");
             else if (found.problem.Length > 0) report.Fail(what, found.problem, "If nobody touched the file, RunCodec changed without raising RunSave.Version");
             else report.Pass(what + " loads", $"before mountain {found.saved.run.state.mountain + 1}"); // no names in a report
+        }
+
+        static void Career(CheckReport report)
+        {
+            const string what = "Career totals";
+            if (!File.Exists(CareerKeeper.SavePath)) { report.Skip(what, "none are saved on this machine", "To check them, finish a mountain in NetTest first"); return; }
+            var found = new CareerFile(CareerKeeper.SavePath).Load();
+            if (found.problem.Length > 0) report.Fail(what, found.problem, "If nobody touched the file, CareerFile's format changed without raising its Version");
+            else report.Pass(what + " load", $"{found.book.counted.Count} mountains counted");
         }
 
         static void Settings(CheckReport report)
