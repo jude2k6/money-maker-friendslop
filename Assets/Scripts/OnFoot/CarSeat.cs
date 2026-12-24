@@ -173,9 +173,21 @@ namespace Downhill.OnFoot
 
         string LoadKey => OnRoof ? "rider/roof" : "rider/seat";
 
+        Vector3 WeightPoint => Saddle.localPosition + new Vector3(Lean * (OnRoof ? RoofLean : SeatLean), 0.2f, 0f);
+
+        /// <summary>What the rider weighs and where. Only the host puts it on the car, but every machine can ask.</summary>
+        public Rules.Weight RiderWeight
+        {
+            get
+            {
+                Vector3 at = WeightPoint;
+                return new Rules.Weight(RiderKg, at.x, at.y, at.z);
+            }
+        }
+
         void Weigh()
         {
-            Vector3 at = Saddle.localPosition + new Vector3(Lean * (OnRoof ? RoofLean : SeatLean), 0.2f, 0f);
+            Vector3 at = WeightPoint;
             if (load == null || weighed && (at - weighedAt).sqrMagnitude < 0.02f * 0.02f) return;
             load.Set(LoadKey, RiderKg, at);
             weighedAt = at;

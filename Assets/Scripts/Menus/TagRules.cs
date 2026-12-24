@@ -17,6 +17,8 @@ namespace Downhill.Menus
         public float flippedUp = 0.35f;
         /// <summary>How strong a tag is when nothing is wrong.</summary>
         public float calmAlpha = 0.8f;
+        /// <summary>A player on foot is shown their own car from this far off.</summary>
+        public float ownCarBeyond = 15f;
     }
 
     /// <summary>What a teammate's tag says and how strongly it shows. Free of Unity, so it can be tested.</summary>
@@ -44,6 +46,9 @@ namespace Downhill.Menus
             float near = Math.Min(1f, (distance - config.hiddenWithin) / Math.Max(0.01f, config.fullBeyond - config.hiddenWithin));
             return Trouble(state) ? near : near * config.calmAlpha;
         }
+
+        /// <summary>The tag of a player's own car while they are on foot, or null when they are next to it.</summary>
+        public static string OwnCar(float distance, TagConfig config) => distance > config.ownCarBeyond ? "Your car  " + Distance(distance) : null;
 
         /// <summary>Rounded further out, or the number would never stop changing.</summary>
         public static string Distance(float metres)

@@ -6,7 +6,8 @@ namespace Downhill.Cars
 {
     /// <summary>
     /// Everything on the car that isn't the car: mods and strapped-down cargo. Each has a weight and a
-    /// place, and together they move the car's balance. Only the host's copy matters, since it runs the physics.
+    /// place, and together they move the car's balance. Only the host's copy matters to the driving, since it runs the physics.
+    /// Clients have the same mods and cargo in theirs, but not the people riding on the car.
     /// Don't add cargo that is loose in the car here: it already presses on it as a physics object.
     /// </summary>
     [RequireComponent(typeof(CarController))]
