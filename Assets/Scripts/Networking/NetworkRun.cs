@@ -329,9 +329,15 @@ namespace Downhill.Networking
                 if (here.ContainsKey(player.id)) continue;
                 if (cars.TryGetValue(player.id, out var left)) left.Forget();
                 cars.Remove(player.id);
+                if (!someoneLeft) ReadCars(); // or damage from before this would be put down to a loaner they get now
                 someoneLeft |= Run.TryDisconnect(player.id);
             }
-            if (someoneLeft) DropLeftCargo(); // that may have ended the stage
+            if (someoneLeft)
+            {
+                // That may have ended the stage, and given a newcomer a loaner.
+                DropLeftCargo();
+                foreach (int id in cars.Keys) WriteCar(id);
+            }
             foreach (var pair in here)
             {
                 if (cars.TryGetValue(pair.Key, out var known) && known.car == pair.Value) continue;
