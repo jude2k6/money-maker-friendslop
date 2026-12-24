@@ -78,7 +78,57 @@ namespace Downhill.OnFoot
         /// Whether a knock puts someone on the ground. Being hit by something moving takes less than a hard landing.
         /// Both are changes in the walker's own speed, m/s.
         /// </summary>
-        public static bool KnocksDown(float change, float hitBySpeed, float landingLimit) =>
-            change > (hitBySpeed > 2f ? landingLimit * 0.55f : landingLimit);
+        public static bool KnocksDown(float change, float hitBySpeed, float landingLimit) => change > Limit(hitBySpeed, landingLimit);
+
+        static float Limit(float hitBySpeed, float landingLimit) => hitBySpeed > 2f ? landingLimit * 0.55f : landingLimit;
+
+        // The rest of the numbers in this file are placeholders, never playtested.
+
+        /// <summary>This share of the knock that would put them on the ground makes them stumble.</summary>
+        public const float StumbleShare = 0.75f;
+        /// <summary>How long a stumble lasts, and the share of their speed they have left meanwhile.</summary>
+        public const float StumbleSeconds = 0.5f, StumbleSpeed = 0.5f;
+
+        /// <summary>Whether a knock makes someone stumble. Ask KnocksDown first, as those do too.</summary>
+        public static bool Stumbles(float change, float hitBySpeed, float landingLimit) => change > Limit(hitBySpeed, landingLimit) * StumbleShare;
+
+        /// <summary>Share of their usual grip on ice, 0..1: a little to get going, and less to stop.</summary>
+        public static float IceGrip(bool stopping) => stopping ? 0.15f : 0.25f;
+
+        /// <summary>Highest ledge someone walks straight up, metres.</summary>
+        public const float StepHeight = 0.35f;
+
+        /// <summary>Whether what is in the way is a step: low enough, and with a top flat enough to stand on, in degrees.</summary>
+        public static bool IsStep(float height, float topAngle, float maxSlope) => height > 0.03f && height <= StepHeight && topAngle <= maxSlope;
+
+        /// <summary>
+        /// Whether to send the host the direction now. At most 30 a second, as it changes every frame while they look
+        /// round, but at least every so often, because the host stops anyone it hasn't heard from.
+        /// </summary>
+        public static bool ShouldSend(bool changed, float sinceLast, float resendInterval) =>
+            sinceLast >= resendInterval || changed && sinceLast >= 0.032f; // a little under 1/30, or at 60 fps every other frame would sometimes miss it
+
+        /// <summary>The host stops a walker it has heard nothing from for this long, seconds. Several times the resend interval, or lost packets would do it.</summary>
+        public const float SilentAfter = 0.5f;
+    }
+
+    /// <summary>
+    /// Forgives a jump pressed a moment too early or too late: just before landing, or just after walking off an edge.
+    /// </summary>
+    public struct JumpTimer
+    {
+        public const float Early = 0.12f, Late = 0.1f; // seconds. Placeholders
+
+        float pressLeft, groundLeft;
+
+        /// <summary>Call once a tick. True in the one they jump in.</summary>
+        public bool Tick(bool pressed, bool grounded, float dt)
+        {
+            pressLeft = pressed ? Early : pressLeft - dt;
+            groundLeft = grounded ? Late : groundLeft - dt;
+            if (pressLeft <= 0f || groundLeft <= 0f) return false;
+            this = default; // one press is one jump
+            return true;
+        }
     }
 }

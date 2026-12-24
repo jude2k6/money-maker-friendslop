@@ -33,8 +33,8 @@ namespace Downhill.OnFoot
             get => held;
             internal set { held = value; Reshape(); }
         }
-        /// <summary>Share of normal speed they can walk at.</summary>
-        public float SpeedShare => Held != null ? CarryMath.SpeedShare(Held.Type.weightKg) : 1f;
+        /// <summary>What it weighs, or 0. Known on every machine.</summary>
+        public float HeldKg => Held != null ? Held.Type.weightKg : 0f;
 
         static readonly List<Collider> found = new List<Collider>();
         PlayerWalker walker;

@@ -21,7 +21,7 @@ namespace Downhill.OnFoot
         [Tooltip("With the sprint button held. Heavy cargo slows this down as much as running.")]
         public float sprintSpeed = 7f;
         public float acceleration = 30f;
-        [Tooltip("Steering in the air, m/s^2.")]
+        [Tooltip("Steering in the air, m/s^2. This, jumping, turning and staying upright all get worse with a load: see CarryMath.")]
         public float airAcceleration = 5f;
         public float jumpSpeed = 4.2f;
         [Tooltip("Steepest ground to stand on, degrees. Anything steeper is slid down.")]
@@ -48,6 +48,12 @@ namespace Downhill.OnFoot
         public bool Grounded { get; private set; }
         /// <summary>What they are standing on, if it can move.</summary>
         public Rigidbody StandingOn => Grounded ? ground.rigidbody : null;
+        /// <summary>What they carry weighs this much, kg. 0 with empty arms. Right on every machine, as are Grounded, Stumbling and OnIce.</summary>
+        public float HeldKg => Hands.HeldKg;
+        /// <summary>A knock has just nearly put them on the ground, so they are slow for a moment.</summary>
+        public bool Stumbling { get; private set; }
+        /// <summary>They stand on an iced-over mountain, where it is hard to get going and harder to stop.</summary>
+        public bool OnIce => onIce && Grounded && !Limp && !Riding;
         /// <summary>Their voice can be heard, so their mouth moves.</summary>
         public bool Talking { get; set; }
         /// <summary>What a camera should look at.</summary>
@@ -68,7 +74,9 @@ namespace Downhill.OnFoot
         PlayerRagdoll ragdoll;
         WalkInputState input;
         RaycastHit ground;
-        float limpTime, airTime, noGroundUntil, offGround;
+        bool onIce;
+        JumpTimer jumping;
+        float limpTime, airTime, noGroundUntil, offGround, stumbleLeft;
         CarPaint wardrobe;
 
         void Awake()
@@ -117,18 +125,21 @@ namespace Downhill.OnFoot
             Emotes.Tick(Time.fixedDeltaTime, EmoteBlocks());
             bool jump = input.jumpPressed, use = input.usePressed;
             input.jumpPressed = input.usePressed = false;
+            stumbleLeft = Limp || Riding ? 0f : stumbleLeft - Time.fixedDeltaTime;
+            Stumbling = stumbleLeft > 0f;
+            if (Limp || Riding) jumping = default;
             if (Limp) { Tumble(); return; }
             if (Riding && Mount == null) { GetOff(); return; }
             if (use && Hands.Use()) return; // got in the car, or on or off something
             if (Riding)
             {
-                Mount.Steer(input.moveX, input.moveZ, jump, Hands.Held != null ? Hands.Held.Type.weightKg : 0f);
+                Mount.Steer(input.moveX, input.moveZ, jump, HeldKg);
                 SitOnMount();
                 return;
             }
 
             FindGround();
-            Move(jump, Time.fixedDeltaTime);
+            Move(jumping.Tick(jump, Grounded, Time.fixedDeltaTime), Time.fixedDeltaTime);
         }
 
         /// <summary>Asks to emote. Only where they are simulated, which is where it is decided.</summary>
@@ -166,15 +177,21 @@ namespace Downhill.OnFoot
                 middle - CastRadius + Stride, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore);
             Grounded = hit && Time.time >= noGroundUntil && Vector3.Angle(ground.normal, Vector3.up) <= maxSlope;
             // Leave a real landing to the physics. Catching them just above the ground would make every fall a soft one.
-            if (Grounded && Simulate && Vector3.Dot(Body.linearVelocity - GroundVelocity(), ground.normal) < -LandingSpeed) Grounded = false;
+            if (Grounded && Simulate && Vector3.Dot(Body.linearVelocity - GroundVelocity(), ground.normal) < -Mathf.Min(LandingSpeed, KnockLimit * WalkMath.StumbleShare)) Grounded = false;
+            // The same ground that is slippery for tyres.
+            onIce = Grounded && CarController.Icy && CarController.SurfaceUnder?.Invoke(ground) != null;
         }
+
+        /// <summary>The knock it takes to put them on the ground, with what they carry.</summary>
+        float KnockLimit => knockDownSpeed * CarryMath.Handling(HeldKg).balance;
 
         Vector3 GroundVelocity() => ground.rigidbody != null ? ground.rigidbody.GetPointVelocity(ground.point) : Vector3.zero;
 
         void Move(bool jump, float dt)
         {
-            float topSpeed = input.sprint ? sprintSpeed : runSpeed;
-            Vector3 wanted = new Vector3(input.moveX, 0f, input.moveZ) * (topSpeed * Hands.SpeedShare);
+            var handling = CarryMath.Handling(HeldKg);
+            float topSpeed = (input.sprint ? sprintSpeed : runSpeed) * handling.speed * (Stumbling ? WalkMath.StumbleSpeed : 1f);
+            Vector3 wanted = new Vector3(input.moveX, 0f, input.moveZ) * topSpeed;
             Vector3 velocity = Body.linearVelocity;
             if (Grounded)
             {
@@ -182,14 +199,19 @@ namespace Downhill.OnFoot
                 velocity -= carried;
                 Vector3 alongSlope = Vector3.ProjectOnPlane(wanted, ground.normal).normalized * wanted.magnitude;
                 // Dragged by a car they can lean against it, but not stop it.
-                float grip = Rope.IsHeld ? SledMath.DraggedGrip : acceleration;
+                float grip = Rope.IsHeld ? SledMath.DraggedGrip : acceleration * handling.acceleration;
+                if (OnIce) grip *= WalkMath.IceGrip(stopping: wanted.sqrMagnitude < 0.01f);
                 Vector3 along = Vector3.MoveTowards(Vector3.ProjectOnPlane(velocity, ground.normal), alongSlope, grip * dt);
                 if (Rope.IsHeld && along.magnitude > SledMath.TripSpeed) { KnockDown(Body.linearVelocity); return; }
                 if (jump)
                 {
-                    along.y = Mathf.Max(along.y, 0f) + jumpSpeed;
+                    along.y = Mathf.Max(along.y, 0f) + jumpSpeed * handling.jump;
                     velocity = along;
                     noGroundUntil = Time.time + 0.2f;
+                }
+                else if (wanted.sqrMagnitude > 0.01f && !Rope.IsHeld && StepUp(wanted.normalized, wanted.magnitude * dt))
+                {
+                    velocity = Vector3.ProjectOnPlane(along, Vector3.up);
                 }
                 else
                 {
@@ -201,19 +223,58 @@ namespace Downhill.OnFoot
                 }
                 velocity += carried;
             }
-            else if (wanted.sqrMagnitude > 0.01f)
+            else
             {
-                Vector3 flat = Vector3.ProjectOnPlane(velocity, Vector3.up);
-                // Steers, but never brakes someone thrown faster than they can run.
-                Vector3 steered = Vector3.ClampMagnitude(flat + wanted.normalized * airAcceleration * dt, Mathf.Max(flat.magnitude, topSpeed));
-                velocity += steered - flat;
+                if (jump) // they have only just left the ground
+                {
+                    velocity.y = Mathf.Max(velocity.y, 0f) + jumpSpeed * handling.jump;
+                    noGroundUntil = Time.time + 0.2f;
+                }
+                if (wanted.sqrMagnitude > 0.01f)
+                {
+                    Vector3 flat = Vector3.ProjectOnPlane(velocity, Vector3.up);
+                    // Steers, but never brakes someone thrown faster than they can walk. Nor does it take anyone past
+                    // that speed, or hopping along with a piano would beat carrying it.
+                    Vector3 steered = Vector3.ClampMagnitude(flat + wanted.normalized * (airAcceleration * handling.speed * dt), Mathf.Max(flat.magnitude, wanted.magnitude));
+                    velocity += steered - flat;
+                }
             }
             Body.linearVelocity = velocity;
 
             // In first person they face the way they look, as that is what they reach for.
             bool faces = WalkMath.TryFacing(input.facing, out float yaw);
             if (faces || wanted.sqrMagnitude > 0.01f)
-                Body.MoveRotation(Quaternion.RotateTowards(Body.rotation, faces ? Quaternion.Euler(0f, yaw, 0f) : Quaternion.LookRotation(wanted), turnSpeed * dt));
+                Body.MoveRotation(Quaternion.RotateTowards(Body.rotation, faces ? Quaternion.Euler(0f, yaw, 0f) : Quaternion.LookRotation(wanted), turnSpeed * handling.turn * dt));
+        }
+
+        /// <summary>
+        /// Puts them on top of a low ledge they are walking into, which a round-bottomed capsule would only push against.
+        /// Only for the scenery: anything loose gets pushed.
+        /// </summary>
+        /// <param name="way">The level direction they walk in.</param>
+        bool StepUp(Vector3 way, float distance)
+        {
+            const float slim = 0.02f; // a little smaller than they are, so it doesn't start in what they already touch
+            float radius = capsule.radius;
+            Vector3 feet = Body.position, middle = feet + Vector3.up * (radius + slim);
+            if (!Physics.SphereCast(middle, radius - slim, way, out var wall, distance + 0.05f + slim, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore)) return false;
+            if (wall.rigidbody != null || Vector3.Angle(wall.normal, Vector3.up) <= maxSlope) return false;
+
+            // From above, just past its edge. Inside something taller, the ray finds nothing this high.
+            Vector3 over = wall.point + way * 0.06f;
+            over.y = feet.y + WalkMath.StepHeight + 0.05f;
+            if (!Physics.Raycast(over, Vector3.down, out var top, WalkMath.StepHeight + 0.05f, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore) || top.rigidbody != null) return false;
+            float height = top.point.y - feet.y;
+            if (!WalkMath.IsStep(height, Vector3.Angle(top.normal, Vector3.up), maxSlope)) return false;
+
+            // Far enough over the edge to be standing on it.
+            float ahead = Mathf.Max(0f, Vector3.Dot(wall.point - feet, way) - 0.1f);
+            Vector3 to = feet + way * ahead + Vector3.up * (height + slim);
+            if (Body.SweepTest(Vector3.up, out _, height + slim, QueryTriggerInteraction.Ignore)) return false; // what they carry needs room too
+            int count = Physics.OverlapCapsuleNonAlloc(to + Vector3.up * radius, to + Vector3.up * (capsule.height - radius), radius - slim, near, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++) if (near[i].attachedRigidbody != Body) return false;
+            Body.position = to;
+            return true;
         }
 
         void OnCollisionEnter(Collision collision)
@@ -226,7 +287,8 @@ namespace Downhill.OnFoot
             // Landing on a moving roof is a landing, not being run over.
             bool fromTheSide = Mathf.Abs(collision.GetContact(0).normal.y) < 0.6f;
             float hitBy = fromTheSide && collision.rigidbody != null ? collision.rigidbody.linearVelocity.magnitude : 0f;
-            if (WalkMath.KnocksDown(change, hitBy, knockDownSpeed)) KnockDown(Body.linearVelocity);
+            if (WalkMath.KnocksDown(change, hitBy, KnockLimit)) KnockDown(Body.linearVelocity);
+            else if (WalkMath.Stumbles(change, hitBy, KnockLimit)) stumbleLeft = WalkMath.StumbleSeconds;
         }
 
         /// <summary>Goes limp, thrown at this speed. The host decides when they get up. Clients are told.</summary>
