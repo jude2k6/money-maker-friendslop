@@ -44,6 +44,26 @@ namespace Downhill.Cargo
         Quaternion homeRotation;
         float safeUntil;
 
+        // Its look on the way into or out of someone's hands. Everything above is already where it is going.
+        struct Look { public Transform part; public Vector3 at; public Quaternion turn; }
+        Look[] looks;
+        Transform frame;       // what the move is measured in: whoever or whatever holds it now, or null for the world
+        Vector3 fromMiddle, person, drift;
+        Quaternion fromTurn;
+        float moveTime = HandOver.Seconds;
+        Vector3 shownMiddle;
+        Quaternion shownTurn;
+        int shownFrame = -10;
+
+        /// <summary>It is shown on its way to where it really is.</summary>
+        public bool Moving => moveTime < HandOver.Seconds;
+        /// <summary>How much of the way it has gone, 0 to 1.</summary>
+        public float Moved => HandOver.Share(moveTime);
+        /// <summary>Whose hands it is shown leaving, for as long as that takes.</summary>
+        public WalkerHands Leaving { get; private set; }
+        /// <summary>The middle of it as it is shown. Only for looks: the item itself is at its transform.</summary>
+        public Vector3 ShownMiddle => Moving && Time.frameCount - shownFrame <= 1 ? shownMiddle : transform.TransformPoint(Box.center);
+
         void Awake()
         {
             Body = GetComponent<Rigidbody>();
@@ -53,20 +73,27 @@ namespace Downhill.Cargo
             home = transform.position;
             homeRotation = transform.rotation;
             if (Type.twoCar) Straps = gameObject.AddComponent<CargoStraps>();
+
+            // Nothing that can be bumped into may move with the look.
+            var found = new List<Look>();
+            foreach (Transform part in transform)
+                if (part.GetComponentInChildren<Collider>(true) == null) found.Add(new Look { part = part, at = part.localPosition, turn = part.localRotation });
+            looks = found.ToArray();
         }
 
         void OnEnable() => all.Add(this);
         void OnDisable() => all.Remove(this);
         void OnDestroy() => LeaveHolder();
 
-        public void PutInHands(WalkerHands hands) => SetHolder(hands, null, 0);
-        public void PutOnCar(CarCargo car, int slot) => SetHolder(null, car, slot);
+        /// <param name="alreadyThere">It has been held since before this machine first saw it, so nobody is picking it up now.</param>
+        public void PutInHands(WalkerHands hands, bool alreadyThere = false) => SetHolder(hands, null, 0, !alreadyThere);
+        public void PutOnCar(CarCargo car, int slot, bool alreadyThere = false) => SetHolder(null, car, slot, !alreadyThere);
 
         /// <summary>Lets go of it where it is, moving at this speed.</summary>
         public void Release(Vector3 velocity)
         {
             Follow(); // the holder may have moved since the last frame
-            Release(transform.position, transform.rotation, velocity);
+            LetGo(transform.position, transform.rotation, velocity, true);
         }
 
         /// <summary>
@@ -82,13 +109,13 @@ namespace Downhill.Cargo
             Vector3 middle = transform.TransformPoint(Box.center);
             if (!Blocked(from, middle, holder) && !Overlaps(middle, transform.rotation, holder))
             {
-                Release(transform.position, transform.rotation, velocity);
+                LetGo(transform.position, transform.rotation, velocity, false);
                 return;
             }
             Quaternion level = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
             Vector3 foot = from + Vector3.up * 1.7f;
             for (int i = 0; i < 3 && Overlaps(foot + Vector3.up * Box.size.y * 0.5f, level, holder); i++) foot += Vector3.up * Box.size.y;
-            Release(foot - level * Foot, level, velocity);
+            LetGo(foot - level * Foot, level, velocity, false);
         }
 
         static readonly RaycastHit[] hits = new RaycastHit[16];
@@ -109,9 +136,12 @@ namespace Downhill.Cargo
         }
 
         /// <summary>Lets go of it somewhere else.</summary>
-        public void Release(Vector3 position, Quaternion rotation, Vector3 velocity)
+        public void Release(Vector3 position, Quaternion rotation, Vector3 velocity) => LetGo(position, rotation, velocity, true);
+
+        /// <param name="gently">It is put down rather than lost, so it can be seen going there.</param>
+        void LetGo(Vector3 position, Quaternion rotation, Vector3 velocity, bool gently)
         {
-            SetHolder(null, null, 0);
+            SetHolder(null, null, 0, gently);
             transform.SetPositionAndRotation(position, rotation);
             if (!Simulate) return;
             Body.position = position;
@@ -121,8 +151,9 @@ namespace Downhill.Cargo
             safeUntil = Time.time + hitCooldown; // a crash that threw it off has already hurt it
         }
 
-        void SetHolder(WalkerHands hands, CarCargo car, int slot)
+        void SetHolder(WalkerHands hands, CarCargo car, int slot, bool gently)
         {
+            var before = Carrier;
             LeaveHolder();
             if (Straps != null) Straps.ReleaseAll();
             Carrier = hands;
@@ -139,6 +170,7 @@ namespace Downhill.Cargo
                 Body.interpolation = IsLoose ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
             }
             Follow();
+            StartMove(before, gently);
         }
 
         void LeaveHolder()
@@ -151,8 +183,74 @@ namespace Downhill.Cargo
         void LateUpdate()
         {
             // The holder left the game, or their car did.
-            if (!IsLoose && Carrier == null && Car == null && Simulate) Release(Vector3.zero);
+            if (!IsLoose && Carrier == null && Car == null && Simulate) LetGo(transform.position, transform.rotation, Vector3.zero, false);
             Follow();
+            ShowMove();
+        }
+
+        /// <summary>Shows it going from where it was last seen to where it now is, if it went into or out of someone's hands.</summary>
+        void StartMove(WalkerHands before, bool gently)
+        {
+            var hands = Carrier != null ? Carrier : before;
+            bool seen = Time.frameCount - shownFrame <= 2; // or it has only just appeared
+            // On clients losing it to a fall looks like putting it down, except that they lie on the ground.
+            if (hands == null || !gently || !seen || !hands.TryGetComponent(out PlayerWalker walker) || walker.Limp) { EndMove(); return; }
+            frame = Carrier != null ? Carrier.transform : Car != null ? Car.transform : null;
+            fromMiddle = ToFrame(shownMiddle);
+            fromTurn = frame != null ? Quaternion.Inverse(frame.rotation) * shownTurn : shownTurn;
+            person = ToFrame(hands.transform.position);
+            drift = frame == null ? walker.GroundMoves : Vector3.zero;
+            Leaving = Carrier == null ? before : null;
+            moveTime = 0f;
+        }
+
+        Vector3 ToFrame(Vector3 world) => frame != null ? frame.InverseTransformPoint(world) : world;
+
+        void ShowMove()
+        {
+            Vector3 middle = transform.TransformPoint(Box.center);
+            Quaternion turn = transform.rotation;
+            if (Moving)
+            {
+                moveTime += Time.deltaTime;
+                Vector3 carried = drift * moveTime, to = ToFrame(middle) - carried;
+                float share = Moved;
+                HandOver.Between(fromMiddle.x - person.x, fromMiddle.y - person.y, fromMiddle.z - person.z, to.x - person.x, to.y - person.y, to.z - person.z, share, out float x, out float y, out float z);
+                Vector3 at = person + new Vector3(x, y, z) + carried;
+                Vector3 shown = frame != null ? frame.TransformPoint(at) : at;
+                Quaternion shownWay = Quaternion.Slerp(frame != null ? frame.rotation * fromTurn : fromTurn, turn, share);
+                if (Moving && (shown - middle).sqrMagnitude < HandOver.Farthest * HandOver.Farthest && !InTheirFace(shown, shownWay))
+                {
+                    middle = shown;
+                    turn = shownWay;
+                    Quaternion off = Quaternion.Inverse(transform.rotation) * turn;
+                    Vector3 to0 = transform.InverseTransformPoint(middle);
+                    foreach (var look in looks)
+                        if (look.part != null) look.part.SetLocalPositionAndRotation(to0 + off * (look.at - Box.center), off * look.turn);
+                }
+                else EndMove();
+            }
+            shownMiddle = middle;
+            shownTurn = turn;
+            shownFrame = Time.frameCount;
+        }
+
+        /// <summary>The player on this machine looks through their own eyes, and it would go through them.</summary>
+        bool InTheirFace(Vector3 middle, Quaternion turn)
+        {
+            var hands = Carrier != null ? Carrier : Leaving;
+            if (hands == null || !hands.TryGetComponent(out PlayerWalker walker) || !walker.SeesFromInside(out Vector3 eyes)) return false;
+            Vector3 p = Quaternion.Inverse(turn) * (eyes - middle), half = Box.size * 0.5f + Vector3.one * 0.1f;
+            return Mathf.Abs(p.x) < half.x && Mathf.Abs(p.y) < half.y && Mathf.Abs(p.z) < half.z;
+        }
+
+        /// <summary>Its look is back on the item itself.</summary>
+        void EndMove()
+        {
+            Leaving = null;
+            moveTime = HandOver.Seconds;
+            foreach (var look in looks)
+                if (look.part != null) look.part.SetLocalPositionAndRotation(look.at, look.turn);
         }
 
         void Follow()

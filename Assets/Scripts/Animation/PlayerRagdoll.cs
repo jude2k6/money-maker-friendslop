@@ -29,6 +29,8 @@ namespace Downhill.Animation
         readonly List<Rigidbody> bodies = new List<Rigidbody>();
         readonly List<Collider> colliders = new List<Collider>();
 
+        Transform[] rest; // every body but the hips
+
         public bool Limp { get; private set; }
         /// <summary>The body to follow with a camera while limp.</summary>
         public Rigidbody Hips => bodies.Count > 0 ? bodies[0] : null;
@@ -55,6 +57,8 @@ namespace Downhill.Animation
         {
             if (!Limp) return;
             Limp = false;
+            var animator = GetComponent<PlayerAnimator>();
+            animator.GetUpFrom(Hips.transform, rest);
             Vector3 at = Hips.position;
             Vector3 facing = Vector3.ProjectOnPlane(Hips.rotation * Vector3.up, Vector3.up);
             foreach (var b in bodies)
@@ -66,7 +70,7 @@ namespace Downhill.Animation
             if (Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)) at = hit.point;
             if (facing.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(facing);
             transform.position = at;
-            GetComponent<PlayerAnimator>().enabled = true; // puts every part back on its joint
+            animator.enabled = true; // moves every part back to its joint
         }
 
         void Build()
@@ -120,6 +124,7 @@ namespace Downhill.Animation
                     joint.connectedBody = parts[bone.parent];
                 }
             }
+            rest = bodies.GetRange(1, bodies.Count - 1).ConvertAll(b => b.transform).ToArray();
             // It is too stubby for its parts to keep out of each other.
             for (int i = 0; i < colliders.Count; i++)
                 for (int j = i + 1; j < colliders.Count; j++) Physics.IgnoreCollision(colliders[i], colliders[j]);

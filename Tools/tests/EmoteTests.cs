@@ -16,8 +16,8 @@ static class EmoteTests
     }
 
     // The player model's joint limits, in PlayerJoint order (Tools/blender/characters.py). The hips slide is scaled with the model.
-    static readonly float[] Low = { -.6f, -100, -40, -50, -35, -25, -80, -50, -30, 0, -190, -45, -145, -70, -190, -45, -145, -70, -125, -15, 0, -50, -125, -15, 0, -50 };
-    static readonly float[] High = { .36f, 100, 40, 50, 60, 25, 80, 45, 30, 28, 70, 160, 0, 70, 70, 160, 0, 70, 65, 60, 140, 50, 65, 60, 140, 50 };
+    static readonly float[] Low = Array.ConvertAll(PlayerBody.Limits, l => l.low);
+    static readonly float[] High = Array.ConvertAll(PlayerBody.Limits, l => l.high);
 
     static void Run(EmoteState s, float seconds, EmoteBlock block = EmoteBlock.None)
     {

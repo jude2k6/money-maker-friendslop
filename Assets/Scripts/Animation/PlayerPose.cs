@@ -15,6 +15,7 @@ namespace Downhill.Animation
         ArmRPitch, ArmROut, ForearmR, HandR,
         LegLPitch, LegLOut, ShinL, FootL,
         LegRPitch, LegROut, ShinR, FootR,
+        HipsTurn, // the whole lower body under the chest. Only on foot, and not a joint of the model's
         Count,
     }
 
@@ -36,6 +37,8 @@ namespace Downhill.Animation
         }
 
         public void Clear() => Array.Clear(values, 0, values.Length);
+
+        public void CopyFrom(PlayerPose other) => Array.Copy(other.values, values, values.Length);
 
         public void MoveTowards(PlayerPose target, float blend)
         {
@@ -78,13 +81,16 @@ namespace Downhill.Animation
         public static float Duty(float speed) => Mix(0.6f, 0.38f, Running(speed));
 
         /// <summary>Walk cycles a second at a speed in m/s, so the feet don't slide.</summary>
-        public static float StepRate(float speed) => speed < 0.05f ? 0f : speed * Duty(speed) / (2f * Leg * Sin(Swing(speed) / Deg));
+        /// <param name="stride">Share of the usual length of a step. Shorter ones have to be quicker.</param>
+        public static float StepRate(float speed, float stride = 1f) => speed < 0.05f ? 0f : speed * Duty(speed) / (2f * Leg * Sin(Swing(speed) * stride / Deg));
 
         /// <summary>One moment of a walk or run. Phase is 0 to 1, and the left foot lands at 0.</summary>
-        public void Walk(float phase, float speed)
+        /// <param name="aside">Which way the feet go, in degrees to the right of the way the hips point.</param>
+        public void Walk(float phase, float speed, float stride = 1f, float aside = 0f)
         {
             Clear();
-            float run = Running(speed), swing = Swing(speed), duty = Duty(speed);
+            float run = Running(speed), swing = Swing(speed) * stride, duty = Duty(speed);
+            float ahead = Cos(aside / Deg), across = Sin(aside / Deg);
             float drop = -10f;
             for (int side = 0; side < 2; side++)
             {
@@ -104,8 +110,11 @@ namespace Downhill.Animation
                     knee = 4f + Sin(u * (float)Math.PI) * Mix(48f, 100f, run);
                     toe = 25f * (1f - Smooth(u * 2f));
                 }
-                drop = Math.Max(drop, Drop(hip, knee)); // the lowest foot is on the ground
-                LegTo(side == 0, hip, 2f, knee, Clamp(toe - hip - knee, -45f, 45f));
+                // Sideways the legs can't cross far, so those steps are shorter.
+                float sway = Clamp(hip * across, -MostSway, MostSway), outward = 2f + 9f * Math.Abs(across) + (side == 0 ? sway : -sway);
+                hip *= ahead;
+                drop = Math.Max(drop, Drop(hip, knee, outward)); // the lowest foot is on the ground
+                LegTo(side == 0, hip, outward, knee, Clamp(toe - hip - knee, -45f, 45f));
                 // Arms go with the other leg.
                 Arm(side == 0, -hip * Mix(0.8f, 1.2f, run) - 6f * run, 8f + 6f * run, Mix(-18f, -85f, run));
             }
@@ -125,17 +134,14 @@ namespace Downhill.Animation
             this[PlayerJoint.HeadPitch] = -this[PlayerJoint.ChestPitch] * 0.8f + Sin(phase * 2f * Tau) * 2f;
         }
 
-        /// <summary>How far the hips sink for a planted leg at these angles to touch the ground.</summary>
-        static float Drop(float hip, float knee) => Thigh * Cos(hip / Deg) + Shin * Cos((hip + knee) / Deg) - Leg;
+        const float MostSway = 20f;
 
-        /// <summary>Arms round something big, leaning back against it. Goes on top of Stand or Walk.</summary>
-        public void Carry()
+        /// <summary>How far the hips sink for a planted leg at these angles to touch the ground.</summary>
+        static float Drop(float hip, float knee, float outward = 0f)
         {
-            this[PlayerJoint.ChestPitch] = -9f;
-            this[PlayerJoint.ChestTurn] *= 0.3f;
-            this[PlayerJoint.HeadPitch] += 6f;
-            Arm(true, -52f, 4f, -42f, 10f);
-            Arm(false, -52f, 4f, -42f, 10f);
+            // The outward turn is inside the forward one, so it shortens the thigh and the part of the shin in line with it.
+            float along = (Thigh + Shin * Cos(knee / Deg)) * Cos(outward / Deg), behind = Shin * Sin(knee / Deg);
+            return along * Cos(hip / Deg) - behind * Sin(hip / Deg) - Leg;
         }
 
         /// <summary>In the air and not happy about it.</summary>

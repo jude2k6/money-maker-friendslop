@@ -94,14 +94,15 @@ namespace Downhill.OnFoot
             Car = car;
         }
 
-        Vector3 Hands => walker.Riding ? transform.position + transform.up * 0.9f + transform.forward * 0.5f : transform.position + Vector3.up + transform.forward * 0.35f;
+        /// <summary>Where the rope ends, in their hands.</summary>
+        public Vector3 HeldAt => walker.Riding ? transform.position + transform.up * 0.9f + transform.forward * 0.5f : transform.position + Vector3.up + transform.forward * 0.35f;
 
         void FixedUpdate()
         {
             if (!walker.Simulate || joint == null && Car == null) return;
             // A joint whose car is gone would pin them to a point in the world.
             if (joint == null || joint.connectedBody == null || walker.Limp || !CanTow(Car)
-                || Vector3.Distance(Hands, Car.rearHitch.position) > limit + Slips) LetGo();
+                || Vector3.Distance(HeldAt, Car.rearHitch.position) > limit + Slips) LetGo();
         }
 
         void LateUpdate()
@@ -111,7 +112,7 @@ namespace Downhill.OnFoot
             if (line == null) return;
             line.enabled = on;
             if (!on) return;
-            line.SetPosition(0, Hands);
+            line.SetPosition(0, HeldAt);
             line.SetPosition(1, Car.rearHitch.position);
         }
     }
