@@ -28,9 +28,12 @@ namespace Downhill.OnFoot
         FollowCamera chase;
         Action<WalkInputState> send;
         Action<Emote> perform;
+        Action<HandsAsk> ask;
+        readonly ThrowCharge charge = new ThrowCharge();
         readonly EmoteWheel wheel = new EmoteWheel();
         Transform view;
-        float yaw, pitch = 14f, lastLook = -10f;
+        const float LevelPitch = 14f, PromptAt = 0.78f;
+        float yaw, pitch = LevelPitch, lastLook = -10f;
         readonly SprintLatch sprint = new SprintLatch();
         bool lookingBack;
         float lastHeight;
@@ -53,11 +56,13 @@ namespace Downhill.OnFoot
 
         /// <param name="send">Where the input goes: straight to the walker, or to the host.</param>
         /// <param name="perform">The same for an emote. Null for straight to the walker.</param>
-        public void Begin(Action<WalkInputState> send, Action<Emote> perform = null)
+        /// <param name="ask">And for throwing, dropping and turning what they carry.</param>
+        public void Begin(Action<WalkInputState> send, Action<Emote> perform = null, Action<HandsAsk> ask = null)
         {
             walker = GetComponent<PlayerWalker>();
             this.send = send;
             this.perform = perform ?? walker.RequestEmote;
+            this.ask = ask ?? walker.Hands.Ask;
             chase = FollowCamera.Current;
             if (chase != null)
             {
@@ -117,7 +122,9 @@ namespace Downhill.OnFoot
                 DriverControls.MenuOpen || walker.Limp || walker.Riding || falling, Time.deltaTime);
 
             var state = new WalkInputState { sprint = sprinting, jumpPressed = s.jumpPressed, usePressed = s.usePressed };
-            if (inside && !walker.Riding) state.facing = WalkMath.PackFacing(yaw);
+            Throwing();
+            // They turn to face where they are going to throw.
+            if ((inside || charge.Winding) && !walker.Riding) state.facing = WalkMath.PackFacing(yaw);
             // A passenger leans to the car's left and right, whichever way they look.
             WalkMath.Heading(seat != null ? carYaw : yaw, s.right, s.forward, out state.moveX, out state.moveZ);
             send(state);
@@ -138,11 +145,54 @@ namespace Downhill.OnFoot
             return same ? Mathf.DeltaAngle(last, carYaw) : 0f;
         }
 
-        /// <summary>The emote wheel. While it is open the mouse and right stick point at it instead of looking round.</summary>
+        /// <summary>Hold the button and let go to throw, or tap it to drop. The host decides. This is for showing it, and for telling the host.</summary>
+        void Throwing()
+        {
+            var hands = walker.Hands;
+            var button = DriverControls.Throw;
+            bool can = hands.CanThrow && !DriverControls.MenuOpen;
+            if (button.pressed && can)
+            {
+                charge.Begin(hands.Held);
+                ask(new HandsAsk { what = HandsDo.WindUp });
+            }
+            if (!charge.Active) return;
+            charge.Tick(Time.deltaTime, hands.Held, can && !button.cancelled && (button.held || button.released));
+            if (!charge.Active) ask(new HandsAsk { what = HandsDo.Cancel });
+            else if (button.released)
+            {
+                // From behind them, the camera usually looks a little down.
+                float up = (inside ? 0f : LevelPitch) - pitch;
+                ask(new HandsAsk { what = HandsDo.LetGo, held = ThrowMath.PackCharge(charge.Seconds), aim = ThrowMath.PackAim(up) });
+                charge.Cancel();
+            }
+        }
+
+        /// <summary>A small bar that fills up. The heavier the item the shorter it is, as it won't go as far.</summary>
+        void DrawCharge(float scale)
+        {
+            float width = Mathf.Lerp(60f, 200f, ThrowMath.TopSpeed(walker.Hands.HeldKg) / ThrowMath.TopSpeed(25f)) * scale, height = 12f * scale, edge = Mathf.Max(1f, 2f * scale);
+            var bar = new Rect((Screen.width - width) * 0.5f, Screen.height * PromptAt - height * 0.5f, width, height);
+            float share = ThrowMath.Share(charge.Seconds);
+            var was = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.6f);
+            GUI.DrawTexture(new Rect(bar.x - edge, bar.y - edge, bar.width + 2f * edge, bar.height + 2f * edge), Texture2D.whiteTexture);
+            GUI.color = share < 1f ? Color.white : MenuStyle.Focus;
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * share, bar.height), Texture2D.whiteTexture);
+            GUI.color = was;
+        }
+
+        /// <summary>The emote wheel. With full arms its button turns what they carry instead. While it is open the mouse and right stick point at it instead of looking round.</summary>
         void Emoting(ref OnFootControls s)
         {
             // A menu takes the controls away, which isn't letting go of the button.
             if (walker.Limp || DriverControls.MenuOpen) { wheel.Close(); return; }
+            if (walker.Hands.Held != null)
+            {
+                wheel.Close();
+                if (s.emotePressed && walker.Hands.CanThrow) ask(new HandsAsk { what = HandsDo.Turn });
+                return;
+            }
             if (s.emotePressed) wheel.Open();
             if (!wheel.IsOpen) return;
             wheel.Point(s.lookX, s.lookY, s.stickX, s.stickY);
@@ -175,7 +225,7 @@ namespace Downhill.OnFoot
             FirstPerson.Show(lens, on ? walker.model : null);
             if (on != inside || walker.Mount != wasOn)
             {
-                if (on != inside) (pitch, focus) = (on ? 0f : 14f, walker.Focus);
+                if (on != inside) (pitch, focus) = (on ? 0f : LevelPitch, walker.Focus);
                 seated.Reset();
                 steady.Reset();
                 overLoad = 0f;
@@ -231,13 +281,20 @@ namespace Downhill.OnFoot
             return room;
         }
 
+        /// <summary>Nothing for a control that they have left without a button.</summary>
+        static string Also(string button, string what) => button == "" || button == "(none)" ? "" : $"   {button}: {what}";
+
         void OnGUI()
         {
             if (view != null && wheel.IsOpen) DrawWheel(MenuStyle.PromptScale);
-            bool isHint = false;
-            string prompt = view != null && !SpectateCamera.Watching ? walker.Hands.Prompt(out isHint) : null;
+            if (view == null || SpectateCamera.Watching) return;
+            if (charge.Winding) { DrawCharge(MenuStyle.PromptScale); return; }
+            if (walker.Hands.NoRoom) { MenuStyle.Prompt("No room here", PromptAt); return; }
+            string prompt = walker.Hands.Prompt(out bool isHint);
             if (prompt == null) return;
-            MenuStyle.Prompt(isHint ? prompt : $"{DriverControls.UseHelp()}: {prompt}", 0.78f);
+            if (!isHint) prompt = $"{DriverControls.UseHelp()}: {prompt}";
+            if (walker.Hands.CanThrow) prompt += Also(DriverControls.ThrowHelp(), "drop, or hold to throw") + Also(DriverControls.EmoteHelp(), "turn it");
+            MenuStyle.Prompt(prompt, PromptAt);
         }
     }
 }

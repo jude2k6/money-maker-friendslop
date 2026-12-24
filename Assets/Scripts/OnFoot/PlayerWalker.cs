@@ -298,6 +298,7 @@ namespace Downhill.OnFoot
         void OnCollisionEnter(Collision collision)
         {
             if (!Simulate || Limp || collision.contactCount == 0) return;
+            if (Hands.JustThrew(collision.rigidbody)) return;
             float change = collision.impulse.magnitude / Body.mass;
             if (change > 1.5f) Emotes.Stop();
             // Before they can be knocked over, because dropped cargo is safe for a moment.
@@ -479,8 +480,8 @@ namespace Downhill.OnFoot
             Vector3 hold = saddle.TransformPoint(Mount.HoldPoint);
             if (Hands.Held != null)
             {
-                reach = Mathf.Min(0.3f, Hands.Held.Box.size.x * 0.5f);
-                hold = transform.TransformPoint(Hands.HoldPoint(Hands.Held) + new Vector3(0f, Hands.Held.Box.size.y * 0.4f, -Hands.Held.Box.size.z * 0.3f));
+                reach = Mathf.Min(0.3f, Hands.Held.HeldSize.x * 0.5f);
+                hold = transform.TransformPoint(Hands.HoldPoint(Hands.Held) + new Vector3(0f, Hands.Held.Box.size.y * 0.4f, -Hands.Held.HeldSize.z * 0.3f));
             }
             model.leftHand = hold - saddle.right * reach;
             model.rightHand = hold + saddle.right * reach;
@@ -557,14 +558,14 @@ namespace Downhill.OnFoot
             if (inHands != null)
             {
                 bool leaving = Hands.Held == null;
-                Vector3 size = inHands.Box.size;
+                Vector3 size = inHands.HeldSize;
                 // Measured the way they face, even while the item still turns: hands never have to change sides.
                 var palm = PlayerPose.Grip(size.x, size.y, size.z, CarryMath.HoldHeight(size.y));
                 Vector3 middle = inHands.ShownMiddle;
                 Vector3 to = new Vector3(palm.X, palm.Y - size.y * 0.5f, palm.Z);
                 model.leftHand = middle + transform.rotation * new Vector3(-to.x, to.y, to.z);
                 model.rightHand = middle + transform.rotation * to;
-                model.reaching = inHands.Moving;
+                model.reaching = inHands.Moving && !inHands.Turning;
                 model.grip = leaving ? HandOver.LettingGo(inHands.Moved) : 1f;
                 return;
             }

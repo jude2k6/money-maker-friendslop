@@ -21,9 +21,15 @@ namespace Downhill.Animation
         static float Heavy(float kg) => kg > 0f ? Math.Min(1f, kg / 250f) : 0f;
 
         /// <summary>One moment of a move, from 0 to 1 of the way through it. Goes on top of Stand or Walk.</summary>
-        public void Perform(PlayerMove move, float through)
+        /// <param name="kg">What they hold, or have just let go of.</param>
+        public void Perform(PlayerMove move, float through, float kg = 0f)
         {
-            if (move == PlayerMove.GetUp) GetUp(through);
+            switch (move)
+            {
+                case PlayerMove.GetUp: GetUp(through); break;
+                case PlayerMove.WindUp: WindUp(through, kg); break;
+                case PlayerMove.Throw: Throw(through, kg); break;
+            }
         }
 
         // ---------- In the air ----------
@@ -167,6 +173,36 @@ namespace Downhill.Animation
         }
         /// <summary>How far down the hips are at a moment of getting up, metres. For Sink.</summary>
         public static float GetUpDepth(float through) => 0.28f * (1f - Smooth((through - 0.35f) / 0.65f));
+
+        // ---------- Throwing ----------
+
+        /// <summary>Leaning back to throw. The hands stay on the item, so only the body moves. Further with something light.</summary>
+        void WindUp(float through, float kg)
+        {
+            float back = Smooth(through) * (9f - 5f * Heavy(kg));
+            Lean(-back);
+            this[PlayerJoint.ChestPitch] -= back * 0.4f;
+        }
+        /// <summary>How far down the hips are, metres. For Sink. Something heavy has to come from the legs.</summary>
+        public static float WindUpDepth(float through, float kg) => Smooth(through) * (0.03f + 0.09f * Heavy(kg));
+
+        /// <summary>Arms flung out after it, and back to where they were. With something heavy it is a shove, and it takes the body along.</summary>
+        void Throw(float through, float kg)
+        {
+            const float outUntil = 0.35f;
+            float share = 1f - Smooth((through - outUntil) / (1f - outUntil)), heavy = Heavy(kg);
+            Lean(Mix(7f, 13f, heavy) * share);
+            this[PlayerJoint.ChestPitch] += Mix(12f, 22f, heavy) * share;
+            this[PlayerJoint.HeadPitch] -= Mix(8f, 14f, heavy) * share;
+            for (int side = 0; side < 2; side++)
+            {
+                int arm = PlayerBody.First(true, side == 0);
+                values[arm] += (Mix(-108f, -84f, heavy) - values[arm]) * share;
+                values[arm + 1] += (9f - values[arm + 1]) * share;
+                values[arm + 2] += (-9f - values[arm + 2]) * share;
+                values[arm + 3] += (0f - values[arm + 3]) * share;
+            }
+        }
 
         // ---------- Carrying ----------
 

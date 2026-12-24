@@ -77,7 +77,10 @@ namespace Downhill.Cargo
         public string NameOf(int slot) => Build.Loaner is LoanerBody body ? CargoPlaces.OnLoaner(slot, body).name : slots[slot].name;
 
         /// <summary>Finds somewhere to put an item: the boot first for someone standing behind the car, and otherwise the roof.</summary>
-        public bool FindRoom(WorldCargo cargo, Vector3 from, out int slot)
+        public bool FindRoom(WorldCargo cargo, Vector3 from, out int slot) => FindRoom(cargo, from, cargo.Turn, out slot);
+
+        /// <param name="turn">How many quarters it is turned.</param>
+        public bool FindRoom(WorldCargo cargo, Vector3 from, int turn, out int slot)
         {
             slot = 0;
             if (IsFull) return false;
@@ -86,7 +89,7 @@ namespace Downhill.Cargo
             {
                 slot = back ? i : (i + 1) % slots.Length; // the boot last
                 if (riderUp && !slots[slot].frontEdge) continue;
-                if (stowed[slot] == null && CargoPlaces.IsOpen(slot, Build) && Fits(slot, cargo)) return true;
+                if (stowed[slot] == null && CargoPlaces.IsOpen(slot, Build) && Fits(slot, cargo.SizeAt(turn))) return true;
             }
             slot = 0;
             return false;
@@ -115,13 +118,14 @@ namespace Downhill.Cargo
         }
 
         /// <summary>Whether an item clears its neighbours. A piano on one side of the roof takes up both.</summary>
-        bool Fits(int slot, WorldCargo cargo)
+        bool Fits(int slot, Vector3 size)
         {
-            Vector3 at = StowPoint(slot, cargo), size = cargo.Box.size;
+            if (!CargoPlaces.TakesDepth(size.z, slots[slot].frontEdge)) return false;
+            Vector3 at = StowPoint(slot, size);
             for (int i = 0; i < stowed.Length; i++)
             {
                 if (stowed[i] == null) continue;
-                Vector3 apart = StowPoint(i, stowed[i]) - at, room = (stowed[i].Box.size + size) * 0.5f;
+                Vector3 apart = StowPoint(i, stowed[i]) - at, room = (stowed[i].HeldSize + size) * 0.5f;
                 const float slack = 0.05f; // a bit of a squeeze is fine
                 if (Mathf.Abs(apart.x) < room.x - slack && Mathf.Abs(apart.z) < room.z - slack) return false;
             }
@@ -152,15 +156,17 @@ namespace Downhill.Cargo
         }
 
         /// <summary>Where the bottom of an item goes, in the car's space.</summary>
-        public Vector3 StowPoint(int slot, WorldCargo cargo)
+        public Vector3 StowPoint(int slot, WorldCargo cargo) => StowPoint(slot, cargo != null ? cargo.HeldSize : Vector3.zero);
+
+        Vector3 StowPoint(int slot, Vector3 size)
         {
             if (Build.Loaner is LoanerBody body)
             {
                 var place = CargoPlaces.OnLoaner(slot, body);
-                return new Vector3(0f, place.y, place.frontEdge ? place.z - cargo.Box.size.z * 0.5f : place.z);
+                return new Vector3(0f, place.y, place.frontEdge ? place.z - size.z * 0.5f : place.z);
             }
             Vector3 p = slots[slot].position + Vector3.up * ModHeight(slots[slot].frontEdge);
-            if (slots[slot].frontEdge) p.z = Body.Map(p.z) - cargo.Box.size.z * 0.5f;
+            if (slots[slot].frontEdge) p.z = Body.Map(p.z) - size.z * 0.5f;
             else (p.x, p.z) = CargoPlaces.OnRoof(slot, Build, Body);
             return p;
         }
@@ -218,7 +224,7 @@ namespace Downhill.Cargo
                     Vector3 middle = transform.TransformPoint(StowPoint(i, cargo) + Vector3.up * cargo.Box.size.y * 0.5f);
                     if (!tree.AreAt(middle.y)) continue;
                     Vector3 across = Vector3.Cross(Vector3.up, velocityBefore).normalized, to = tree.transform.position - middle;
-                    float halfWidth = (Mathf.Abs(Vector3.Dot(across, transform.right)) * cargo.Box.size.x + Mathf.Abs(Vector3.Dot(across, transform.forward)) * cargo.Box.size.z) * 0.5f;
+                    float halfWidth = (Mathf.Abs(Vector3.Dot(across, transform.right)) * cargo.HeldSize.x + Mathf.Abs(Vector3.Dot(across, transform.forward)) * cargo.HeldSize.z) * 0.5f;
                     if (!CargoSnag.Passes(to.x, to.z, velocityBefore.x, velocityBefore.z, Time.fixedDeltaTime, halfWidth, out float gap)) continue;
                     float bite = CargoSnag.Bite(speed, gap, tree.reach);
                     if (bite <= 0f) continue;

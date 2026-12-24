@@ -64,11 +64,11 @@ namespace Downhill.Controls
             new DriveActionDef("Use", "Get out / in", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Sprint", "Sprint on foot", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Menu", "Garage, cargo board and crew", required: false, InputActionType.Button, "Button"),
-            new DriveActionDef("Emote", "Emote on foot (hold and point)", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Emote", "Emote (hold) / turn cargo, on foot", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Horn", "Horn", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("View", "First / third person", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("LookBack", "Look back (hold)", required: false, InputActionType.Button, "Button"),
-            new DriveActionDef("Throw", "Throw / drop (coming later)", required: false, InputActionType.Button, "Button"),
+            new DriveActionDef("Throw", "Throw (hold) / drop (tap)", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Ping", "Ping (coming later)", required: false, InputActionType.Button, "Button"),
         };
 

@@ -18,6 +18,10 @@ namespace Downhill.Cargo
         /// <summary>Middle of the roof, and its back edge, on the car as modelled.</summary>
         const float RoofMiddle = -0.38f, RoofBack = -1.22f;
 
+        /// <summary>Whether an item this deep can go there. They all can as they are, but not always once turned sideways.</summary>
+        /// <param name="frontEdge">It may hang off the back.</param>
+        public static bool TakesDepth(float depth, bool frontEdge) => frontEdge || depth <= RowDepth + 0.05f; // a crate is a hair deeper
+
         static int ExtraRows(CarBuild build) => (build.Wheelbase == Wheelbase.Long ? 1 : 0) + (build.Has(ModKind.CargoRack) ? 1 : 0);
 
         public static bool IsOpen(int place, CarBuild build) => build.Loaner is LoanerBody body ? place <= Roof && OnLoaner(place, body).name != null : place <= Roof || place <= Roof + ExtraRows(build) * RowSize;

@@ -90,9 +90,10 @@ static class WalkerPoseTests
             while (height > ground);
         }
 
-        public void Carry(CargoType type)
+        public void Carry(CargoType type, bool sideways = false)
         {
             var size = Size(type);
+            if (sideways) size = new Vector3(size.Z, size.Y, size.X);
             state.carrying = true;
             state.kg = type.weightKg;
             state.grip = 1f;
@@ -381,10 +382,10 @@ static class WalkerPoseTests
     static void Hands()
     {
         Console.WriteLine("Hands on what they carry");
-        foreach (var type in Carried)
+        foreach (var (type, sideways) in Carried.SelectMany(t => new[] { (t, false), (t, true) }))
         {
             var a = new Actor();
-            a.Carry(type);
+            a.Carry(type, sideways);
             a.Go(.3f);
             float worst = 0f; string when = "", now = "standing";
             a.each = x => { if (x.Miss > worst) (worst, when) = (x.Miss, now); };
@@ -399,8 +400,11 @@ static class WalkerPoseTests
             now = "falling a long way"; a.ground = a.height - 6f; a.Jump(0f); a.Go(.6f);
             now = "stumbling"; a.state.stumbling = true; a.Go(.5f); a.state.stumbling = false;
             now = "on ice"; a.ice = true; a.Go(1f, forward: speed); a.ice = false;
-            Check(worst < .02f, $"{type.id}, {type.weightKg} kg: never more than {worst * 1000:0} mm off ({when}), leaning back {-back:0} degrees");
+            now = "about to throw"; a.poser.Play(PlayerMove.WindUp, type.weightKg); a.Go(.6f); a.Go(.6f, forward: speed); a.poser.Play(PlayerMove.None);
+            Check(worst < .02f, $"{type.id}{(sideways ? " sideways" : "")}, {type.weightKg} kg: never more than {worst * 1000:0} mm off ({when}), leaning back {-back:0} degrees");
         }
+        Check(Carried.All(t => CargoPlaces.TakesDepth(Size(t).Z, false)), "and all of it goes on a car's roof as it is");
+        Check(CargoPlaces.TakesDepth(Size(CargoCatalogue.Get("crate")).X, false) && !CargoPlaces.TakesDepth(Size(CargoCatalogue.Get("piano")).X, false), "a crate sideways too, but not a piano");
         float inside = 0f; string whose = "";
         foreach (var type in Carried)
         {
@@ -421,6 +425,28 @@ static class WalkerPoseTests
         Check(Lean(light) > -3f && (low + high) / 2f < -11f && (low + high) / 2f > -13f, $"china hardly makes them lean, and a piano does ({(low + high) / 2f:0.0} degrees)");
         Check(high - low > .5f && high - low < 4f, $"and shake ({high - low:0.0} degrees)");
         Check(PlayerPose.Stride(250f) < .7f && PlayerPose.Stride(0f) == 1f && PlayerPose.StepRate(1.4f, .65f) > PlayerPose.StepRate(1.4f), "with shorter, quicker steps");
+
+        Console.WriteLine("Throwing");
+        foreach (var type in new[] { CargoCatalogue.Get("china"), CargoCatalogue.Get("piano") })
+        {
+            var a = new Actor();
+            a.Carry(type);
+            a.Go(1f);
+            float straight = Lean(a);
+            a.poser.Play(PlayerMove.WindUp, type.weightKg);
+            a.Go(1.5f);
+            float back = straight - Lean(a), feet = a.LowestFoot;
+            Check(back > 2f && a.poser.Move == PlayerMove.WindUp && Math.Abs(feet) < .03f, $"{type.id}: they lean back {back:0} degrees and stay like that until they let go, feet on the ground");
+            a.state.carrying = false; a.state.kg = a.state.grip = 0f;
+            a.poser.Play(PlayerMove.Throw, type.weightKg);
+            float reach = 0f, bend = 0f;
+            a.each = x => { reach = Math.Max(reach, PlayerBody.End(x.poser.Shown, true, true).Z); bend = Math.Max(bend, Lean(x)); };
+            a.Go(.5f);
+            a.each = null;
+            a.Go(1f);
+            float after = Lean(a);
+            Check(reach > .5f && bend > 10f && Math.Abs(after) < 6f && a.poser.Move == PlayerMove.None, $"then the arms go out {reach * 100:0} cm, the body follows {bend:0} degrees, and they stand up again");
+        }
 
         Console.WriteLine("Picking up and putting down");
         foreach (var type in Carried)
@@ -481,6 +507,7 @@ static class WalkerPoseTests
             float speed = (float)random.NextDouble() * 7f, way = (float)(random.NextDouble() * 2 * Math.PI), length = .1f + (float)random.NextDouble() * .6f;
             a.ice = random.Next(5) == 0; a.steep = random.Next(9) == 0; a.state.stumbling = random.Next(5) == 0;
             if (random.Next(12) == 0 && !a.state.carrying) a.poser.Play(PlayerMove.GetUp);
+            if (random.Next(6) == 0) a.poser.Play(a.state.carrying ? random.Next(2) == 0 ? PlayerMove.None : PlayerMove.WindUp : PlayerMove.Throw, a.state.carrying ? a.state.kg : (float)random.NextDouble() * 250f);
             switch (random.Next(5))
             {
                 case 0: a.Jump(1.8f + (float)random.NextDouble() * 4f, speed); break;

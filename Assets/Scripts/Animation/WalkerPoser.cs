@@ -40,11 +40,11 @@ namespace Downhill.Animation
         public PlayerPose Shown { get; } = new PlayerPose();
         public PlayerMove Move { get; private set; }
 
-        float moveTime, grip, stoop, stumble, sprint, stepping;
+        float moveTime, moveKg, grip, stoop, stumble, sprint, stepping;
         bool fresh = true;
 
         /// <summary>How long a move takes, seconds.</summary>
-        public static float Seconds(PlayerMove move) => move == PlayerMove.GetUp ? 0.6f : 0f;
+        public static float Seconds(PlayerMove move) => move == PlayerMove.GetUp ? 0.6f : move == PlayerMove.Throw ? 0.5f : move == PlayerMove.WindUp ? 0.35f : 0f;
         /// <summary>How far through the move they are, 0 to 1.</summary>
         public float Through => Seconds(Move) <= 0f ? 1f : Math.Min(1f, moveTime / Seconds(Move));
 
@@ -68,9 +68,11 @@ namespace Downhill.Animation
             fresh = false;
         }
 
-        public void Play(PlayerMove move)
+        /// <param name="kg">For a throw, what they hold or have just let go of.</param>
+        public void Play(PlayerMove move, float kg = 0f)
         {
             Move = move;
+            moveKg = kg;
             moveTime = 0f;
         }
 
@@ -91,7 +93,8 @@ namespace Downhill.Animation
 
             // The rest follows something exactly, so it isn't smoothed again.
             Shown.CopyFrom(pose);
-            Shown.Sink(Math.Min(0.3f, m.Dip + (Move == PlayerMove.GetUp ? PlayerPose.GetUpDepth(Through) : 0f) + 0.03f * Math.Min(1f, s.carrying ? s.kg / 250f : 0f)));
+            float low = Move == PlayerMove.GetUp ? PlayerPose.GetUpDepth(Through) : Move == PlayerMove.WindUp && !m.Airborne ? PlayerPose.WindUpDepth(Through, moveKg) : 0f;
+            Shown.Sink(Math.Min(0.3f, m.Dip + low + 0.03f * Math.Min(1f, s.carrying ? s.kg / 250f : 0f)));
             Hands(dt, s);
             HurryArms(dt);
             Shown.Limit();
@@ -135,7 +138,7 @@ namespace Downhill.Animation
             // They can already walk off after a fall, and then there's no time to be graceful.
             moveTime += dt * (Move == PlayerMove.GetUp && (m.Airborne || m.Pace > 1f) ? 2.5f : 1f);
             if (moveTime >= Seconds(Move) && !Holds(Move)) Move = PlayerMove.None;
-            else if (!handsFull) target.Perform(Move, Through);
+            else if (!handsFull || Move == PlayerMove.WindUp) target.Perform(Move, Through, moveKg);
         }
 
         void Hands(float dt, in WalkerState s)

@@ -15,24 +15,27 @@ namespace Downhill.Networking
     [RequireComponent(typeof(WorldCargo))]
     public class NetworkCargo : NetworkBehaviour
     {
-        const byte Loose = 0, InHands = 1, FirstSlot = 2;
+        const byte Loose = 0, InHands = 1, FirstSlot = 2, LetFall = byte.MaxValue;
 
         /// <summary>Who holds it and where, sent together so they can't disagree.</summary>
         public struct HoldSync : INetworkSerializable, IEquatable<HoldSync>
         {
-            /// <summary>Loose, InHands, or FirstSlot and up for a place on a car.</summary>
+            /// <summary>Loose, LetFall if it is loose because it was thrown, dropped or knocked away, InHands, or FirstSlot and up for a place on a car.</summary>
             public byte place;
+            /// <summary>How many quarters it is turned in their arms or on the car.</summary>
+            public byte turn;
             public NetworkObjectReference holder;
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
             {
                 s.SerializeValue(ref place);
+                s.SerializeValue(ref turn);
                 holder.NetworkSerialize(s);
             }
 
-            public bool Equals(HoldSync o) => place == o.place && holder.Equals(o.holder);
+            public bool Equals(HoldSync o) => place == o.place && turn == o.turn && holder.Equals(o.holder);
             public override bool Equals(object obj) => obj is HoldSync o && Equals(o);
-            public override int GetHashCode() => HashCode.Combine(place, holder);
+            public override int GetHashCode() => HashCode.Combine(place, turn, holder);
         }
 
         /// <summary>Which cars each end of a two-car item is strapped to.</summary>
@@ -118,8 +121,8 @@ namespace Downhill.Networking
             // A holder who is leaving the game is despawned a moment before they are gone, and can't be referred to.
             bool held = holder != null && holder.TryGetComponent(out NetworkObject o) && o.IsSpawned;
             hold.Value = held
-                ? new HoldSync { place = (byte)(cargo.Carrier != null ? InHands : FirstSlot + cargo.Slot), holder = holder.GetComponent<NetworkObject>() }
-                : default;
+                ? new HoldSync { place = (byte)(cargo.Carrier != null ? InHands : FirstSlot + cargo.Slot), turn = (byte)cargo.Turn, holder = holder.GetComponent<NetworkObject>() }
+                : new HoldSync { place = cargo.LetFall ? LetFall : Loose };
             if (cargo.Straps == null) return;
             var tied = new StrapSync();
             for (int end = 0; end < CargoStraps.Ends; end++)
@@ -148,21 +151,22 @@ namespace Downhill.Networking
                 }
             }
             var h = hold.Value;
-            if (h.place == Loose)
+            if (h.place == Loose || h.place == LetFall)
             {
-                if (!cargo.IsLoose) cargo.Release(Vector3.zero);
+                if (!cargo.IsLoose) cargo.Release(Vector3.zero, h.place == Loose);
                 placed = true;
             }
             else if (!h.holder.TryGet(out NetworkObject holder)) { } // not here yet
             else if (h.place == InHands)
             {
                 if (!holder.TryGetComponent(out WalkerHands hands)) return;
-                if (cargo.Carrier != hands) cargo.PutInHands(hands, !placed);
+                if (cargo.Carrier != hands) cargo.PutInHands(hands, !placed, h.turn);
+                else cargo.TurnTo(h.turn);
                 placed = true;
             }
             else if (holder.TryGetComponent(out CarCargo car))
             {
-                if (cargo.Car != car || cargo.Slot != h.place - FirstSlot) cargo.PutOnCar(car, h.place - FirstSlot, !placed);
+                if (cargo.Car != car || cargo.Slot != h.place - FirstSlot) cargo.PutOnCar(car, h.place - FirstSlot, !placed, h.turn);
                 placed = true;
             }
         }

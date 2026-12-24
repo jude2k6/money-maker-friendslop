@@ -108,7 +108,8 @@ namespace Downhill.Animation
         void OnDisable() => lying = null;
 
         /// <summary>Does something once, for a moment. Everyone who should see it has to be told to start it.</summary>
-        public void Play(PlayerMove move) => poser.Play(move);
+        public void Play(PlayerMove move) => poser.Play(move, lastKg);
+        float lastKg; // of what they hold, or held last
 
         void LateUpdate()
         {
@@ -121,6 +122,7 @@ namespace Downhill.Animation
 
         void OnFoot(float dt)
         {
+            if (HeldKg > 0f) lastKg = HeldKg;
             Vector3 ahead = transform.forward, step = transform.position - lastPosition - groundVelocity * dt;
             float turned = Vector3.SignedAngle(lastForward, ahead, transform.up);
             if (!moved) (step, turned, moved) = (Vector3.zero, 0f, true);

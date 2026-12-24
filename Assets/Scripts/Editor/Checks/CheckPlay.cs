@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Downhill.Animation;
 using Downhill.Cargo;
 using Downhill.Cars;
 using Downhill.Controls;
@@ -434,6 +435,7 @@ namespace Downhill.EditorTools.Checks
             if (pace < 1f) walk.Add("the model didn't step");
             if (walker.Limp) walk.Add("they fell over");
             report.Judge("They walk away from the car, and the legs go with it", 1, walk, PlayIt);
+            yield return Throwing(walker);
 
             bool inside = own.GetIn(walker);
             yield return null;
@@ -445,6 +447,32 @@ namespace Downhill.EditorTools.Checks
             report.Judge("They get in again", 1, back, "Look at CarBoarding.GetIn and LocalWalkerInput.OnDestroy");
             view.AddRange(ViewProblems("back in the car"));
             report.Judge("There is always one camera and one audio listener", 3, view, "Look at Ears and SpectateCamera");
+        }
+
+        /// <summary>They turn a crate, throw it, and are left with empty arms and the crate lying ahead.</summary>
+        static IEnumerator Throwing(PlayerWalker walker)
+        {
+            const string Rule = "Look at WalkerHands.Ask and WorldCargo.TryLetFly";
+            var crate = WorldCargo.All.FirstOrDefault(c => c.IsLoose && c.item.typeId == "crate");
+            if (crate == null) { report.Skip("A crate can be turned and thrown", "there is none in the scene", CheckFiles.BuildScenes); yield break; }
+            var wrong = new List<string>();
+            crate.PutInHands(walker.Hands);
+            yield return Wait(0.5);
+            walker.Hands.Ask(new HandsAsk { what = HandsDo.Turn });
+            yield return Wait(0.5);
+            if (crate.Turn != 1) wrong.Add("it didn't turn");
+            Vector3 from = crate.transform.position, ahead = walker.transform.forward;
+            walker.Hands.Ask(new HandsAsk { what = HandsDo.WindUp });
+            yield return Wait(1);
+            if (walker.Actions.Current != PlayerMove.WindUp) wrong.Add("they weren't seen to wind up");
+            walker.Hands.Ask(new HandsAsk { what = HandsDo.LetGo, held = ThrowMath.PackCharge(ThrowMath.FullCharge) });
+            yield return Wait(0.1);
+            if (walker.Actions.Current != PlayerMove.Throw) wrong.Add("they weren't seen to throw");
+            yield return Wait(1.5);
+            if (!crate.IsLoose || walker.Hands.Held != null) wrong.Add("they still hold it" + (walker.Hands.NoRoom ? ", for lack of room" : ""));
+            else if (Vector3.Dot(crate.transform.position - from, ahead) < 0.5f) wrong.Add("it hardly went anywhere");
+            if (walker.Limp) wrong.Add("it knocked them over");
+            report.Judge("A crate can be turned and thrown", 1, wrong, Rule, CheckResult.Warn);
         }
 
         static IEnumerator EveryCar()

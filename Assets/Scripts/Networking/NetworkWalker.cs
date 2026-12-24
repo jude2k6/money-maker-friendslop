@@ -76,6 +76,7 @@ namespace Downhill.Networking
                 tumble.OnValueChanged += OnTumble;
                 OnTumble(default, tumble.Value);
             }
+            else if (!IsOwner) walker.Hands.TellNoRoom = NoRoomRpc;
             Link();
         }
 
@@ -89,7 +90,7 @@ namespace Downhill.Networking
             walker.Car = boarding;
             if (target.TryGetComponent(out NetworkCar netCar)) netCar.OnFoot = walker;
             if (target.TryGetComponent(out CarPaint paint)) walker.Wear(paint);
-            if (IsOwner) gameObject.AddComponent<LocalWalkerInput>().Begin(Send, SendEmote);
+            if (IsOwner) gameObject.AddComponent<LocalWalkerInput>().Begin(Send, SendEmote, SendHands);
         }
 
         void Update()
@@ -113,6 +114,20 @@ namespace Downhill.Networking
         // RequestEmote checks what was asked for, and that it isn't too soon after the last.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         void SubmitEmoteRpc(byte chosen) => walker.RequestEmote((Emote)chosen);
+
+        void SendHands(HandsAsk ask)
+        {
+            if (!IsSpawned) return;
+            if (IsServer) walker.Hands.Ask(ask);
+            else SubmitHandsRpc((byte)ask.what, ask.held, ask.aim);
+        }
+
+        // Ask checks all of it.
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitHandsRpc(byte what, byte held, sbyte aim) => walker.Hands.Ask(new HandsAsk { what = (HandsDo)what, held = held, aim = aim });
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        void NoRoomRpc() => walker.Hands.ShowNoRoom();
 
         // Checked every frame rather than on change: someone who just joined may not have built the mountain yet.
         void ShowMount()
@@ -191,12 +206,17 @@ namespace Downhill.Networking
             walker.SetInput(lastSent);
         }
 
-        /// <summary>Someone whose connection drops would walk on until the host noticed. They stand still, facing the same way, until they are heard again.</summary>
+        /// <summary>
+        /// Someone whose connection drops would walk on until the host noticed. They stand still, facing the same way, until
+        /// they are heard again. A throw they were charging up is off, so that it doesn't go off long after.
+        /// </summary>
         void StopIfSilent()
         {
             if (IsOwner || !receivedAny) return;
             silentFor += Time.fixedDeltaTime;
-            if (silentFor < WalkMath.SilentAfter || lastSent.moveX == 0f && lastSent.moveZ == 0f && !lastSent.sprint) return;
+            if (silentFor < WalkMath.SilentAfter) return;
+            walker.Hands.CancelThrow();
+            if (lastSent.moveX == 0f && lastSent.moveZ == 0f && !lastSent.sprint) return;
             lastSent = new WalkInputState { facing = lastSent.facing };
             walker.SetInput(lastSent);
         }

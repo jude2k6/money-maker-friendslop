@@ -47,6 +47,21 @@ namespace Downhill.OnFoot
         int quarry;
         CarController other;
         string what;
+        int stowTurn;
+
+        readonly ThrowCharge charge = new ThrowCharge(); // only counts where they are simulated
+        HandsAsk letGo;
+        bool winding;
+        Rigidbody thrown;
+        float thrownAt, noRoomAt = float.NegativeInfinity;
+
+        /// <summary>What they want to do has just turned out not to fit. For telling their player.</summary>
+        public bool NoRoom => Time.unscaledTime - noRoomAt < 1.5f;
+        /// <summary>How to tell a player on another machine. Set by NetworkWalker.</summary>
+        public System.Action TellNoRoom { get; set; }
+
+        /// <summary>They can throw, drop or turn what they hold: on their own two feet, and steady on them.</summary>
+        public bool CanThrow => Held != null && !walker.Limp && !walker.Stumbling && !walker.Riding && !walker.Rope.IsHeld;
 
         /// <summary>Where scavenged parts go. Null where there is no run to keep them in.</summary>
         public static ISalvage Salvage { get; set; }
@@ -72,7 +87,7 @@ namespace Downhill.OnFoot
             walker.Body.maxDepenetrationVelocity = held != null ? 2f : Physics.defaultMaxDepenetrationVelocity;
             if (held == null) return;
             const float gap = 0.05f; // clear of the walker's own capsule, and of the cast that looks for the ground
-            Vector3 size = held.Box.size, foot = HoldPoint(held);
+            Vector3 size = held.HeldSize, foot = HoldPoint(held);
             float top = foot.y + size.y, front = foot.z + size.z * 0.5f;
             float bottom = CarryMath.SolidFrom(foot.y, top, front);
             solid.size = new Vector3(size.x, top - bottom, size.z - gap);
@@ -135,7 +150,12 @@ namespace Downhill.OnFoot
             }
 
             if (Held != null)
-                return stowage != null && stowage.FindRoom(Held, transform.position, out slot) ? Action.Stow : best == Action.Ride ? best : Action.PutDown;
+            {
+                // The way it is turned, or else straight.
+                stowTurn = Held.Turn;
+                if (stowage != null && (stowage.FindRoom(Held, transform.position, stowTurn, out slot) || stowage.FindRoom(Held, transform.position, stowTurn = 0, out slot))) return Action.Stow;
+                return best == Action.Ride ? best : Action.PutDown;
+            }
 
             foreach (var car in CarController.All)
             {
@@ -228,10 +248,10 @@ namespace Downhill.OnFoot
                 case Action.GetIn: return seat.GetIn(walker);
                 case Action.Sit: return seat.Passenger.TryTake(walker);
                 case Action.ClimbOn: return seat.Roof.TryTake(walker);
-                case Action.PickUp:
-                case Action.Unload: cargo.PutInHands(this); break;
-                case Action.Stow: cargo.PutOnCar(walker.Car.GetComponent<CarCargo>(), slot); break;
-                case Action.PutDown: PutDown(); break;
+                case Action.PickUp: cargo.PutInHands(this); break;
+                case Action.Unload: cargo.PutInHands(this, turn: cargo.Turn); break;
+                case Action.Stow: cargo.PutOnCar(walker.Car.GetComponent<CarCargo>(), slot, turn: stowTurn); break;
+                case Action.PutDown: if (!PutDown()) SayNoRoom(); break;
                 case Action.Strap: cargo.Straps.TryStrap(walker.Car.Car); break;
                 case Action.Unstrap: cargo.Straps.Release(walker.Car.Car); break;
                 case Action.Ride: walker.Ride(ride); return true;
@@ -246,6 +266,67 @@ namespace Downhill.OnFoot
             return false;
         }
 
+        // ---------- Throwing, dropping and turning ----------
+
+        /// <summary>
+        /// Asks for something to be done with what they hold. Only where they are simulated, which is where it is decided:
+        /// whether they hold anything, for how long they charged, which way it goes and where from.
+        /// </summary>
+        public void Ask(HandsAsk ask)
+        {
+            if (!walker.Simulate) return;
+            switch (ask.what)
+            {
+                case HandsDo.WindUp: letGo = default; if (CanThrow) charge.Begin(Held); break;
+                case HandsDo.LetGo: letGo = ask; break; // in the next physics tick, once the charge has been counted up to now
+                case HandsDo.Cancel: CancelThrow(); break;
+                case HandsDo.Turn: if (CanThrow) Held.TurnTo(Held.Turn + 1); break;
+            }
+        }
+
+        /// <summary>Whatever they were charging up is off. They keep the item.</summary>
+        public void CancelThrow()
+        {
+            charge.Cancel();
+            letGo = default;
+        }
+
+        void FixedUpdate()
+        {
+            if (!walker.Simulate) return;
+            charge.Tick(Time.fixedDeltaTime, Held, CanThrow);
+            bool let = letGo.what == HandsDo.LetGo, threw = let && charge.Active && LetFly(ThrowMath.Charge(letGo.held, charge.Seconds), letGo.aim);
+            if (let) CancelThrow();
+            if (!threw && winding != charge.Winding) walker.Act(charge.Winding ? Animation.PlayerMove.WindUp : Animation.PlayerMove.None);
+            winding = charge.Winding;
+        }
+
+        /// <summary>Throws what they hold the way they face, or after a tap just lets go of it. False if there is no room, and then they keep it.</summary>
+        bool LetFly(float seconds, sbyte aim)
+        {
+            var item = Held;
+            float speed = ThrowMath.Speed(HeldKg, seconds), up = ThrowMath.Elevation(aim) * Mathf.Deg2Rad;
+            Vector3 ahead = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized, moving = walker.Body.linearVelocity;
+            // While they walk, this also has what keeps their feet on the ground in it.
+            if (walker.Grounded) moving.y = walker.StandingOn != null ? walker.StandingOn.GetPointVelocity(transform.position).y : 0f;
+            if (!item.TryLetFly(moving + (ahead * Mathf.Cos(up) + Vector3.up * Mathf.Sin(up)) * speed, walker, transform.position + Vector3.up)) { SayNoRoom(); return false; }
+            (thrown, thrownAt) = (item.Body, Time.time);
+            if (speed > 0f) walker.Act(Animation.PlayerMove.Throw);
+            return speed > 0f;
+        }
+
+        /// <summary>They have only just let go of this, so it can't knock them about.</summary>
+        internal bool JustThrew(Rigidbody body) => body != null && body == thrown && Time.time - thrownAt < ThrowMath.OwnThrow;
+
+        void SayNoRoom()
+        {
+            if (TellNoRoom != null) TellNoRoom();
+            else ShowNoRoom();
+        }
+
+        /// <summary>For this machine's player.</summary>
+        public void ShowNoRoom() => noRoomAt = Time.unscaledTime;
+
         /// <summary>Lets go of whatever they hold, for when they are knocked over.</summary>
         public void Drop(Vector3 velocity)
         {
@@ -259,10 +340,10 @@ namespace Downhill.OnFoot
             Drop(Vector3.zero);
         }
 
-        /// <summary>Stands it on the ground in front of them, or beside or behind if there's no room. Keeps hold if there's none anywhere.</summary>
-        void PutDown()
+        /// <summary>Stands it on the ground in front of them, or beside or behind if there's no room. False, and they keep hold, if there's none anywhere.</summary>
+        bool PutDown()
         {
-            Vector3 half = Held.Box.size * 0.5f;
+            Vector3 half = Held.HeldSize * 0.5f;
             for (int turn = 0; turn < 4; turn++)
             {
                 Vector3 way = Quaternion.Euler(0f, turn == 0 ? 0f : turn == 1 ? 90f : turn == 2 ? -90f : 180f, 0f) * transform.forward;
@@ -278,14 +359,16 @@ namespace Downhill.OnFoot
                 if (Physics.Linecast(transform.position + Vector3.up, middle, NotHeld, QueryTriggerInteraction.Ignore)) continue;
 
                 Vector3 moving = hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(hit.point) : Vector3.zero;
-                Held.Release(foot - flat * Held.Foot, flat, moving);
-                return;
+                Quaternion turned = flat * Quaternion.Euler(0f, 90f * Held.Turn, 0f);
+                Held.Release(foot - turned * Held.Foot, turned, moving);
+                return true;
             }
+            return false;
         }
 
         /// <summary>Where the bottom of an item goes while it is carried, in the walker's space.</summary>
         public Vector3 HoldPoint(WorldCargo cargo) =>
-            new Vector3(0f, CarryMath.HoldHeight(cargo.Box.size.y), 0.25f + cargo.Box.size.z * 0.5f);
+            new Vector3(0f, CarryMath.HoldHeight(cargo.Box.size.y), 0.25f + cargo.HeldSize.z * 0.5f);
 
         static string RidingPrompt(CarSeat on)
         {

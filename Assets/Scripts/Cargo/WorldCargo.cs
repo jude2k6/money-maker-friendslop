@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Downhill.Cars;
 using Downhill.OnFoot;
 using Downhill.Rules.Economy;
 using Downhill.Rules.Run;
@@ -37,12 +38,17 @@ namespace Downhill.Cargo
         public CarCargo Car { get; private set; }
         public int Slot { get; private set; }
         public bool IsLoose { get; private set; } = true;
+        /// <summary>It was thrown, dropped or knocked away rather than put down, so nobody's hands follow it to the ground.</summary>
+        public bool LetFall { get; private set; }
+        /// <summary>How many quarters it is turned to the right from the way its holder faces, 0 to 3. Loose, it is what it was when they let go.</summary>
+        public int Turn { get; private set; }
         /// <summary>For cargo that needs two cars, and null for the rest. Strapped on, it is still loose.</summary>
         public CargoStraps Straps { get; private set; }
 
         Vector3 home;
         Quaternion homeRotation;
         float safeUntil;
+        Collider[] thrower; // who let go of it just now. They don't touch until it is clear of them
 
         // Its look on the way into or out of someone's hands. Everything above is already where it is going.
         struct Look { public Transform part; public Vector3 at; public Quaternion turn; }
@@ -57,6 +63,8 @@ namespace Downhill.Cargo
 
         /// <summary>It is shown on its way to where it really is.</summary>
         public bool Moving => moveTime < HandOver.Seconds;
+        /// <summary>That is only from being turned in someone's arms.</summary>
+        public bool Turning { get; private set; }
         /// <summary>How much of the way it has gone, 0 to 1.</summary>
         public float Moved => HandOver.Share(moveTime);
         /// <summary>Whose hands it is shown leaving, for as long as that takes.</summary>
@@ -86,14 +94,83 @@ namespace Downhill.Cargo
         void OnDestroy() => LeaveHolder();
 
         /// <param name="alreadyThere">It has been held since before this machine first saw it, so nobody is picking it up now.</param>
-        public void PutInHands(WalkerHands hands, bool alreadyThere = false) => SetHolder(hands, null, 0, !alreadyThere);
-        public void PutOnCar(CarCargo car, int slot, bool alreadyThere = false) => SetHolder(null, car, slot, !alreadyThere);
+        public void PutInHands(WalkerHands hands, bool alreadyThere = false, int turn = 0) => SetHolder(hands, null, 0, !alreadyThere, turn);
+        public void PutOnCar(CarCargo car, int slot, bool alreadyThere = false, int turn = 0) => SetHolder(null, car, slot, !alreadyThere, turn);
+
+        /// <summary>Its size as whoever holds it sees it: x is across and z is away from them.</summary>
+        public Vector3 HeldSize => SizeAt(Turn);
+        public Vector3 SizeAt(int turn) => ThrowMath.Sideways(turn) ? new Vector3(Box.size.z, Box.size.y, Box.size.x) : Box.size;
+
+        /// <summary>Turns it round in someone's arms, to this many quarters.</summary>
+        public void TurnTo(int turn)
+        {
+            turn &= 3;
+            if (Carrier == null || turn == Turn) return;
+            Turn = turn;
+            Carrier.Reshape();
+            Follow();
+            StartMove(Carrier, true);
+            Turning = Moving;
+        }
 
         /// <summary>Lets go of it where it is, moving at this speed.</summary>
-        public void Release(Vector3 velocity)
+        /// <param name="gently">It is being put down.</param>
+        public void Release(Vector3 velocity, bool gently = true)
         {
             Follow(); // the holder may have moved since the last frame
-            LetGo(transform.position, transform.rotation, velocity, true);
+            LetGo(transform.position, transform.rotation, velocity, gently);
+        }
+
+        /// <summary>
+        /// Lets go of it from someone's arms at this speed, to land as hard as it lands. False, and they keep it, if there is no room for it:
+        /// where they hold it, or a little higher, it must be clear of everything, with nothing between it and them. Nor may
+        /// it be about to hit their own car.
+        /// </summary>
+        /// <param name="chest">The middle of them, which is never in the ground.</param>
+        public bool TryLetFly(Vector3 velocity, PlayerWalker walker, Vector3 chest)
+        {
+            if (!Simulate || Carrier == null || Carrier.gameObject != walker.gameObject) return false;
+            Follow();
+            Physics.SyncTransforms();
+            const float step = 0.1f, highest = 0.5f; // going uphill, the bottom of a big item can be in the ground
+            for (float up = 0f; up <= highest + 0.01f; up += step)
+            {
+                Vector3 middle = transform.TransformPoint(Box.center) + Vector3.up * up;
+                if (Blocked(chest, middle, walker.Body) || Overlaps(middle, transform.rotation, walker.Body)) continue;
+                if (walker.Car != null && WouldHit(walker.Car.Car, middle, velocity)) return false;
+
+                LetGo(transform.position + Vector3.up * up, transform.rotation, velocity, false);
+                safeUntil = 0f; // nothing has hurt it yet
+                thrower = walker.GetComponentsInChildren<Collider>();
+                Ignore(true);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Let go of here, it would run into this car straight away.</summary>
+        bool WouldHit(CarController car, Vector3 middle, Vector3 velocity)
+        {
+            Vector3 way = (velocity - car.Velocity) * ThrowMath.FirstMoment;
+            if (way.sqrMagnitude < 0.0001f) return false;
+            int count = Physics.BoxCastNonAlloc(middle, Box.size * 0.45f, way.normalized, hits, transform.rotation, way.magnitude, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++) if (hits[i].rigidbody == car.Body) return true;
+            return false;
+        }
+
+        void Ignore(bool on)
+        {
+            // Unity forgets by itself about a collider that is switched off.
+            foreach (var shape in thrower)
+                if (shape != null && shape.enabled && shape.gameObject.activeInHierarchy && Box.enabled) Physics.IgnoreCollision(Box, shape, on);
+        }
+
+        bool TouchesThrower()
+        {
+            foreach (var shape in thrower)
+                if (shape != null && shape.enabled && !shape.isTrigger
+                    && Physics.ComputePenetration(Box, Body.position, Body.rotation, shape, shape.transform.position, shape.transform.rotation, out _, out _)) return true;
+            return false;
         }
 
         /// <summary>
@@ -141,7 +218,7 @@ namespace Downhill.Cargo
         /// <param name="gently">It is put down rather than lost, so it can be seen going there.</param>
         void LetGo(Vector3 position, Quaternion rotation, Vector3 velocity, bool gently)
         {
-            SetHolder(null, null, 0, gently);
+            SetHolder(null, null, 0, gently, Turn);
             transform.SetPositionAndRotation(position, rotation);
             if (!Simulate) return;
             Body.position = position;
@@ -151,15 +228,19 @@ namespace Downhill.Cargo
             safeUntil = Time.time + hitCooldown; // a crash that threw it off has already hurt it
         }
 
-        void SetHolder(WalkerHands hands, CarCargo car, int slot, bool gently)
+        void SetHolder(WalkerHands hands, CarCargo car, int slot, bool gently, int turn)
         {
             var before = Carrier;
+            if (thrower != null) Ignore(false);
+            thrower = null;
             LeaveHolder();
             if (Straps != null) Straps.ReleaseAll();
             Carrier = hands;
             Car = car;
             Slot = slot;
             IsLoose = hands == null && car == null;
+            LetFall = IsLoose && !gently;
+            Turn = turn & 3;
             if (hands != null) hands.Held = this;
             if (car != null) car.Put(slot, this);
 
@@ -202,6 +283,7 @@ namespace Downhill.Cargo
             drift = frame == null ? walker.GroundMoves : Vector3.zero;
             Leaving = Carrier == null ? before : null;
             moveTime = 0f;
+            Turning = false;
         }
 
         Vector3 ToFrame(Vector3 world) => frame != null ? frame.InverseTransformPoint(world) : world;
@@ -248,6 +330,7 @@ namespace Downhill.Cargo
         void EndMove()
         {
             Leaving = null;
+            Turning = false;
             moveTime = HandOver.Seconds;
             foreach (var look in looks)
                 if (look.part != null) look.part.SetLocalPositionAndRotation(look.at, look.turn);
@@ -259,8 +342,11 @@ namespace Downhill.Cargo
             else if (Car != null) Stand(Car.transform, Car.StowPoint(Slot, this));
         }
 
-        void Stand(Transform holder, Vector3 localPoint) =>
-            transform.SetPositionAndRotation(holder.TransformPoint(localPoint) - holder.rotation * Foot, holder.rotation);
+        void Stand(Transform holder, Vector3 localPoint)
+        {
+            Quaternion rotation = holder.rotation * Quaternion.Euler(0f, 90f * Turn, 0f);
+            transform.SetPositionAndRotation(holder.TransformPoint(localPoint) - rotation * Foot, rotation);
+        }
 
         /// <summary>The middle of its underside, in its own space.</summary>
         public Vector3 Foot => Box.center + Vector3.down * Box.size.y * 0.5f;
@@ -269,6 +355,9 @@ namespace Downhill.Cargo
         {
             // Off the edge of the world, and well below any ravine. There's no other way to get it back.
             if (Simulate && IsLoose && transform.position.y < -100f) Release(home, homeRotation, Vector3.zero);
+            if (thrower == null || TouchesThrower()) return;
+            Ignore(false);
+            thrower = null;
         }
 
         void OnCollisionEnter(Collision collision)
