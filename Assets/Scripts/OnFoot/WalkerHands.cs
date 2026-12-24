@@ -252,6 +252,13 @@ namespace Downhill.OnFoot
             if (Held != null) Held.ReleaseClear(velocity, walker.Body, transform.position + Vector3.up);
         }
 
+        /// <summary>Puts down whatever they hold, whether or not there is a good place for it.</summary>
+        public void SetDown()
+        {
+            if (Held != null) PutDown();
+            Drop(Vector3.zero);
+        }
+
         /// <summary>Stands it on the ground in front of them, or beside or behind if there's no room. Keeps hold if there's none anywhere.</summary>
         void PutDown()
         {

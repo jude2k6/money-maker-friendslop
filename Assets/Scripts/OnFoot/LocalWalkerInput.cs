@@ -77,8 +77,7 @@ namespace Downhill.OnFoot
             var s = DriverControls.ReadOnFoot(looking);
             Emoting(ref s);
 
-            float turn = s.lookX * mouseDegreesPerPixel + s.stickX * stickDegreesPerSecond * Time.deltaTime;
-            float tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
+            LookTurn(s, out float turn, out float tip);
             if (turn != 0f || tip != 0f) lastLook = Time.time;
             var seat = InCar;
             yaw += turn + TurnOfCar(seat);
@@ -98,6 +97,13 @@ namespace Downhill.OnFoot
             // A passenger leans to the car's left and right, whichever way they look.
             WalkMath.Heading(seat != null ? carYaw : yaw, s.right, s.forward, out state.moveX, out state.moveZ);
             send(state);
+        }
+
+        /// <summary>How far this frame's looking round turns the view, in degrees. The one place for sensitivity and inverting to go.</summary>
+        void LookTurn(in OnFootControls s, out float turn, out float tip)
+        {
+            turn = s.lookX * mouseDegreesPerPixel + s.stickX * stickDegreesPerSecond * Time.deltaTime;
+            tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
         }
 
         /// <summary>Their place on a car, if they are a passenger.</summary>
@@ -187,7 +193,8 @@ namespace Downhill.OnFoot
             var seat = InCar;
             if (LookFromInside(seat)) return;
             // At a car's speed, easing would leave the view far behind.
-            focus = seat != null ? walker.Focus : Vector3.Lerp(focus, walker.Focus, 1f - Mathf.Exp(-18f * Time.deltaTime));
+            // Nor when they have been put somewhere else.
+            focus = seat != null || (walker.Focus - focus).sqrMagnitude > 100f ? walker.Focus : Vector3.Lerp(focus, walker.Focus, 1f - Mathf.Exp(-18f * Time.deltaTime));
             Quaternion facing = Quaternion.Euler(pitch, yaw, 0f);
             float room = distance;
             // Don't go inside the scenery. While limp the loose limbs would get in the way.

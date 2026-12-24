@@ -80,7 +80,7 @@ namespace Downhill.Controls
             new DriveActionDef("Steer", "Steer / walk sideways", required: true, InputActionType.Value, "Axis"),
             new DriveActionDef("Handbrake", "Handbrake / jump", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Tow", "Tie / untie tow rope", required: false, InputActionType.Button, "Button"),
-            new DriveActionDef("Flip", "Flip upright", required: true, InputActionType.Button, "Button"),
+            new DriveActionDef("Flip", "Flip upright (hold: get unstuck)", required: true, InputActionType.Button, "Button"),
             new DriveActionDef("Lights", "Lights on / off", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Talk", "Talk: CB, or voice on foot", required: false, InputActionType.Button, "Button"),
             new DriveActionDef("Use", "Get out / in", required: false, InputActionType.Button, "Button"),
@@ -265,6 +265,14 @@ namespace Downhill.Controls
             return view.WasPressedThisFrame();
         }
 
+        public bool FlipHeld(Gamepad pad)
+        {
+            UseDevices(pad);
+            if (rebinding) return false;
+            if (!asset.enabled) asset.Enable();
+            return flip.IsPressed();
+        }
+
         public bool TalkHeld(Gamepad pad)
         {
             UseDevices(pad);
@@ -408,7 +416,7 @@ namespace Downhill.Controls
         /// <summary>One help line, e.g. "W accelerate, S brake/reverse, A/D steer, ...", built from the live bindings.</summary>
         public string Describe(DeviceFamily family) =>
             $"{Display(throttle, family)} accelerate, {Display(brake, family)} brake/reverse, {Display(steer, family)} steer, " +
-            $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright, " +
+            $"{Display(handbrake, family)} handbrake, {Display(tow, family)} tow rope, {Display(flip, family)} flip upright (hold to get unstuck, on foot too), " +
             $"{Display(lights, family)} lights, {Display(horn, family)} horn, hold {Display(talk, family)} to talk (CB in the car), {Display(use, family)} get out or in, {Display(sprint, family)} sprint on foot, {Display(menu, family)} garage and cargo board, hold {Display(emote, family)} to emote on foot, {Display(view, family)} first or third person";
     }
 }

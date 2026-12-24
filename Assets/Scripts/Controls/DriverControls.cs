@@ -108,6 +108,15 @@ namespace Downhill.Controls
         /// <summary>The talk button, which also works on foot.</summary>
         public static bool TalkHeld => ControlBindings.Driver.TalkHeld(CurrentGamepad);
 
+        /// <summary>The flip button, driving or on foot. Held for long enough it asks to be put back on the trail.</summary>
+        public static bool FlipHeld => !MenuOpen && ControlBindings.Driver.FlipHeld(CurrentGamepad);
+
+        public static string FlipHelp()
+        {
+            var p = ControlBindings.Driver;
+            return $"{p.Display(p.flip, DeviceFamily.Keyboard)} or {p.Display(p.flip, DeviceFamily.Gamepad)}";
+        }
+
         public static bool EscapePressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
         /// <summary>The number key pressed this frame, from 1 to the most given, or 0. Fixed keys, for picking from a list.</summary>
@@ -159,6 +168,8 @@ namespace Downhill.Controls
         public static string GamepadHelp() => "Gamepad: " + ControlBindings.Driver.Describe(DeviceFamily.Gamepad);
 #else
         public static bool TalkHeld => false;
+        public static bool FlipHeld => false;
+        public static string FlipHelp() => "";
         public static bool EscapePressed => false;
         public static int NumberPressed(int most) => 0;
         public static string UseHelp() => "";
