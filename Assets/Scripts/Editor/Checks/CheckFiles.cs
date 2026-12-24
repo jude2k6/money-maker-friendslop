@@ -283,6 +283,12 @@ namespace Downhill.EditorTools.Checks
             if (name == "MountainTest") return; // its ground is made in play
             var terrain = CheckEverything.In<Terrain>(scene).FirstOrDefault();
             if (terrain == null || terrain.terrainData == null) { report.Fail(name + " has ground to stand on", "there is no terrain", BuildScenes); return; }
+            var ground = terrain.terrainData;
+            var unpainted = new List<string>();
+            if (!AssetDatabase.Contains(ground)) unpainted.Add("its ground isn't saved");
+            if (ground.terrainLayers.Length != 2 || ground.terrainLayers.Any(l => l == null || l.diffuseTexture == null)) unpainted.Add("it needs grass and a trail, each with a picture");
+            if (ground.alphamapTextureCount != 1 || ground.alphamapTextures.Any(t => t == null || !AssetDatabase.Contains(t))) unpainted.Add("where the trail goes isn't saved with it");
+            report.Judge(name + "'s ground is painted, and that is saved", 1, unpainted, "Run Downhill > Build Test Scenes", CheckResult.Warn);
             var standing = new List<(Transform what, float low, float high)>();
             foreach (var c in cars) standing.Add((c.transform, 0.5f, 2f));
             foreach (var c in CheckEverything.In<WorldCargo>(scene)) standing.Add((c.transform, -0.1f, 0.6f));

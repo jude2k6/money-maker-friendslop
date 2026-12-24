@@ -96,7 +96,7 @@ namespace Downhill.Haptics
             public static Runner Ensure()
             {
                 if (Instance != null) return Instance;
-                var go = new GameObject("Rumble") { hideFlags = HideFlags.HideAndDontSave };
+                var go = new GameObject("Rumble") { hideFlags = HideFlags.HideInHierarchy }; // not DontSave, or the editor would keep it, without its hardware, for the next play
                 DontDestroyOnLoad(go);
                 return go.AddComponent<Runner>();
             }
@@ -197,7 +197,7 @@ namespace Downhill.Haptics
                     pair.Value.pulses.Clear();
                     pair.Value.continuous.Clear();
                     pair.Value.sentLow = pair.Value.sentHigh = 0f;
-                    if (pair.Key.added) backend.Stop(pair.Key);
+                    if (pair.Key.added) backend?.Stop(pair.Key); // null once the game is quitting, which switches this off after
                 }
             }
 
