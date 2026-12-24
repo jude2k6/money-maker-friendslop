@@ -44,9 +44,10 @@ namespace Downhill.Menus
 
             if (run.Preparing) gui.Text("Building the mountain..." + Names(" Still waiting for ", run.IsServer ? run.StillBuilding : null));
             else if (!run.IsServer) gui.Text("The host sets off for the next mountain.");
+            DrawReady();
             DrawFooter(() =>
             {
-                if (!run.Preparing) gui.Button($"Go up mountain {State.mountain + 1}", () => run.StartMountain(), Narrow);
+                if (!run.Preparing) gui.Button("setoff", $"Go up mountain {State.mountain + 1}{(AnyoneNotReady ? " anyway" : "")}", () => run.StartMountain(), Narrow);
             });
         }
 
@@ -231,9 +232,10 @@ namespace Downhill.Menus
             else if (!run.IsServer) gui.Text("The host sets off when the crew is ready.");
             else if (!run.NextStageReady) gui.Text("The next stage is still being built.");
             else gui.Text("Cargo that nobody is carrying gets left behind." + Names(" Their game is still building the next stage: ", run.StillBuilding));
+            DrawReady();
             DrawFooter(() =>
             {
-                if (!waiting && run.NextStageReady) gui.Button(run.StillBuilding.Any() ? "Set off anyway" : "Set off", () => run.LeaveCamp(), Narrow);
+                if (!waiting && run.NextStageReady) gui.Button("setoff", run.StillBuilding.Any() || AnyoneNotReady ? "Set off anyway" : "Set off", () => run.LeaveCamp(), Narrow);
             });
         }
 

@@ -299,6 +299,7 @@ namespace Downhill.Networking
             }
             CheckSalvage();
             Publish();
+            FollowReady();
         }
 
         /// <summary>Tells the run who has come and gone, and gives new arrivals the car they should have.</summary>

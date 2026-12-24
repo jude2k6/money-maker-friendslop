@@ -284,6 +284,7 @@ namespace Downhill.Menus
                 if (clock != null) lines.Add(clock);
                 AddEscorts(lines);
             }
+            AddReady(lines);
             if (Team != null && run.Preparing) lines.Add("Building the next mountain...");
             string hint = Hint();
             if (hint != null) lines.Add($"{DriverControls.MenuHelp()}: {hint}");
