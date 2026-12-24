@@ -21,6 +21,7 @@ static class NetworkAuditTests
         Seats();
         LeavingEndsAStage();
         BadRequests();
+        SendingInput();
         return failures;
     }
 
@@ -54,6 +55,28 @@ static class NetworkAuditTests
         var damage = run.DamageInWorld(5);
         Check(run.TryDisconnect(1) && run.state.phase == RunPhase.AtCamp, "the last one on the road drops out, and the rest are in");
         Check(run.garages[5].hasLoaner && run.BuildInWorld(5).packed != before && run.DamageInWorld(5) != damage, "so a newcomer has another car now, which has to be put in the world");
+    }
+
+    static void SendingInput()
+    {
+        Console.WriteLine("Networking: how often the controls are sent");
+        int InASecond(int fps, bool changing)
+        {
+            int sent = 0;
+            double last = -1;
+            for (int i = 0; i < fps; i++)
+            {
+                double now = i / (double)fps;
+                if (!InputWatch.ShouldSend(changing, (float)(now - last))) continue;
+                sent++;
+                last = now;
+            }
+            return sent;
+        }
+        Check(InASecond(30, true) == 30 && InASecond(60, true) == 60, "a moving stick is sent every frame at 30 and 60 fps");
+        Check(InASecond(144, true) <= 72 && InASecond(500, true) <= 67, "and not much more often at a high frame rate");
+        Check(InASecond(500, false) >= 19 && InASecond(500, false) <= 21, "one held still, 20 times a second");
+        Check(InputWatch.ShouldSend(true, 0.05f) && !InputWatch.ShouldSend(false, 0.03f), "a key pressed after a pause goes at once");
     }
 
     static void BadRequests()

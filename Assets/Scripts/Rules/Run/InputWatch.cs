@@ -14,6 +14,12 @@ namespace Downhill.Rules.Run
         /// </summary>
         public const float ResendEvery = 0.05f;
 
+        /// <summary>
+        /// Whether to send the pedals and wheel now. A change goes at once, but at most about 60 a second: a stick or a wheel
+        /// changes every frame, and the host can't use more, however many frames a second a player gets.
+        /// </summary>
+        public static bool ShouldSend(bool changed, float sinceLast) => sinceLast >= ResendEvery || changed && sinceLast >= 0.015f;
+
         float last;
         bool holding;
 

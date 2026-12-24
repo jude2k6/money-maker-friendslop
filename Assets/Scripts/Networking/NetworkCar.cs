@@ -451,7 +451,7 @@ namespace Downhill.Networking
             if (s.towPressed || s.resetPressed || s.lightsPressed || s.usePressed) SubmitButtonsRpc(s.towPressed, s.resetPressed, s.lightsPressed, s.usePressed);
 
             bool changed = s.throttle != lastSent.throttle || s.steer != lastSent.steer || s.handbrake != lastSent.handbrake || s.horn != lastSent.horn;
-            if (changed || Time.unscaledTime - lastSendTime >= InputWatch.ResendEvery)
+            if (InputWatch.ShouldSend(changed, Time.unscaledTime - lastSendTime)) // a change that has to wait still counts as one next frame
             {
                 SubmitAxesRpc(++sendSequence, s.throttle, s.steer, (byte)((s.handbrake ? HandbrakeHeld : 0) | (s.horn ? HornHeld : 0) | (s.keySteering ? KeySteering : 0)));
                 lastSent = s;
