@@ -324,6 +324,7 @@ namespace Downhill.Networking
         {
             var here = CarsHere();
             bool someoneLeft = false;
+            ReadCars(); // while each car still goes with the record it was last written from
             foreach (var player in Run.state.players.ToList())
             {
                 if (here.ContainsKey(player.id)) continue;
@@ -331,7 +332,11 @@ namespace Downhill.Networking
                 cars.Remove(player.id);
                 someoneLeft |= Run.TryDisconnect(player.id);
             }
-            if (someoneLeft) DropLeftCargo(); // that may have ended the stage
+            if (someoneLeft) // that may have ended the stage, which gives newcomers a loaner
+            {
+                foreach (int id in cars.Keys) WriteCar(id);
+                DropLeftCargo();
+            }
             foreach (var pair in here)
             {
                 if (cars.TryGetValue(pair.Key, out var known) && known.car == pair.Value) continue;
