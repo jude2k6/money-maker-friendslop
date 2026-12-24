@@ -43,7 +43,11 @@ namespace Downhill.OnFoot
         public static IReadOnlyList<PlayerWalker> All => all;
 
         void OnEnable() => all.Add(this);
-        void OnDisable() => all.Remove(this);
+        void OnDisable()
+        {
+            all.Remove(this);
+            if (Car != null) Car.NoteWalker(this);
+        }
 
         /// <summary>False on network clients, as for CarController.</summary>
         public bool Simulate { get; set; } = true;
@@ -648,6 +652,8 @@ namespace Downhill.OnFoot
         {
             if (Limp || animal == null || Mount == animal || Simulate && animal.Rider != null) return;
             StopMantle();
+            Vector3 stoodAt = transform.position;
+            Quaternion stood = transform.rotation;
             LeaveMount();
             Rope.LetGo();
             Facing = transform.forward;
@@ -663,6 +669,7 @@ namespace Downhill.OnFoot
             }
             if (model != null) model.Seat = animal.Saddle;
             SitOnMount();
+            if (animal is CarSeat place) place.Boarding.Entrance.ShowRider(this, place, stoodAt, stood);
         }
 
         /// <summary>Gets off beside the animal, or behind it if there's no room.</summary>
@@ -670,7 +677,11 @@ namespace Downhill.OnFoot
         {
             var animal = Mount;
             LeaveMount();
-            if (!Simulate) return;
+            if (!Simulate)
+            {
+                if (animal is CarSeat left && left != null) left.Boarding.Entrance.ShowRiderOut(this, left);
+                return;
+            }
             if (animal == null)
             {
                 transform.position = Body.position = transform.position + Vector3.up * 0.3f; // their feet may have been in the ground
@@ -694,6 +705,7 @@ namespace Downhill.OnFoot
             transform.position = Body.position = to;
             Body.linearVelocity = velocity;
             if (velocity.magnitude >= animal.TumbleSpeed) KnockDown(velocity + Vector3.up * 2f);
+            if (animal is CarSeat seat) seat.Boarding.Entrance.ShowRiderOut(this, seat);
         }
 
         /// <summary>Stops riding, wherever they are.</summary>
@@ -715,6 +727,7 @@ namespace Downhill.OnFoot
                 Body.interpolation = RigidbodyInterpolation.Interpolate;
             }
             if (model == null) return;
+            model.EndBoarding();
             model.Seat = null;
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;
@@ -751,6 +764,7 @@ namespace Downhill.OnFoot
             StopMantle();
             GetUp();
             LeaveMount();
+            if (model != null) model.EndBoarding();
             Rope.LetGo();
             Emotes.Cancel();
             transform.position = Body.position = position;

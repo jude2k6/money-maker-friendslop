@@ -36,7 +36,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Towing/WinchMath.cs"
   "$ROOT/Assets/Scripts/Animation/Swing.cs"
   "$ROOT"/Assets/Scripts/CameraRig/{ViewMath,WatchRules}.cs
-  "$ROOT"/Assets/Scripts/Animation/{PlayerPose,PlayerPose.Emotes,PlayerPose.Moves,PlayerPose.Effort,PlayerBody,WalkerMotion,WalkerPoser}.cs
+  "$ROOT"/Assets/Scripts/Animation/{PlayerPose,PlayerPose.Emotes,PlayerPose.Moves,PlayerPose.Effort,BoardingMoves,PlayerBody,WalkerMotion,WalkerPoser}.cs
   "$ROOT"/Assets/Scripts/OnFoot/{ChoiceWheel,Emotes,ActionState,ThrowMath}.cs
   "$ROOT/Assets/Scripts/OnFoot/WalkMath.cs"
   "$ROOT/Assets/Scripts/OnFoot/FootWatch.cs"
