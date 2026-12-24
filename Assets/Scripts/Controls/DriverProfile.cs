@@ -294,6 +294,7 @@ namespace Downhill.Controls
                 forward = DriveMath.Throttle(Value(throttle), Value(brake)),
                 jumpPressed = Pressed(jump),
                 usePressed = Pressed(use),
+                useHeld = Down(use),
                 emotePressed = Pressed(emote),
                 emoteHeld = Down(emote),
                 sprint = Down(sprint),

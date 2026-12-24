@@ -9,7 +9,7 @@ namespace Downhill.Animation
     /// tells everyone (ActionState). To add one: put it at the end, as the numbers are sent, and give it a length in
     /// WalkerPoser.Seconds and a pose in PlayerPose.Perform.
     /// </summary>
-    public enum PlayerMove : byte { None, GetUp, Throw, Push, Mantle, WindUp }
+    public enum PlayerMove : byte { None, GetUp, Throw, Push, Mantle, WindUp, Help, Helped }
 
     // What the body does when someone on foot jumps, lands, carries, slips and so on. WalkerPoser decides when.
     public partial class PlayerPose
@@ -31,6 +31,8 @@ namespace Downhill.Animation
                 case PlayerMove.Throw: Throw(through, kg); break;
                 case PlayerMove.Push: Push(); break;
                 case PlayerMove.Mantle: Mantle(through); break;
+                case PlayerMove.Help: Help(through); break;
+                case PlayerMove.Helped: Helped(through); break;
             }
         }
 

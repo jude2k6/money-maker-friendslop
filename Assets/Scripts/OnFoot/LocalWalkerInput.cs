@@ -122,7 +122,7 @@ namespace Downhill.OnFoot
             bool sprinting = sprint.Tick(GameSettings.SprintMode, s.sprint, s.sprintPressed, s.sprintByPad, moving,
                 DriverControls.MenuOpen || walker.Limp || walker.Riding || falling, Time.deltaTime);
 
-            var state = new WalkInputState { sprint = sprinting, jumpPressed = s.jumpPressed, usePressed = s.usePressed };
+            var state = new WalkInputState { sprint = sprinting, jumpPressed = s.jumpPressed, usePressed = s.usePressed, useHeld = s.useHeld, menu = DriverControls.MenuOpen };
             Throwing();
             // They turn to face where they are going to throw.
             if ((inside || charge.Winding) && !walker.Riding) state.facing = WalkMath.PackFacing(yaw);

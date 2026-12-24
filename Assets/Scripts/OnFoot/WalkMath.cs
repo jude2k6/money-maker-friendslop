@@ -19,6 +19,10 @@ namespace Downhill.OnFoot
         public bool jumpPressed;
         /// <summary>One-shot: get in the car, or pick up, stow or put down cargo. See WalkerHands.</summary>
         public bool usePressed;
+        /// <summary>Held: the same button, for giving a teammate a hand. See HelpingHand.</summary>
+        public bool useHeld;
+        /// <summary>A menu has their controls, so they can't walk away from anyone who takes theirs.</summary>
+        public bool menu;
     }
 
     /// <summary>The sums behind walking about. Plain C#, so they are tested.</summary>

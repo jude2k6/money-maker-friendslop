@@ -41,7 +41,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/OnFoot/WalkMath.cs"
   "$ROOT/Assets/Scripts/OnFoot/FootWatch.cs"
   "$ROOT/Assets/Scripts/OnFoot/CarryMath.cs"
-  "$ROOT"/Assets/Scripts/OnFoot/{PushMath,MantleMath}.cs
+  "$ROOT"/Assets/Scripts/OnFoot/{PushMath,MantleMath,HelpMath}.cs
   "$ROOT"/Assets/Scripts/OnFoot/{BoardingRules,PassengerRules}.cs
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT"/Assets/Scripts/Controls/{ControlLayout,InputState}.cs

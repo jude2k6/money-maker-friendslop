@@ -16,7 +16,7 @@ static class ActionTests
     public static int Run()
     {
         Console.WriteLine("What a player is seen to do");
-        Check((byte)PlayerMove.GetUp == 1 && (byte)PlayerMove.Throw == 2 && (byte)PlayerMove.Push == 3 && (byte)PlayerMove.Mantle == 4 && (byte)PlayerMove.WindUp == 5, "the moves keep their numbers, which are sent");
+        Check((byte)PlayerMove.GetUp == 1 && (byte)PlayerMove.Throw == 2 && (byte)PlayerMove.Push == 3 && (byte)PlayerMove.Mantle == 4 && (byte)PlayerMove.WindUp == 5 && (byte)PlayerMove.Help == 6 && (byte)PlayerMove.Helped == 7, "the moves keep their numbers, which are sent");
         var host = new ActionState();
         var client = new ActionState();
         Check(!client.Show(host.Packed) && !client.Show(host.Packed), "nothing done is nothing seen");
