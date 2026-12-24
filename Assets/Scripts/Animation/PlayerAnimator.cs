@@ -72,9 +72,6 @@ namespace Downhill.Animation
         int shownSerial;
         float emoteTime, emoteWeight;
         readonly ModelJoint[] joints = new ModelJoint[Slots.Length];
-        /// <summary>Through the walk, as PlayerPose.Walk has it, and how fast it goes in m/s. For the sound of their steps.</summary>
-        public float Phase => motion.Phase;
-        public float Pace => motion.Pace;
         /// <summary>What this machine makes of their movement: steps, jumps, landings. Anything else that needs those should ask here.</summary>
         public WalkerMotion Motion => motion;
         Transform hips, chest;

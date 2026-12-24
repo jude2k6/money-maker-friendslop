@@ -15,7 +15,7 @@ namespace Downhill.Rules.Run
         /// Raise it whenever a build can't play with the one before: a changed RPC, NetworkVariable or packed state.
         /// The host then turns the other build away with a reason, whichever of the two is older.
         /// </summary>
-        public const byte Version = 2; // 2: getting unstuck, stumbling and key steering
+        public const byte Version = 3; // 2: getting unstuck, stumbling and key steering. 3: the ready check
         public const int MaxTokenBytes = 64;
         const int MaxNameBytes = 4 * PlayerNames.MaxLength;
 

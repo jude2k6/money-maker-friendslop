@@ -10,6 +10,8 @@ namespace Downhill.Sound
         public const float StepFar = 25f, LandFar = 40f;
         /// <summary>The loudest a step and a landing can be. A knock on a car goes up to 1.</summary>
         public const float MostStep = 0.2f, MostLanding = 0.5f;
+        /// <summary>Coming down slower than this makes no thud, m/s. A hop with a piano is just above it, and a rough patch of ground below.</summary>
+        public const float LeastLanding = 1.4f;
 
         /// <param name="hard">A car, a rock or anything else that isn't the ground itself.</param>
         /// <param name="surface">Null off the mountain, which is a dirt slope.</param>
