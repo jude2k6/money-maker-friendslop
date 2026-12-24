@@ -6,18 +6,27 @@ Last updated: 2026-12-24
 
 ## Now: first runs in Unity
 
-In this order. Each step is the ground for the next, and the details are in the sections below. None of the three rounds of extras has been run yet.
+In this order. Each step is the ground for the next, and the details are in the sections below. None of the four rounds of extras has been run yet.
 
 1. [ ] Run **Downhill > Build Test Scenes**, then **Downhill > Build Mountain Scene**. Both again after pulling, as old prefabs and an old catalogue lack the newest parts
 2. [ ] Run **Downhill > Check Everything**, and fix or report what it lists (`Logs/check-everything.txt`)
 3. [ ] Run **Downhill > Check In Play Mode** and leave it alone for a few minutes (`Logs/check-play.txt`)
 4. [ ] Look, before playing: nothing pink, see-through glass, paint colours, lamps, headlight and campfire brightness (E), and the dashboard, prompts and hints at 100% and 150% text size
 5. [ ] Alone in TowTest: drive, brake and reverse, handbrake on the slope, flip, look round, first person, menus and settings, then the horn and the other sounds
-6. [ ] Alone in TowTest on foot: walk, jump, carry, turn, throw and drop, push the car, climb onto it, get in and out
+6. [ ] Alone in TowTest on foot: walk, jump, carry, turn, throw and drop, push the car, climb onto it, get in and out, with the door and the move into the seat
 7. [ ] Host NetTest alone, with **Run**: a mountain from garage to payout, with the route strip, a camp, getting unstuck, and save and Continue at the garage
-8. [ ] Build for Linux with `Tools/build-linux.sh`, launch it, and check the mountain, glass, fog and sounds there
-9. [ ] Host and one client with `Tools/run-local-pair.sh`: driving, towing, cargo and damage in sync, then throwing, pushing, righting and climbing as seen from the other side, pings and quick chat, ready check, watching, lamps, and leaving and rejoining
+8. [ ] Build for Linux with `Tools/build-linux.sh` and launch it. Close the editor first, or use **Downhill > Build Linux Player**. Then check the mountain, glass, fog and sounds there
+9. [ ] Host and one client with `Tools/run-local-pair.sh`: driving, towing, cargo and damage in sync, then cargo picked up, stowed, thrown and knocked off as seen by the client, pushing, righting, climbing, giving a hand and getting in and out, pings and quick chat, ready check, watching, lamps, and leaving and rejoining
 10. [ ] The same with `Tools/lag.sh on 60`, then with a friend and real microphones
+
+If you see this, from reading the code, none of it seen yet:
+
+- **Black shadows:** no ambient light has been baked. Lighting window > Generate Lighting
+- **"Older than TowTestSceneBuilder" in Check Everything after rebuilding:** Unity didn't rewrite a prefab that came out the same. Harmless
+- **A warning about kinematic bodies and continuous collision:** a rockslide being reset. Harmless
+- **A small window in step 9:** Unity remembered the size the pair script asked for. Settings > Display
+- **The mouse isn't held on Wayland:** click the window, or try X11
+- **Menu buttons without frames on a second play, or prompts drawn over menus:** both had a likely cause that is fixed now, so report them if they still happen. Restarting the editor should bring the frames back
 
 - [ ] Commit what Unity made on first open: `.meta` files, scenes, prefabs, `Assets/Settings` and the package lock file
 - [x] Both checks, which change nothing (`Editor/Checks`; compiles, their rules tested, not run yet). They partly cover the items marked (E) for Check Everything and (P) for Check In Play Mode. Each still needs a person for the rest
@@ -241,6 +250,12 @@ In this order. Each step is the ground for the next, and the details are in the 
 - [ ] Right a car with two people: empty, loaded, strapped, on a rope, with someone inside, and with someone standing where it comes down. Nobody may be crushed or stuck, and no crash or stunt counted
 - [x] Climbing ledges up to 1.1 m by jumping at them (`MantleMath`, `PlayerWalker.FindLedge`; compiles, tested, not run yet, placeholder numbers)
 - [ ] Climb rocks, crates, cars and a car's roof, with and without cargo, under a roof, beside a wall and in a ravine. Then be hit, get unstuck, get in a car or leave half-way up. Does everyone see a climb, not a jump? (P)
+- [x] Getting in and out of cars, and on and off the roof, shown as a half-second move with the door opening. Control still passes at once (`CarEntrance`, `BoardingMoves`; compiles, timing tested, not run yet, placeholder numbers)
+- [ ] Get in and out of each body from both sides, slide over from the passenger's seat, and use the roof, in both views, as host and as a client with lag. Then bail out, be wrecked, be put elsewhere and fit a roll cage half-way: nobody may be left hanging and no door left open. A late joiner should see no old moves (P)
+- [ ] Known: a client never sees the door open for a passenger who gets out on the left
+- [x] Giving a teammate a hand by holding Use: up a ledge or bank of up to 2 m, or on to their feet sooner (`HelpingHand`, `HelpMath`; compiles, tested, not run yet, placeholder numbers)
+- [ ] Pull someone up a ledge and a bank, empty-handed and carrying, as host and client with lag. Is there room often enough, do both poses, the prompt and the hint fit, and does walking away or jumping let go? It must not work on ravine or edge rock. Let go half-way: they drop up to 2 m (P)
+- [ ] Help up someone who lies on the ground: are they on their feet clearly sooner?
 - [x] Pings: look here, good line, avoid and need a tow, and six short phrases behind the same button (`PingRules`, `PingWheel`, `QuickChat`, `PingMarkers`; compiles, tested, not run yet, placeholder numbers)
 - [ ] Ping on foot, driving and as a passenger, in both views: does it land where you look, follow a car, stay readable in fog and at 150% text, and go at the end of the stage, on leaving and on Continue? Can a late joiner see it?
 - [ ] Use both wheels by mouse, stick and number keys. Muting someone must hide their pings and phrases, and the sounds must stay under voices
@@ -250,6 +265,17 @@ In this order. Each step is the ground for the next, and the details are in the 
 - [ ] Look at them by day and night on all four bodies and each wheelbase, the hearse above all, on a client and for a late joiner (P)
 - [x] Career totals in the menu, kept on each player's machine (`Career`, `CareerFile`, `CareerKeeper`; compiles, tested, not run yet). They unlock nothing
 - [ ] Finish a mountain as host and as client, and look at the totals. They must count it once, also after Continue and for the mountain of the day played twice, and be there after a restart
+- [x] An audit of the networking: never more than four players, held cargo no longer sends its place, and pedals go out at most about 60 times a second (compiles, partly tested, checked against Netcode's source, not run yet)
+- [ ] As a client, watch cargo being picked up, stowed, unloaded, thrown, dropped and knocked off, join while some is held, and have someone leave the game holding an item. It must never flash or slide from where it was picked up. **The riskiest change of this round**
+- [ ] With three players in, have two more join at the same moment: one gets in and one is told the crew is full. Then cancel a join while the host is loading: no ghost player or car
+- [ ] Steer with a gamepad as a client at a high frame rate: smooth, with nothing lost?
+- [x] An audit of money, cargo and saves, with a simulation that plays random runs and checks the books after every action (`SeasonSimTests`, `Tools/run-simulation.sh`; tested, the online part not run yet)
+- [ ] Join mid-stage, then have the last driver quit: the newcomer's car becomes a loaner at once
+- [ ] Leave a sofa in camp while others still drive in, then escort it to the next: it earns the escort pay
+- [x] A mod knocked off at the garage is laid out beside a car again after going on with a save, where it used to be lost (`NetworkRun.PutBackMods`; compiles, saving tested, not run yet)
+- [ ] Knock a mod off at the garage, quit, and continue: is it on the ground near the first player's car, once, in reach, looking right for a client too, and theirs who picks it up? Do it twice in a row
+- [x] A limit on voice for each speaker, over twice what talking makes (`VoiceLimit`; compiles, tested, not run yet)
+- [ ] Talk for a few minutes with lag on: no words may be missing that weren't before
 - [ ] Later: save crash clips as video with the voices in them. Everyone recorded has to agree to it first
 - [ ] Later: narrower stages with choke points. Decide after a playtest with four cars, then with two cars of two
 
@@ -257,6 +283,8 @@ In this order. Each step is the ground for the next, and the details are in the 
 
 - [x] Gamepad input through the Input System, merged with the keyboard (written, compiles against the real Input System source, not run yet)
 - [x] Rumble: crashes, landings, lost wheels, the rope (tying on, taut, snapping), rough ground, sliding, a loose wheel wobbling. Native Linux evdev backend with passing tests
+- [x] Rumble no longer gives an error on quitting or outlives a play in the editor, and the test mountain's paint is saved with it (compiles, not run yet)
+- [ ] Play twice in the editor with a gamepad and quit: rumble both times, no errors, and menu buttons still have frames. Is the trail still painted after reopening the project? (E)
 - [ ] Try rumble on a real controller on Linux (Settings > Sound > Test heavy or light) and tune the strengths in `CarHaptics`
 - [ ] Steam Input rumble backend, used when running under Steam (Steam Deck)
 - [x] Rebindable controls and a controls screen (F11): Input System actions per player, interactive rebinding with swap on conflict, required actions that block saving, saved to `Controls.json` (written, compiles, logic tests pass, not run in Unity yet)
@@ -306,7 +334,7 @@ In this order. Each step is the ground for the next, and the details are in the 
 
 From a review of what the game is missing (2026-12-24). The rest of it is built.
 
-- [ ] After playing online: carrying one item between two people, pulling a teammate up, getting in and out of cars animated, and client prediction
+- [ ] After playing online: carrying one item between two people, and client prediction
 
 ## Decisions needed
 
@@ -329,5 +357,17 @@ From a review of what the game is missing (2026-12-24). The rest of it is built.
 - [ ] Whether there should be health, reviving or downed teammates. It goes with dying again on foot
 - [ ] Whether anything unlocks between runs. It goes with whether paint and clothes are free
 - [ ] Whether a saved run may be loaded as often as you like. It can now: quitting half-way down a mountain and continuing starts that mountain again from the garage, with what you had there
-- [ ] The placeholder prices and quotas in `EconomyConfig` and `GarageConfig`
+- [ ] Whether crashes should wear mods down. `GarageRules.WearMod` is there but nothing calls it, so mods never wear and always sell for the full 50%, though the spec lets the price fall with their condition
+- [ ] The placeholder prices and quotas in `EconomyConfig` and `GarageConfig`. No numbers have been changed yet. A made-up crew (`Tools/run-simulation.sh balance`, 4,000 games a row) finishes a five-mountain season this often:
+
+  | Players | Careful | Average | Clumsy | Average crew's earnings a mountain |
+  |---|---|---|---|---|
+  | 1 | 68% | 2% | 0% | about $900 |
+  | 2 | 99% | 96% | 58% | about $3,100 |
+  | 3 | 100% | 99% | 94% | about $4,000 |
+  | 4 | 100% | 100% | 99% | about $4,700 |
+
+  - Quotas are $800 to $2,000 whatever the size of the crew, so alone it is very hard and with three or four hardly a threat. One wreck gets a solo player fired, and they can't take two-car cargo
+  - In Endless the quota rises $300 a mountain while cargo never gets dearer. Average crews of 2, 3 and 4 last about 14, 20 and 24 mountains
+  - These are guesses, not playtests. An average crew loses 7% of its items and totals 6% of its cars on each stage, with knocks averaging 0.35 of a hard crash. It fills the cars with the dearest cargo, buys no mods, repairs what it can afford and chips in everything. Everyone arrives, there is no escort or style pay, and whether things fit is ignored
 - [ ] The other open questions listed at the end of DesignSpec.md

@@ -107,9 +107,11 @@ A totalled driver keeps playing on foot until the next checkpoint, where a loane
 - **Hand-carry.** Grab one item of cargo and carry it down. It pays like normal cargo and is credited to the carrier. It can be turned, dropped or thrown, and light things fly furthest.
 - **Push and lift.** Walk into a car to push it. Two people can put one that lies on its side back on its wheels.
 - **Climb.** Jump at a ledge up to about chest height to pull yourself up. Ravine walls can't be climbed.
+- **Give a hand.** Pull a teammate up a ledge or bank of up to 2 m, or help one who is lying down up sooner. Walking away or jumping lets go.
 - **Weight matters.** The heavier the item, the slower they walk and turn, the lower they jump and the sooner they stumble or fall.
 - **Improvised sleds.** Ride whatever is lying around: a shopping cart, a sled, a tea tray, a car door.
 - **Dragged behind a car.** Grab a teammate's tow rope and get pulled down on your feet or on a door.
+- **Getting in and out.** Shown as a half-second move, on and off the roof too. Control still passes at once.
 - **Passengers.** Ride beside a teammate or on their roof. A passenger's weight counts, so leaning helps or hurts, and they can grab the wheel for a moment. Hard hits throw people off the roof.
 - **Footsteps** sound different on each surface, and jumps and landings can be heard.
 - **Animal rides.** On farm biomes, ride a goat, a cow or a pig. Each handles differently, and none handle well.
