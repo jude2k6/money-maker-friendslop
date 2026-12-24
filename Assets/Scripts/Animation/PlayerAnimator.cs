@@ -53,6 +53,9 @@ namespace Downhill.Animation
         Transform hips, chest;
         Vector3 lastPosition, hipsRest;
         float phase, speed, clock;
+        /// <summary>Through the walk, as PlayerPose.Walk has it, and how fast it goes in m/s. For the sound of their steps.</summary>
+        public float Phase => phase;
+        public float Pace => Mathf.Abs(speed);
         bool ready;
 
         void Awake()

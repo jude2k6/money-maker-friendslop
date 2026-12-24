@@ -21,6 +21,7 @@ namespace Downhill.Sound
         BreakWood, BreakMetal, BreakChina, BreakStrings, BreakSoft,
         Starter, Stall, Backfire, HornDies,
         Knock, CrashLight, CrashHeavy, Glass, PanelBang, WheelOff, RopeSnap,
+        StepDirt, StepGrass, StepScree, StepIce, StepHard, JumpScuff, LandThud,
     }
 
     /// <summary>What cargo sounds as if it is made of.</summary>
@@ -95,6 +96,13 @@ namespace Downhill.Sound
                 case SoundId.PanelBang: return Hit(0.55f, 140, 0.04f, 0.4f, 9, 310, 1500, 0.07f, 45);
                 case SoundId.WheelOff: return Spring();
                 case SoundId.RopeSnap: return Snap();
+                case SoundId.StepDirt: return Hit(0.16f, 95, 0.016f, 0.45f, 4, 500, 1600, 0.004f, 61);
+                case SoundId.StepGrass: return Brush(0.2f, 500, 2400, 0.35f, 62);
+                case SoundId.StepScree: return Hit(0.26f, 110, 0.012f, 0.4f, 16, 700, 2600, 0.006f, 63);
+                case SoundId.StepIce: return Brush(0.22f, 1500, 5200, 0.9f, 64);
+                case SoundId.StepHard: return Hit(0.14f, 210, 0.014f, 0.2f, 2, 320, 800, 0.012f, 65);
+                case SoundId.JumpScuff: return Brush(0.18f, 300, 1500, 0.2f, 66);
+                case SoundId.LandThud: return Hit(0.32f, 62, 0.05f, 0.3f, 3, 200, 600, 0.01f, 67);
                 default: throw new ArgumentOutOfRangeException(nameof(id), id, "There is no recipe for it.");
             }
         }
@@ -347,6 +355,19 @@ namespace Downhill.Sound
                 sound[i] = (float)(Math.Sin(phase) * Math.Exp(-t / thudDecay) + noise[i] * crunch * Math.Exp(-t / (seconds * 0.13)));
             }
             if (bits > 0) Synth.Scatter(sound, Rate, bits, lowest, highest, ring * 0.5f, ring, 0.55f, seed + 300, loop: false);
+            return sound;
+        }
+
+        /// <summary>A soft push into grass or snow: it swells and dies away, and crunches as it goes.</summary>
+        static float[] Brush(float seconds, float from, float to, float crunch, int seed)
+        {
+            var sound = Synth.Band(Rate, (int)(Rate * seconds), from, to, seed);
+            for (int i = 0; i < sound.Length; i++)
+            {
+                double t = i / (double)sound.Length;
+                sound[i] *= (float)(Math.Sin(Math.PI * Math.Pow(t, 0.4)) * (1 - 0.5 * t));
+            }
+            Synth.Scatter(sound, Rate, 14, from, to, 0.001f, 0.003f, crunch, seed + 300, loop: false);
             return sound;
         }
 
