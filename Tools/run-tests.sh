@@ -28,6 +28,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Cars/CarDamageState.cs"
   "$ROOT/Assets/Scripts/Cars/CarDamageCopy.cs"
   "$ROOT/Assets/Scripts/Cars/SurfaceGrip.cs"
+  "$ROOT"/Assets/Scripts/Cars/{FlipRules,HandbrakeMath}.cs
   "$ROOT"/Assets/Scripts/Cars/{StretchMap,BodyShape,CrackPattern,RocketState,RocketSound,Leftovers}.cs
   "$ROOT"/Assets/Scripts/Cars/{EngineSound,CarNoise,HornState}.cs
   "$ROOT"/Assets/Scripts/Sound/{Synth,SoundRecipes,SoundMix}.cs
@@ -42,7 +43,7 @@ SOURCES=(
   "$ROOT"/Assets/Scripts/OnFoot/{BoardingRules,PassengerRules}.cs
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
-  "$ROOT"/Assets/Scripts/Menus/{MenuFocus,KaChing,TagRules}.cs
+  "$ROOT"/Assets/Scripts/Menus/{MenuFocus,KaChing,TagRules,DamageWords}.cs
   "$ROOT"/Assets/Scripts/Settings/{QualityRules,SettingsRules,DisplayRules}.cs
   "$ROOT"/Assets/Scripts/Editor/Checks/{CheckReport,FbxFile,ModelRules,CarRules,SceneText,MotionWatch,MountainRules}.cs
 )

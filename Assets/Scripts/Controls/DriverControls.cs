@@ -55,6 +55,8 @@ namespace Downhill.Controls
         static void ResetStatics()
         {
             menus.Clear();
+            ramp.Reset();
+            rampedFrame = -1;
             menuClosedFrame = -1;
         }
 
@@ -66,12 +68,46 @@ namespace Downhill.Controls
         public static CarInputState Read()
         {
 #if ENABLE_INPUT_SYSTEM
-            if (MenuOpen) return new CarInputState { handbrake = true, talk = TalkHeld };
-            return ControlBindings.Driver.Read(CurrentGamepad);
+            if (MenuOpen)
+            {
+                ramp.Reset();
+                return new CarInputState { handbrake = true, talk = TalkHeld };
+            }
+            var s = ControlBindings.Driver.Read(CurrentGamepad);
+            EaseKeys(ref s);
+            return s;
 #else
             return default;
 #endif
         }
+
+        static readonly KeyRamp ramp = new KeyRamp();
+        static int rampedFrame = -1;
+
+#if ENABLE_INPUT_SYSTEM
+        /// <summary>Moves the ramps on once a frame, however many ask. After a while on foot they start afresh.</summary>
+        static void EaseKeys(ref CarInputState s)
+        {
+            if (Time.frameCount != rampedFrame)
+            {
+                if (Time.frameCount - rampedFrame > 1) ramp.Reset();
+                rampedFrame = Time.frameCount;
+                var p = ControlBindings.Driver;
+                ramp.Tick(s.steer, p.steer.activeControl?.device is Keyboard, s.throttle, p.throttle.activeControl?.device is Keyboard, SpeedOfCar(), Time.deltaTime);
+            }
+            s.steer = ramp.Steer;
+            s.throttle = ramp.Throttle;
+            s.keySteering = ramp.ByKeys;
+        }
+
+        /// <summary>The forward speed of the car this player drives, whoever's it is.</summary>
+        static float SpeedOfCar()
+        {
+            foreach (var car in CarController.All)
+                if (!car.Driverless && car.TryGetComponent(out Haptics.CarHaptics haptics) && haptics.locallyDriven) return car.ForwardSpeed;
+            return 0f;
+        }
+#endif
 
         /// <summary>The controls while they are out of the car. Call once per frame from Update.</summary>
         public static OnFootControls ReadOnFoot(bool useMouse)

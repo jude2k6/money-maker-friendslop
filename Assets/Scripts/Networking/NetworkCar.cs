@@ -441,13 +441,13 @@ namespace Downhill.Networking
             bool changed = s.throttle != lastSent.throttle || s.steer != lastSent.steer || s.handbrake != lastSent.handbrake || s.horn != lastSent.horn;
             if (changed || Time.unscaledTime - lastSendTime >= InputWatch.ResendEvery)
             {
-                SubmitAxesRpc(++sendSequence, s.throttle, s.steer, (byte)((s.handbrake ? HandbrakeHeld : 0) | (s.horn ? HornHeld : 0)));
+                SubmitAxesRpc(++sendSequence, s.throttle, s.steer, (byte)((s.handbrake ? HandbrakeHeld : 0) | (s.horn ? HornHeld : 0) | (s.keySteering ? KeySteering : 0)));
                 lastSent = s;
                 lastSendTime = Time.unscaledTime;
             }
         }
 
-        const byte HandbrakeHeld = 1, HornHeld = 2;
+        const byte HandbrakeHeld = 1, HornHeld = 2, KeySteering = 4;
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
         void SubmitAxesRpc(ushort sequence, float throttle, float steer, byte held)
@@ -464,7 +464,7 @@ namespace Downhill.Networking
                 throttle = Sanitize(throttle),
                 steer = Sanitize(steer),
                 handbrake = (held & HandbrakeHeld) != 0,
-                horn = (held & HornHeld) != 0,
+                horn = (held & HornHeld) != 0, keySteering = (held & KeySteering) != 0,
             });
         }
 

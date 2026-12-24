@@ -37,6 +37,10 @@ namespace Downhill.Towing
 
         public CarController Towed { get; private set; }
 
+        /// <summary>How near the rope is to snapping from its stretch alone, 1 being there. A full Tension01 is only about a tenth of the way.</summary>
+        public float SnapShare => !IsAttached || otherHitch == null || car.rearHitch == null ? 0f
+            : Mathf.Max(0f, Vector3.Distance(car.rearHitch.position, otherHitch.position) - ropeLength) * ropeSpring / breakForce;
+
         /// <summary>0 while slack, rising to 1 as the rope stretches past its length. Works on network clients too.</summary>
         public float Tension01
         {
@@ -71,26 +75,31 @@ namespace Downhill.Towing
 
         public bool TryAttach()
         {
+            if (!FindHitch(out var other, out var hitch)) return false;
+            Attach(other, hitch);
+            return true;
+        }
+
+        /// <summary>The nearest hitch on another car that the rope could be tied to from here. Works on network clients too.</summary>
+        public bool FindHitch(out CarController best, out Transform bestHitch)
+        {
+            best = null;
+            bestHitch = null;
             if (car.rearHitch == null) return false;
             Vector3 from = car.rearHitch.position;
-
-            CarController best = null;
-            Transform bestHitch = null;
             float bestDist = attachRange;
             foreach (var other in CarController.All)
             {
                 if (other == car || IsAlreadyTiedTo(other)) continue;
-                foreach (var hitch in new[] { other.frontHitch, other.rearHitch })
+                for (int i = 0; i < 2; i++)
                 {
+                    var hitch = i == 0 ? other.frontHitch : other.rearHitch;
                     if (hitch == null) continue;
                     float d = Vector3.Distance(from, hitch.position);
                     if (d < bestDist) { bestDist = d; best = other; bestHitch = hitch; }
                 }
             }
-            if (best == null) return false;
-
-            Attach(best, bestHitch);
-            return true;
+            return best != null;
         }
 
         bool IsAlreadyTiedTo(CarController other)

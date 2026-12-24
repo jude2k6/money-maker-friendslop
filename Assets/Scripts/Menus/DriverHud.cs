@@ -1,0 +1,210 @@
+using System.Collections.Generic;
+using Downhill.CameraRig;
+using Downhill.Cars;
+using Downhill.Controls;
+using Downhill.Networking;
+using Downhill.OnFoot;
+using Downhill.Radio;
+using Downhill.Replay;
+using Downhill.Rules;
+using Downhill.Rules.Run;
+using Downhill.Towing;
+using UnityEngine;
+
+namespace Downhill.Menus
+{
+    /// <summary>
+    /// The dashboard, at the bottom right: speed, damage, load and the tow rope of the car this machine's player is in,
+    /// whoever's it is and whether or not they drive it. It adds itself to every scene. What it says comes from
+    /// this machine's own copy of the car, which on a client the host keeps up to date.
+    /// </summary>
+    public class DriverHud : MonoBehaviour
+    {
+        const float Width = 380f, Margin = 14f, Refresh = 0.1f, StrainWarning = 0.8f;
+        static readonly Color Warning = new Color(1f, 0.35f, 0.3f), Calm = new Color(0.55f, 0.9f, 0.5f);
+
+        CarController car, last;
+        bool driving;
+        CarRadio radio; // their own car's, as that is the one they talk through
+
+        string speed = "", lines = "", hint;
+        float nextRefresh, nextSearch, taut;
+        bool tied, straining;
+        NetworkRun run;
+        GUIStyle dial, list, middle, plain;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Create()
+        {
+            if (FindAnyObjectByType<DriverHud>() == null) DontDestroyOnLoad(new GameObject("DriverHud", typeof(DriverHud)));
+        }
+
+        /// <summary>The car this machine's player is in, driving or not, or null while they are on foot.</summary>
+        void FindCar()
+        {
+            car = null;
+            driving = false;
+            radio = null;
+            foreach (var own in CarController.All)
+            {
+                if (own.TryGetComponent(out NetworkCar net) && net.IsSpawned)
+                {
+                    if (!net.IsOwner || !net.NetworkObject.IsPlayerObject) continue; // the host owns the wreck too
+                    car = net.Aboard;
+                    driving = car != null && net.Driven == car;
+                }
+                else if (own.TryGetComponent(out LocalCarInput _)) // the solo scenes
+                {
+                    driving = !own.Driverless;
+                    var walker = own.TryGetComponent(out CarBoarding boarding) ? boarding.Walker : null;
+                    car = driving ? own : walker != null && walker.Mount is CarSeat seat && seat != null ? seat.Boarding.Car : null;
+                }
+                else continue;
+                own.TryGetComponent(out radio);
+                return;
+            }
+        }
+
+        void Update()
+        {
+            FindCar();
+            if (car != last) (last, nextRefresh) = (car, 0f);
+            if (car == null) return;
+            if (driving && DriverControls.Read().resetPressed) OnFlipPressed();
+            if (Time.unscaledTime < nextRefresh) return;
+            nextRefresh = Time.unscaledTime + Refresh;
+            Read();
+        }
+
+        /// <summary>The host decides, but its answer would come too late to be any use, and the rules are the same here.</summary>
+        void OnFlipPressed()
+        {
+            if (!car.Simulate && car.CanFlip == FlipAnswer.Ok) car.Flipping.Flipped(); // the host does the same with its own
+        }
+
+        void Read()
+        {
+            speed = $"<size=46><b>{DamageWords.Speed(car.ForwardSpeed, ViewSettings.SpeedInMph)}</b></size> {DamageWords.SpeedUnit(ViewSettings.SpeedInMph)}";
+
+            var said = DamageWords.Of(car.damage, car.TryGetComponent(out CarAnimator animator) ? animator.HeldShut : CarPanels.None);
+            string load = LoadWords();
+            if (load != null) said.Add(load);
+            ReadRope(said);
+            if (radio != null && radio.IsTalking && radio.NoMicrophone) said.Add("No microphone found");
+            lines = string.Join("\n", said);
+            hint = driving ? Hint() : null;
+        }
+
+        string Hint()
+        {
+            var answer = car.CanFlip;
+            if (answer == FlipAnswer.NotTipped || answer == FlipAnswer.TooFast) return null; // still rolling, it may yet land on its wheels
+            string how = car.transform.up.y < FlipRules.Config.tippedUp ? "Tipped over" : "Stuck";
+            return answer == FlipAnswer.Ok ? $"{how}: press {DriverControls.FlipHelp()}" : $"{how}: {DriverControls.FlipHelp()} works again in {Mathf.CeilToInt(car.Flipping.Wait)} s";
+        }
+
+        /// <summary>
+        /// Every machine puts mods and stowed cargo on its own copy of the car. Only the host adds the people riding on it, so
+        /// a client does that here.
+        /// </summary>
+        string LoadWords()
+        {
+            if (!car.TryGetComponent(out CarLoad load)) return null;
+            var balance = load.Balance;
+            if (balance.mass <= 0f) return null; // not worked out yet
+            if (!car.Simulate && car.TryGetComponent(out CarBoarding boarding))
+            {
+                var riders = new List<Weight>();
+                foreach (var seat in new[] { boarding.Passenger, boarding.Roof })
+                    if (seat != null && seat.Rider != null) riders.Add(seat.RiderWeight);
+                if (riders.Count > 0) balance = LoadBalance.Combine(balance, riders);
+            }
+            Vector3 empty = car.centerOfMass;
+            return DamageWords.Load(balance, empty.x, empty.z, car.wheels[1].localPosition.x, car.wheels[0].localPosition.z, car.wheels[2].localPosition.z);
+        }
+
+        /// <summary>The rope behind this car, and one from a car towing it.</summary>
+        void ReadRope(List<string> said)
+        {
+            tied = car.TryGetComponent(out TowRope rope) && rope.IsAttached;
+            taut = tied ? rope.Tension01 : 0f;
+            straining = tied && rope.SnapShare > StrainWarning;
+            foreach (var other in CarController.All)
+            {
+                if (other == car || !other.TryGetComponent(out TowRope theirs) || theirs.Towed != car) continue;
+                tied = true;
+                taut = Mathf.Max(taut, theirs.Tension01);
+                straining |= theirs.SnapShare > StrainWarning;
+            }
+            if (!driving || rope == null || rope.IsAttached || car.TryGetComponent(out Winch winch) && winch.IsOut) return;
+            if (rope.FindHitch(out var near, out _)) said.Add($"Rope can reach: {NameOf(near)}");
+        }
+
+        string NameOf(CarController other)
+        {
+            if (!other.TryGetComponent(out NetworkCar net) || !net.IsSpawned) return other.name;
+            if (!net.NetworkObject.IsPlayerObject) return "the wreck";
+            if (net.IsOwner) return "your own car"; // while driving someone else's
+            if (run == null && Time.unscaledTime >= nextSearch)
+            {
+                nextSearch = Time.unscaledTime + 1f;
+                run = FindAnyObjectByType<NetworkRun>();
+            }
+            int player = run != null ? run.PlayerOfClient(net.OwnerClientId) : PlayerRoster.Nobody;
+            return player == PlayerRoster.Nobody ? "a teammate's car" : RunText.Player(player) + "'s car";
+        }
+
+        void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || car == null || DriverControls.MenuOpen || CrashTheatre.OnScreen != null) return;
+            MenuStyle.Prepare();
+            if (dial == null || dial.normal.background == null)
+            {
+                dial = new GUIStyle(MenuStyle.Hud) { richText = true, alignment = TextAnchor.LowerRight, wordWrap = false };
+                list = new GUIStyle(MenuStyle.Hud) { alignment = TextAnchor.MiddleRight };
+                plain = new GUIStyle(MenuStyle.Hud) { wordWrap = false };
+                plain.normal.background = null;
+                middle = new GUIStyle(MenuStyle.Hud) { fontSize = 24, wordWrap = false };
+            }
+            GUI.depth = 1; // behind every menu and prompt
+            var before = GUI.matrix;
+            var text = GUI.contentColor;
+            float scale = MenuStyle.Scale, width = Screen.width / scale, height = Screen.height / scale;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+
+            float bottom = height - Margin;
+            Rect Above(float across, float tall)
+            {
+                bottom -= tall;
+                var at = new Rect(width - Margin - across, bottom, across, tall);
+                bottom -= 4f;
+                return at;
+            }
+            GUI.Label(Above(200f, 72f), speed, dial);
+            if (tied) DrawStrain(Above(Width, 34f));
+            if (lines.Length > 0) GUI.Label(Above(Width, list.CalcHeight(new GUIContent(lines), Width)), lines, list);
+
+            if (hint != null)
+            {
+                GUI.contentColor = MenuStyle.Focus;
+                Vector2 size = middle.CalcSize(new GUIContent(hint));
+                GUI.Label(new Rect((width - size.x) / 2f, height * 0.725f - size.y / 2f, size.x, size.y), hint, middle); // over the prompts
+            }
+            GUI.matrix = before;
+            GUI.contentColor = text;
+        }
+
+        void DrawStrain(Rect at)
+        {
+            GUI.Label(at, GUIContent.none, MenuStyle.Hud);
+            GUI.Label(new Rect(at.x, at.y, 130f, at.height), straining ? "Rope snapping" : taut > 0f ? "Rope taut" : "Rope slack", plain);
+            var bar = new Rect(at.x + 136f, at.y + 11f, at.width - 148f, at.height - 22f);
+            var tint = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.25f);
+            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            GUI.color = straining ? Warning : Calm;
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * taut, bar.height), Texture2D.whiteTexture);
+            GUI.color = tint;
+        }
+    }
+}

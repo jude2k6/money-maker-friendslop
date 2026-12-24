@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Downhill.CameraRig
 {
     /// <summary>
-    /// Chase camera that swings behind the car's direction of travel and looks ahead. In first person it looks out
-    /// from the driver's seat instead.
+    /// Chase camera that swings behind the car's direction of travel and looks ahead. The mouse or right stick looks
+    /// round the car. It stays out of hills and trees, but nothing that moves ever pushes it about. In first person it
+    /// looks out from the driver's seat instead.
     /// </summary>
     public class FollowCamera : MonoBehaviour
     {
@@ -17,12 +18,18 @@ namespace Downhill.CameraRig
         public float lookAhead = 0.4f;
         public float positionSmoothing = 4f;
         public float rotationSmoothing = 6f;
-        [Header("First person")]
+        [Header("Looking round")]
         public float mouseDegreesPerPixel = 0.12f;
         public float stickDegreesPerSecond = 170f;
-        [Tooltip("Seconds without looking round before a moving driver looks ahead again.")]
-        public float recentreDelay = 3f;
+        [Tooltip("Degrees per second.")]
         public float recentreSpeed = 100f;
+        [Header("Keeping clear")]
+        [Tooltip("Room kept round the camera, metres.")]
+        public float clearance = 0.3f;
+        [Tooltip("How far it can be raised to stay over the ground behind a car going down a steep slope, metres.")]
+        public float mostRaise = 4f;
+        [Tooltip("With less room behind the car than this, metres, it looks down from above instead of from inside it.")]
+        public float closest = 3f;
 
         static readonly List<FollowCamera> all = new List<FollowCamera>();
 
@@ -31,7 +38,12 @@ namespace Downhill.CameraRig
         Vector3 lastTargetPos;
         Camera lens;
         readonly SeatedEyes eyes = new SeatedEyes();
-        float yaw, pitch, lastLook; // from straight ahead
+        float yaw, pitch, lastLook; // from straight ahead. In third person, from where the camera is by itself
+        Vector3 chase; // where that is, with nobody looking round and nothing in the way
+        readonly CameraRoom room = new CameraRoom();
+        readonly JumpWatch jumps = new JumpWatch();
+        float raise, widening;
+        static readonly RaycastHit[] hits = new RaycastHit[32];
         bool inside, wantInside;
 
         void Awake()
@@ -44,6 +56,7 @@ namespace Downhill.CameraRig
         {
             LookAhead();
             FirstPerson.ReleaseMouse();
+            if (lens != null) lens.fieldOfView = ViewSettings.ThirdPersonFov; // or a player on foot would keep the wide one
         }
 
         void OnDestroy() => all.Remove(this);
@@ -79,14 +92,17 @@ namespace Downhill.CameraRig
         void Update()
         {
             wantInside = target != null && FirstPerson.Wanted(); // or typing an address to join would switch it
-            if (Driver() == null) { FirstPerson.ReleaseMouse(); return; }
+            if (target == null) { FirstPerson.ReleaseMouse(); return; }
             var look = DriverControls.ReadLook(FirstPerson.HoldMouse());
-            float turn = look.lookX * mouseDegreesPerPixel + look.stickX * stickDegreesPerSecond * Time.deltaTime;
-            float tip = look.lookY * mouseDegreesPerPixel + look.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
+            float mouse = mouseDegreesPerPixel * ViewSettings.MouseSensitivity, stick = stickDegreesPerSecond * ViewSettings.StickSensitivity * Time.deltaTime;
+            float turn = look.lookX * mouse + look.stickX * stick;
+            float tip = look.lookY * mouse * (ViewSettings.InvertMouseY ? -1f : 1f) + look.stickY * stick * 0.6f * (ViewSettings.InvertStickY ? -1f : 1f);
             if (turn != 0f || tip != 0f) lastLook = Time.time;
-            yaw = ViewMath.SeatYaw(yaw, turn);
-            pitch = ViewMath.SeatPitch(pitch - tip);
-            if (Time.time - lastLook < recentreDelay || velocity.sqrMagnitude < 9f) return;
+            bool seated = Driver() != null;
+            yaw = seated ? ViewMath.SeatYaw(yaw, turn) : ViewMath.Wrap(yaw + turn);
+            pitch = seated ? ViewMath.SeatPitch(pitch - tip) : ViewMath.ChaseTip(pitch - tip, Mathf.Atan2(height - 1f, distance) * Mathf.Rad2Deg);
+            float delay = ViewSettings.RecentreDelay;
+            if (delay <= 0f || Time.time - lastLook < delay || velocity.sqrMagnitude < 9f) return;
             yaw = Mathf.MoveTowards(yaw, 0f, recentreSpeed * Time.deltaTime);
             pitch = Mathf.MoveTowards(pitch, 0f, recentreSpeed * 0.5f * Time.deltaTime);
         }
@@ -95,6 +111,11 @@ namespace Downhill.CameraRig
         bool LookFromInside()
         {
             var seat = Driver();
+            if (seat != null && !inside)
+            {
+                yaw = pitch = 0f; // these were from behind the car
+                if (lens != null) lens.fieldOfView = ViewSettings.ThirdPersonFov; // what FirstPerson goes back to
+            }
             FirstPerson.Show(lens, seat != null ? seat.driver : null);
             if (seat == null)
             {
@@ -114,8 +135,13 @@ namespace Downhill.CameraRig
             // clients where the car's body is kinematic.
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             Vector3 targetNow = target.transform.position;
-            if ((targetNow - lastTargetPos).sqrMagnitude > 50f * 50f) { eyes.Reset(); SnapToTarget(); LookFromInside(); return; } // put somewhere else, not driven there
-            velocity = Vector3.Lerp(velocity, (targetNow - lastTargetPos) / dt, 1f - Mathf.Exp(-10f * dt));
+            // Put somewhere else, not driven there. A slow frame's real length counts, as the car catches up on all of it.
+            if (jumps.Tick((targetNow - lastTargetPos).magnitude, Mathf.Max(dt, Time.unscaledDeltaTime)))
+            {
+                LookAhead();
+                SnapToTarget();
+            }
+            else velocity = Vector3.Lerp(velocity, (targetNow - lastTargetPos) / dt, 1f - Mathf.Exp(-10f * dt));
             lastTargetPos = targetNow;
             if (LookFromInside()) return;
 
@@ -129,10 +155,89 @@ namespace Downhill.CameraRig
 
             Vector3 targetPos = target.transform.position; // interpolated, unlike Rigidbody.position
             Vector3 pos = targetPos - heading * distance + Vector3.up * height;
-            transform.position = Vector3.Lerp(transform.position, pos, 1f - Mathf.Exp(-positionSmoothing * Time.deltaTime));
+            chase = Vector3.Lerp(chase, pos, 1f - Mathf.Exp(-positionSmoothing * Time.deltaTime));
 
-            Vector3 lookAt = targetPos + vel * lookAhead + Vector3.up;
+            Vector3 middle = targetPos + Vector3.up;
+            transform.position = KeepClear(middle, LookRound(middle), dt);
+            // Looking to the side, the car stays in the middle of the picture.
+            Vector3 lookAt = middle + vel * (lookAhead * Mathf.Clamp01(1f - Mathf.Abs(yaw) / 90f));
             transform.rotation = Quaternion.LookRotation(lookAt - transform.position, Vector3.up);
+
+            widening = ViewMath.Ease(widening, ViewSettings.FovWidensWithSpeed ? ViewMath.Widening(vel.magnitude) : 0f, 3f, 3f, dt);
+            if (lens != null) lens.fieldOfView = ViewSettings.ThirdPersonFov + widening;
+        }
+
+        /// <summary>Where the driver has moved the camera to, round the car. Left alone it is where it was.</summary>
+        Vector3 LookRound(Vector3 middle)
+        {
+            if (yaw == 0f && pitch == 0f) return chase;
+            Vector3 away = chase - middle;
+            float usual = Mathf.Asin(Mathf.Clamp(away.y / Mathf.Max(0.01f, away.magnitude), -1f, 1f)) * Mathf.Rad2Deg;
+            Vector3 flat = Vector3.ProjectOnPlane(away, Vector3.up);
+            flat = flat.sqrMagnitude > 0.01f ? flat.normalized : -heading;
+            Quaternion level = Quaternion.AngleAxis(yaw, Vector3.up) * Quaternion.LookRotation(-flat, Vector3.up);
+            return middle + level * Quaternion.Euler(ViewMath.Elevate(usual, pitch), 0f, 0f) * Vector3.back * away.magnitude;
+        }
+
+        /// <summary>
+        /// Keeps the camera out of the scenery. Over the ground it is raised, as on a steep slope the hill behind the car
+        /// is always in the way, and for anything else it comes nearer.
+        /// </summary>
+        Vector3 KeepClear(Vector3 middle, Vector3 at, float dt)
+        {
+            float need = Mathf.Clamp(GroundUnder(at, middle.y) + clearance * 2f - at.y, 0f, mostRaise);
+            // Eased over bumps, but never so late that the hill gets in the way.
+            raise = Mathf.Max(ViewMath.Ease(raise, need, 10f, 3f, dt), need - clearance * 0.8f);
+            at += Vector3.up * raise;
+
+            Vector3 from = middle, way = at - from;
+            float free = Free(from, way);
+            // The middle itself can be in the ground, with the car on its nose.
+            for (int i = 0; i < 2 && free < 0f; i++)
+            {
+                from += Vector3.up * 0.8f;
+                way = at - from;
+                free = Free(from, way);
+            }
+            float wanted = way.magnitude;
+            if (wanted < 0.01f) return at;
+            float left = room.Tick(wanted, free < 0f ? wanted : free, dt);
+            if (!room.Blocked) return at;
+            Vector3 place = from + way / wanted * left;
+            if (left >= closest) return place;
+            Vector3 up = Vector3.up * (closest - left);
+            float over = Free(place, up);
+            return place + (over < 0f ? up : Vector3.ClampMagnitude(up, over));
+        }
+
+        /// <summary>How far the camera can go this way before it meets the scenery, or -1 if it is in it already.</summary>
+        float Free(Vector3 from, Vector3 way)
+        {
+            float free = way.magnitude;
+            int count = Physics.SphereCastNonAlloc(from, clearance, way, hits, free, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!IsScenery(hits[i])) continue;
+                if (hits[i].distance <= 0f) return -1f;
+                free = Mathf.Min(free, hits[i].distance);
+            }
+            return free;
+        }
+
+        /// <summary>
+        /// Everything that can move has a body: this car and any other, whoever and whatever is on them or tied to them, loose
+        /// cargo and parts. The camera looks past all of those, or it would jump about.
+        /// </summary>
+        static bool IsScenery(RaycastHit hit) => hit.rigidbody == null;
+
+        /// <summary>The height of the terrain below or above a place, or far down if there is none.</summary>
+        float GroundUnder(Vector3 at, float carHeight)
+        {
+            float top = Mathf.Max(at.y, carHeight) + 30f, best = float.NegativeInfinity;
+            int count = Physics.RaycastNonAlloc(new Vector3(at.x, top, at.z), Vector3.down, hits, 60f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (hits[i].collider is TerrainCollider) best = Mathf.Max(best, hits[i].point.y);
+            return best;
         }
 
         public void SnapToTarget()
@@ -143,7 +248,10 @@ namespace Downhill.CameraRig
             Vector3 targetPos = target.transform.position;
             lastTargetPos = targetPos;
             velocity = Vector3.zero;
-            transform.position = targetPos - heading * distance + Vector3.up * height;
+            transform.position = chase = targetPos - heading * distance + Vector3.up * height;
+            room.Reset();
+            jumps.Reset();
+            raise = 0f;
             transform.rotation = Quaternion.LookRotation(targetPos + Vector3.up - transform.position, Vector3.up);
         }
     }

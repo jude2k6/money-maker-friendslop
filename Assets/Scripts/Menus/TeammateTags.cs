@@ -12,13 +12,14 @@ namespace Downhill.Menus
 {
     /// <summary>
     /// A small name and distance over each teammate. It is drawn on top of the world, so fog, night and the storm
-    /// don't hide it. Teammates out of view have no tag unless they are in trouble, when it waits at the edge.
+    /// don't hide it. Teammates out of view have no tag unless they are in trouble, when it waits at the edge. So
+    /// does the tag that shows a player on foot the way back to their own car.
     /// NetworkRun adds this to itself.
     /// </summary>
     public class TeammateTags : MonoBehaviour
     {
         const float Width = 240f, LineHeight = 20f, Above = 1.6f, Edge = 8f, TopClear = 110f, BottomClear = 170f;
-        static readonly Color Trouble = new Color(1f, 0.45f, 0.35f), Walking = new Color(0.6f, 0.85f, 1f);
+        static readonly Color Trouble = new Color(1f, 0.45f, 0.35f), Walking = new Color(0.6f, 0.85f, 1f), Own = new Color(1f, 0.85f, 0.45f);
 
         public NetworkRun run;
 
@@ -92,27 +93,38 @@ namespace Downhill.Menus
                 float alpha = TagRules.Alpha(distance, doing, config);
                 if (alpha <= 0.02f) continue;
 
-                bool twoLines = TagRules.Note(doing) != null;
-                Vector3 seen = cam.WorldToViewportPoint(at + Vector3.up * Above);
-                float x = seen.x * width, y = (1f - seen.y) * height;
-                bool inView = seen.z > 0f && seen.x >= 0f && seen.x <= 1f && seen.y >= 0f && seen.y <= 1f;
-                if (!inView)
-                {
-                    if (!TagRules.Trouble(doing)) continue;
-                    // At the side they are on, which behind the camera isn't what the sums above give.
-                    bool right = cam.transform.InverseTransformPoint(at).x >= 0f;
-                    x = right ? width : 0f;
-                    y = seen.z > 0f ? y : height / 2f;
-                }
-                float tall = twoLines ? 2f * LineHeight : LineHeight;
-                var rect = new Rect(Mathf.Clamp(x - Width / 2f, Edge, width - Width - Edge), Mathf.Clamp(y - tall, TopClear, height - BottomClear), Width, tall);
-                // Teammates close together: stack the tags rather than print one over another.
-                for (int i = 0; i < tags.Count; i++)
-                    if (rect.Overlaps(tags[i].at)) { rect.y = tags[i].at.y - tall - 2f; i = -1; }
                 Color color = TagRules.Trouble(doing) ? Trouble : doing == TagState.OnFoot ? Walking : Color.white;
                 color.a = alpha;
-                tags.Add(new Tag { at = rect, color = color, text = TagRules.Label(RunText.Player(id), distance, doing) });
+                Add(cam, width, height, at, TagRules.Note(doing) != null ? 2 : 1, atEdge: TagRules.Trouble(doing), color, TagRules.Label(RunText.Player(id), distance, doing));
             }
+
+            if (mine.Aboard != null) return;
+            if (state?.FindPlayer(run.LocalPlayer)?.ride == Ride.OnFoot) return; // a wreck, or for a newcomer not on the mountain
+            Vector3 parked = mine.transform.position + Vector3.up;
+            string own = TagRules.OwnCar(Vector3.Distance(parked, mine.VoicePoint), config);
+            if (own != null) Add(cam, width, height, parked, 1, atEdge: true, Own, own);
+        }
+
+        /// <param name="atEdge">Out of view it waits at the edge of the screen, instead of not being there.</param>
+        void Add(Camera cam, float width, float height, Vector3 at, int lines, bool atEdge, Color color, string text)
+        {
+            Vector3 seen = cam.WorldToViewportPoint(at + Vector3.up * Above);
+            float x = seen.x * width, y = (1f - seen.y) * height;
+            bool inView = seen.z > 0f && seen.x >= 0f && seen.x <= 1f && seen.y >= 0f && seen.y <= 1f;
+            if (!inView)
+            {
+                if (!atEdge) return;
+                // At the side they are on, which behind the camera isn't what the sums above give.
+                bool right = cam.transform.InverseTransformPoint(at).x >= 0f;
+                x = right ? width : 0f;
+                y = seen.z > 0f ? y : height / 2f;
+            }
+            float tall = lines * LineHeight;
+            var rect = new Rect(Mathf.Clamp(x - Width / 2f, Edge, width - Width - Edge), Mathf.Clamp(y - tall, TopClear, height - BottomClear), Width, tall);
+            // Teammates close together: stack the tags rather than print one over another.
+            for (int i = 0; i < tags.Count; i++)
+                if (rect.Overlaps(tags[i].at)) { rect.y = tags[i].at.y - tall - 2f; i = -1; }
+            tags.Add(new Tag { at = rect, color = color, text = text });
         }
     }
 }
