@@ -264,7 +264,7 @@ namespace Downhill.Menus
             GUILayout.BeginHorizontal();
             if (run.IsServer) hostButtons?.Invoke();
             GUILayout.FlexibleSpace();
-            // A gamepad has no F11 or F12.
+            // A gamepad has no F11.
             gui.Button("Paint and clothes", PaintScreen.Toggle, GUILayout.ExpandWidth(false));
 #if ENABLE_INPUT_SYSTEM
             gui.Button("Controls", ControlsScreen.Toggle, GUILayout.ExpandWidth(false));

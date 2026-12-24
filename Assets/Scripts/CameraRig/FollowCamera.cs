@@ -8,7 +8,7 @@ namespace Downhill.CameraRig
 {
     /// <summary>
     /// Chase camera that swings behind the car's direction of travel and looks ahead. The mouse or right stick looks
-    /// round the car. It stays out of hills and trees, but nothing that moves ever pushes it about. In first person it
+    /// round the car, and the look back button looks behind for as long as it is held. It stays out of hills and trees, but nothing that moves ever pushes it about. In first person it
     /// looks out from the driver's seat instead.
     /// </summary>
     public class FollowCamera : MonoBehaviour
@@ -45,7 +45,11 @@ namespace Downhill.CameraRig
         readonly JumpWatch jumps = new JumpWatch();
         float raise, widening;
         static readonly RaycastHit[] hits = new RaycastHit[32];
-        bool inside, wantInside;
+        bool inside, wantInside, lookingBack;
+
+        // Looking back is over the top of where they were looking, which is as it was when they let go.
+        float ViewYaw => lookingBack ? 180f : yaw;
+        float ViewPitch => lookingBack ? 0f : pitch;
 
         void Awake()
         {
@@ -66,7 +70,7 @@ namespace Downhill.CameraRig
         public static FollowCamera Following(Rigidbody car) => all.Find(c => c.enabled && c.target == car);
 
         /// <summary>In first person, and not looking out through the windscreen.</summary>
-        public bool LooksAside => inside && Mathf.Abs(yaw) > 50f;
+        public bool LooksAside => inside && Mathf.Abs(ViewYaw) > 50f;
 
         /// <summary>This machine's camera, whatever it is watching.</summary>
         public static FollowCamera Current => all.Count > 0 ? all[0] : null;
@@ -81,7 +85,7 @@ namespace Downhill.CameraRig
 
         void LookAhead()
         {
-            inside = false;
+            inside = lookingBack = false;
             yaw = pitch = 0f;
             eyes.Reset();
         }
@@ -95,6 +99,19 @@ namespace Downhill.CameraRig
             wantInside = target != null && FirstPerson.Wanted(); // or typing an address to join would switch it
             if (target == null) { FirstPerson.ReleaseMouse(); return; }
             var look = DriverControls.ReadLook(FirstPerson.HoldMouse());
+            bool back = DriverControls.LookBackHeld;
+            if (back != lookingBack)
+            {
+                lookingBack = back;
+                // The other side of the car has its own hill and its own trees.
+                room.Reset();
+                raise = 0f;
+            }
+            if (back)
+            {
+                lastLook += Time.deltaTime; // or it would swing back to ahead while they aren't looking there
+                return;
+            }
             FirstPerson.Adjust(ref look);
             float turn = look.lookX * mouseDegreesPerPixel + look.stickX * stickDegreesPerSecond * Time.deltaTime;
             float tip = look.lookY * mouseDegreesPerPixel + look.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
@@ -119,7 +136,7 @@ namespace Downhill.CameraRig
                 return false;
             }
             inside = true;
-            eyes.Place(transform, target.transform, seat.Hips.position, CarBody.ShapeOf(seat).eyeLift, yaw, pitch);
+            eyes.Place(transform, target.transform, seat.Hips.position, CarBody.ShapeOf(seat).eyeLift, ViewYaw, ViewPitch);
             return true;
         }
 
@@ -156,7 +173,7 @@ namespace Downhill.CameraRig
             Vector3 middle = targetPos + Vector3.up;
             transform.position = KeepClear(middle, LookRound(middle), dt);
             // Looking to the side, the car stays in the middle of the picture.
-            Vector3 lookAt = middle + vel * (lookAhead * Mathf.Clamp01(1f - Mathf.Abs(yaw) / 90f));
+            Vector3 lookAt = middle + vel * (lookAhead * Mathf.Clamp01(1f - Mathf.Abs(ViewYaw) / 90f));
             transform.rotation = Quaternion.LookRotation(lookAt - transform.position, Vector3.up);
 
             widening = ViewMath.Ease(widening, GameSettings.FovWidensWithSpeed ? ViewMath.Widening(vel.magnitude) : 0f, 3f, 3f, dt);
@@ -166,13 +183,13 @@ namespace Downhill.CameraRig
         /// <summary>Where the driver has moved the camera to, round the car. Left alone it is where it was.</summary>
         Vector3 LookRound(Vector3 middle)
         {
-            if (yaw == 0f && pitch == 0f) return chase;
+            if (ViewYaw == 0f && ViewPitch == 0f) return chase;
             Vector3 away = chase - middle;
             float usual = Mathf.Asin(Mathf.Clamp(away.y / Mathf.Max(0.01f, away.magnitude), -1f, 1f)) * Mathf.Rad2Deg;
             Vector3 flat = Vector3.ProjectOnPlane(away, Vector3.up);
             flat = flat.sqrMagnitude > 0.01f ? flat.normalized : -heading;
-            Quaternion level = Quaternion.AngleAxis(yaw, Vector3.up) * Quaternion.LookRotation(-flat, Vector3.up);
-            return middle + level * Quaternion.Euler(ViewMath.Elevate(usual, pitch), 0f, 0f) * Vector3.back * away.magnitude;
+            Quaternion level = Quaternion.AngleAxis(ViewYaw, Vector3.up) * Quaternion.LookRotation(-flat, Vector3.up);
+            return middle + level * Quaternion.Euler(ViewMath.Elevate(usual, ViewPitch), 0f, 0f) * Vector3.back * away.magnitude;
         }
 
         /// <summary>

@@ -69,7 +69,7 @@ namespace Downhill.Menus
         {
             const float bar = 70f;
             GUI.Box(new Rect(0f, 0f, width, bar), $"Best crash: {WhoseCrash}, {CrashFacts.Of(replay.Clip).Describe(replay.Clip.speed, Settings.GameSettings.SpeedInMph)}", MenuStyle.Cover);
-            GUI.Box(new Rect(0f, height - bar, width, bar), "Enter, A or a click skips", MenuStyle.Cover);
+            GUI.Box(new Rect(0f, height - bar, width, bar), DriverControls.OnGamepad ? "A skips" : "Enter or a click skips", MenuStyle.Cover);
             if (Event.current.type == EventType.MouseDown && Time.unscaledTime > skippableFrom) { Event.current.Use(); StopReplay(); }
         }
     }

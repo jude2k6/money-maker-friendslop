@@ -31,6 +31,15 @@ namespace Downhill.OnFoot
         readonly EmoteWheel wheel = new EmoteWheel();
         Transform view;
         float yaw, pitch = 14f, lastLook = -10f;
+        readonly SprintLatch sprint = new SprintLatch();
+        bool lookingBack;
+        float lastHeight;
+
+        /// <summary>Faster down than any jump lands, m/s: they are falling.</summary>
+        const float FallingSpeed = 8f;
+
+        /// <summary>Where the camera looks. They walk and face as before while looking back.</summary>
+        float ViewYaw => lookingBack ? yaw + 180f : yaw;
         Vector3 focus;
         Camera lens;
         readonly SeatedEyes seated = new SeatedEyes();
@@ -58,6 +67,7 @@ namespace Downhill.OnFoot
                 yaw = view.eulerAngles.y;
             }
             focus = walker.Focus;
+            lastHeight = walker.transform.position.y;
         }
 
         void OnDestroy()
@@ -77,6 +87,12 @@ namespace Downhill.OnFoot
             var s = DriverControls.ReadOnFoot(looking);
             Emoting(ref s);
             FirstPerson.Adjust(ref s);
+            lookingBack = DriverControls.LookBackHeld;
+            if (lookingBack)
+            {
+                s.lookX = s.lookY = s.stickX = s.stickY = 0f;
+                lastLook += Time.deltaTime; // or it would swing back meanwhile
+            }
 
             float turn = s.lookX * mouseDegreesPerPixel + s.stickX * stickDegreesPerSecond * Time.deltaTime;
             float tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
@@ -91,10 +107,16 @@ namespace Downhill.OnFoot
             }
             else pitch = ViewMath.FootPitch(pitch - tip);
             bool moving = s.right * s.right + s.forward * s.forward > 0.04f;
-            if (moving && !inside && !walker.Limp && seat == null && SettingsRules.Recentres(GameSettings.RecentreDelay, Time.time - lastLook))
+            if (moving && !lookingBack && !inside && !walker.Limp && seat == null && SettingsRules.Recentres(GameSettings.RecentreDelay, Time.time - lastLook))
                 yaw = WalkMath.Recentre(yaw, walker.transform.eulerAngles.y, recentreSpeed, Time.deltaTime);
 
-            var state = new WalkInputState { sprint = s.sprint, jumpPressed = s.jumpPressed, usePressed = s.usePressed };
+            float height = walker.transform.position.y;
+            bool falling = lastHeight - height > FallingSpeed * Time.deltaTime && Time.deltaTime > 0f;
+            lastHeight = height;
+            bool sprinting = sprint.Tick(GameSettings.SprintMode, s.sprint, s.sprintPressed, s.sprintByPad, moving,
+                DriverControls.MenuOpen || walker.Limp || walker.Riding || falling, Time.deltaTime);
+
+            var state = new WalkInputState { sprint = sprinting, jumpPressed = s.jumpPressed, usePressed = s.usePressed };
             if (inside && !walker.Riding) state.facing = WalkMath.PackFacing(yaw);
             // A passenger leans to the car's left and right, whichever way they look.
             WalkMath.Heading(seat != null ? carYaw : yaw, s.right, s.forward, out state.moveX, out state.moveZ);
@@ -170,15 +192,15 @@ namespace Downhill.OnFoot
             if (seat != null)
             {
                 float raise = seat.OnRoof ? 0f : CarBody.ShapeOf(seat).eyeLift;
-                seated.Place(view, seat.transform, seat.Saddle.position, raise + overLoad, Mathf.DeltaAngle(carYaw, yaw), pitch);
+                seated.Place(view, seat.transform, seat.Saddle.position, raise + overLoad, Mathf.DeltaAngle(carYaw, ViewYaw), pitch);
                 return true;
             }
             // Upright, however an animal or a sled tips.
             var mount = walker.Mount;
             Vector3 eyes = mount != null ? mount.Saddle.position + mount.Saddle.up * ViewMath.EyesAboveHips : walker.transform.position + Vector3.up * ViewMath.EyesAboveFeet;
-            eyes += Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * ViewMath.EyesAhead;
+            eyes += Quaternion.Euler(0f, ViewYaw, 0f) * Vector3.forward * ViewMath.EyesAhead;
             eyes.y = steady.Tick(eyes.y, 0.08f, Time.deltaTime) + overLoad;
-            view.SetPositionAndRotation(eyes, Quaternion.Euler(pitch, yaw, 0f));
+            view.SetPositionAndRotation(eyes, Quaternion.Euler(pitch, ViewYaw, 0f));
             return true;
         }
 
@@ -190,7 +212,7 @@ namespace Downhill.OnFoot
             // At a car's speed, easing would leave the view far behind.
             // Nor when they have been put somewhere else.
             focus = seat != null || (walker.Focus - focus).sqrMagnitude > 100f ? walker.Focus : Vector3.Lerp(focus, walker.Focus, 1f - Mathf.Exp(-18f * Time.deltaTime));
-            Quaternion facing = Quaternion.Euler(pitch, yaw, 0f);
+            Quaternion facing = Quaternion.Euler(pitch, ViewYaw, 0f);
             float room = distance;
             // Don't go inside the scenery. While limp the loose limbs would get in the way.
             if (seat != null) room = RoomBehind(seat, facing);

@@ -1,5 +1,6 @@
 using System;
 using Downhill.CameraRig;
+using Downhill.Controls;
 using Downhill.Rules.Run;
 using UnityEngine;
 
@@ -12,12 +13,14 @@ namespace Downhill.Settings
         const string MousePref = "MouseSensitivity", StickPref = "StickSensitivity", MouseYPref = "InvertMouseY", StickYPref = "InvertStickY";
         const string ThirdFovPref = "ThirdPersonFov", RecentrePref = "RecentreDelay", SpeedFovPref = "FovWidensWithSpeed";
         const string MphPref = "SpeedInMph", TextPref = "TextScale";
+        const string SprintPref = "SprintMode";
 
         /// <summary>For Check Everything: the settings that are numbers, whether they are saved as whole ones, and what is made of them.</summary>
         public static readonly (string key, bool whole, Func<float> used)[] Numbers =
         {
             (MousePref, false, () => MouseSensitivity), (StickPref, false, () => StickSensitivity), (RecentrePref, false, () => RecentreDelay), (TextPref, false, () => TextScale),
             (ThirdFovPref, true, () => ThirdPersonFov), (FieldPref, true, () => FirstPersonField),
+            (SprintPref, true, () => (int)SprintMode),
         };
 
         /// <summary>How fast the mouse looks round, times the usual.</summary>
@@ -65,6 +68,17 @@ namespace Downhill.Settings
         {
             get => PlayerPrefs.GetInt(SpeedFovPref, 0) == 1;
             set => Put(SpeedFovPref, value);
+        }
+
+        /// <summary>How the sprint button works on foot.</summary>
+        public static SprintMode SprintMode
+        {
+            get
+            {
+                int saved = PlayerPrefs.GetInt(SprintPref, 0);
+                return saved == (int)SprintMode.Hold || saved == (int)SprintMode.Toggle ? (SprintMode)saved : SprintMode.Usual;
+            }
+            set => Put(SprintPref, (int)value);
         }
 
         public static bool SpeedInMph

@@ -38,6 +38,8 @@ namespace Downhill.Controls
         public string path;
         /// <summary>The player chose this path, or cleared it.</summary>
         public bool overridden;
+        /// <summary>Which of the action's defaults it is (see <see cref="DefaultBinding.slot"/>).</summary>
+        public string slot;
 
         public static BindingPath Plain(string action, DeviceFamily family, string path) =>
             new BindingPath { action = action, family = family, composite = -1, part = "", path = path };
@@ -71,16 +73,74 @@ namespace Downhill.Controls
             string.IsNullOrWhiteSpace(path) || path.Trim().Equals("<none>", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// Whether the player has moved some other action onto this binding's path, on the same device. A default
+        /// Whether two paths are pressed by the same thing: the same control, or one inside the other, as the D-pad's
+        /// right is inside its left-and-right axis.
+        /// </summary>
+        public static bool Overlaps(string a, string b)
+        {
+            if (IsUnbound(a) || IsUnbound(b)) return false;
+            a = a.ToLowerInvariant();
+            b = b.ToLowerInvariant();
+            return a == b || Covers(a, b) || Covers(b, a);
+        }
+
+        static bool Covers(string whole, string part)
+        {
+            if (part.StartsWith(whole + "/", StringComparison.Ordinal)) return true;
+            bool x = whole.EndsWith("/x", StringComparison.Ordinal), y = whole.EndsWith("/y", StringComparison.Ordinal);
+            if (!x && !y) return false;
+            string of = whole.Substring(0, whole.Length - 2);
+            return x ? part == of + "/left" || part == of + "/right" : part == of + "/up" || part == of + "/down";
+        }
+
+        /// <summary>
+        /// Whether the player has moved some other action onto this binding's control, on the same device. A default
         /// added since they saved would then make one control do two things.
         /// </summary>
         public static bool IsTaken(BindingPath binding, IEnumerable<BindingPath> bindings)
         {
-            if (IsUnbound(binding.path)) return false;
             foreach (var b in bindings)
-                if (b.overridden && b.action != binding.action && b.family == binding.family &&
-                    string.Equals(b.path, binding.path, StringComparison.OrdinalIgnoreCase)) return true;
+                if (b.overridden && b.action != binding.action && b.family == binding.family && Overlaps(b.path, binding.path)) return true;
             return false;
+        }
+
+        /// <summary>
+        /// What else has to change when one binding is moved, so that no control does two things at once: whatever had
+        /// the new control gets the old one. That may in turn be in use by a third, listened to at another time than the
+        /// one that moved, which then moves along with it.
+        /// </summary>
+        /// <param name="index">The binding that was moved.</param>
+        /// <returns>Other bindings' places in the list, with the path each gets.</returns>
+        public static List<(int index, string path)> Swaps(IList<BindingPath> bindings, int index, string oldPath, string newPath)
+        {
+            var changes = new List<(int, string)>();
+            if (IsUnbound(newPath) || string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase)) return changes;
+            var moved = bindings[index];
+            var paths = new string[bindings.Count];
+            for (int i = 0; i < bindings.Count; i++) paths[i] = bindings[i].path;
+            paths[index] = newPath;
+
+            bool Clash(int i, int with, string path) =>
+                i != with && bindings[i].family == moved.family && ControlLayout.Shares(bindings[i].action, bindings[with].action) && Overlaps(paths[i], path);
+
+            var displaced = new List<int>();
+            for (int i = 0; i < bindings.Count; i++)
+                if (Clash(i, index, newPath)) displaced.Add(i);
+
+            foreach (int i in displaced)
+            {
+                // Half a control can't be swapped for a whole one.
+                string give = !IsUnbound(oldPath) && string.Equals(paths[i], newPath, StringComparison.OrdinalIgnoreCase) ? oldPath : "";
+                paths[i] = give;
+                changes.Add((i, give));
+                for (int k = 0; k < bindings.Count; k++)
+                {
+                    if (k == index || displaced.Contains(k) || !Clash(k, i, give)) continue;
+                    paths[k] = ControlLayout.Shares(bindings[k].action, moved.action) ? "" : newPath;
+                    changes.Add((k, paths[k]));
+                }
+            }
+            return changes;
         }
 
         /// <summary>

@@ -42,6 +42,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/OnFoot/CarryMath.cs"
   "$ROOT"/Assets/Scripts/OnFoot/{BoardingRules,PassengerRules}.cs
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
+  "$ROOT"/Assets/Scripts/Controls/{ControlLayout,InputState}.cs
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
   "$ROOT"/Assets/Scripts/Menus/{MenuFocus,KaChing,TagRules,DamageWords}.cs
   "$ROOT"/Assets/Scripts/Settings/{QualityRules,SettingsRules,DisplayRules}.cs

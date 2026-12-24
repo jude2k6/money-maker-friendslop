@@ -22,12 +22,12 @@ namespace Downhill.EditorTools.Checks
 
         internal static void Run(CheckReport report)
         {
-            if (TryPacked(report, "Saved paint", PaintKey, "paint the car (F12)", out ulong packed))
+            if (TryPacked(report, "Saved paint", PaintKey, "paint the car (pause menu, Paint and clothes)", out ulong packed))
             {
                 var job = new PaintJob(packed);
                 var panels = Enumerable.Range(0, PaintJob.PanelCount).Select(i => (PaintPanel)i).ToList();
                 string colors = string.Join(", ", panels.Where(p => job[p] > 0 && job[p] <= PaintJob.Palette.Length).Select(p => $"{p} {PaintJob.Palette[job[p] - 1].name}"));
-                if (!job.Checked().Equals(job)) report.Warn("Saved paint", "it has a colour or finish that no longer exists, which goes back to the default", "Repaint the car (F12). Colours should only ever be added to the end of PaintJob.Palette");
+                if (!job.Checked().Equals(job)) report.Warn("Saved paint", "it has a colour or finish that no longer exists, which goes back to the default", "Repaint the car (pause menu, Paint and clothes). Colours should only ever be added to the end of PaintJob.Palette");
                 else if (panels.Any(p => job.Finish(p) != PaintFinish.Factory))
                 {
                     report.Pass("Saved paint loads", $"{(colors.Length > 0 ? colors : "default colours")}, with finishes");
@@ -35,11 +35,11 @@ namespace Downhill.EditorTools.Checks
                 }
                 else report.Pass("Saved paint loads, and has no finishes, as if saved before there were any", colors.Length > 0 ? colors : "default colours");
             }
-            if (TryPacked(report, "Saved clothes", LookKey, "dress the driver (F12)", out packed))
+            if (TryPacked(report, "Saved clothes", LookKey, "dress the driver (pause menu, Paint and clothes)", out packed))
             {
                 var look = new PlayerLook(packed);
                 if (look.Checked().Equals(look)) report.Pass("Saved clothes load", PlayerLook.HatNames[look[LookSlot.Hat]]);
-                else report.Warn("Saved clothes", "something they had on no longer exists, and goes back to the default", "Pick again (F12)");
+                else report.Warn("Saved clothes", "something they had on no longer exists, and goes back to the default", "Pick again (pause menu, Paint and clothes)");
             }
             Controls(report);
             Tuning(report);
@@ -71,7 +71,8 @@ namespace Downhill.EditorTools.Checks
             var mine = new DriverProfile("Driver", KeyboardDefaults.Wasd, KeyboardDefaults.Arrows);
             try
             {
-                if (!profiles.TryGetValue(mine.id, out string json)) { report.Fail("Saved controls", "the file has none for the driver", again); return; }
+                string json = ControlLayout.SavedProfile(profiles);
+                if (json == null) { report.Fail("Saved controls", "the file has none for the driver", again); return; }
                 if (string.IsNullOrEmpty(json)) { report.Pass("Saved controls load", "all defaults"); return; }
                 int saved = JsonUtility.FromJson<Overrides>(json)?.bindings?.Length ?? 0;
                 UnityEngine.InputSystem.InputActionRebindingExtensions.LoadBindingOverridesFromJson(mine.asset, json);

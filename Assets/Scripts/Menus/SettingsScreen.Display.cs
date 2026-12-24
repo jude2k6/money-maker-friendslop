@@ -111,6 +111,10 @@ namespace Downhill.Menus
                 SettingsRules.Nearest(SettingsRules.RecentreDelays, GameSettings.RecentreDelay, SettingsRules.UsualRecentreDelay),
                 to => GameSettings.RecentreDelay = SettingsRules.RecentreDelays[to]);
 
+            gui.Heading("On foot");
+            gui.Choice("Sprint button", new[] { "Usual", "Hold", "Toggle" }, (int)GameSettings.SprintMode, to => GameSettings.SprintMode = (SprintMode)to);
+            gui.Text("Usual: hold a key, click a gamepad's stick to switch it on. Switched on, it ends when you stop.");
+
             gui.Heading("On screen");
             gui.Choice("Speed in", new[] { "km/h", "mph" }, GameSettings.SpeedInMph ? 1 : 0, to => GameSettings.SpeedInMph = to == 1);
             gui.OnOff("Teammate tags", GameSettings.TeammateTags, on => GameSettings.TeammateTags = on);
