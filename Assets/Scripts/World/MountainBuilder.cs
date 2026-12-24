@@ -69,11 +69,12 @@ namespace Downhill.World
 
         /// <summary>
         /// What a wheel is on. Things standing on the mountain, such as ramps, grip like its trail. Null for anything
-        /// that isn't part of it, such as the slope where players wait, which must stay dry when the mountain is icy.
+        /// that isn't part of it, such as the slope where players wait, which must stay dry when the mountain is icy, or that
+        /// has gone since the wheel felt it, such as a crate.
         /// </summary>
         Surface? SurfaceUnder(RaycastHit hit)
         {
-            if (Layout == null || !hit.collider.transform.IsChildOf(transform)) return null;
+            if (Layout == null || hit.collider == null || !hit.collider.transform.IsChildOf(transform)) return null;
             if (!(hit.collider is TerrainCollider)) return Surface.Trail;
             Vector3 p = transform.InverseTransformPoint(hit.point);
             return Layout.SurfaceAt(p.x, p.z);
