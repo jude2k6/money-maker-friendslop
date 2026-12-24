@@ -3,19 +3,20 @@ using Downhill.Controls;
 using Downhill.Debugging;
 using Downhill.Networking;
 using Downhill.OnFoot;
+using Downhill.Rules.Run;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace Downhill.Menus
 {
     /// <summary>
-    /// The menu on Escape or a gamepad's Start: resume, settings, controls, paint, leave and quit. It never pauses the
+    /// The menu on Escape or a gamepad's Start: resume, settings, controls, paint, career totals, leave and quit. It never pauses the
     /// game, as others are playing. Escape closes whatever is on top first, and only then opens this. The screens
     /// opened from here close back to it. It works before hosting too, and creates itself.
     /// </summary>
     public class PauseMenu : MonoBehaviour
     {
-        enum Page { Main, Leave, Quit }
+        enum Page { Main, Career, Leave, Quit }
 
         const float Height = 560f, ButtonWidth = 420f;
 
@@ -25,6 +26,7 @@ namespace Downhill.Menus
         readonly MenuGate gate = new MenuGate();
         bool visible, typing, stopTyping, wasInGame;
         Page page;
+        CareerFile.Found career; // as it was when the page was opened
 
         public static bool IsOpen => instance != null && instance.visible;
 
@@ -130,6 +132,12 @@ namespace Downhill.Menus
             gui.Reset();
         }
 
+        void ShowCareer()
+        {
+            career = new CareerFile(CareerKeeper.SavePath).Load();
+            Turn(Page.Career);
+        }
+
         void Leave()
         {
             var session = FindAnyObjectByType<NetSession>();
@@ -162,7 +170,7 @@ namespace Downhill.Menus
 
         void Draw()
         {
-            gui.Title(page == Page.Leave ? "Leave the game?" : page == Page.Quit ? "Quit?" : "Menu");
+            gui.Title(page == Page.Career ? "Career totals" : page == Page.Leave ? "Leave the game?" : page == Page.Quit ? "Quit?" : "Menu");
             gui.BeginBody();
             var wide = GUILayout.Width(ButtonWidth);
             if (page == Page.Main)
@@ -174,8 +182,16 @@ namespace Downhill.Menus
                 gui.Button("Controls", ControlsScreen.Toggle, wide);
 #endif
                 gui.Button("Paint and clothes", PaintScreen.Toggle, wide);
+                gui.Button("Career totals", ShowCareer, wide);
                 if (InGame) gui.Button("Leave game", () => Turn(Page.Leave), wide);
                 gui.Button("Quit", () => Turn(Page.Quit), wide);
+            }
+            else if (page == Page.Career)
+            {
+                if (career.problem.Length > 0) gui.Warning(career.problem);
+                foreach (var (what, amount) in career.book.totals.Lines()) gui.Line(what, amount);
+                gui.Text("Your own, on this computer. They are added up when a mountain ends.");
+                gui.Button("Back", () => Turn(Page.Main), wide);
             }
             else
             {

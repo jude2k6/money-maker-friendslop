@@ -123,6 +123,9 @@ namespace Downhill.Menus
             gui.Text("The bar on the left: how far it is to the next camp, and where the storm and your crew are.");
             gui.Choice("Pings and quick chat", new[] { "On", "No sound", "Off" }, (int)GameSettings.Callouts, to => GameSettings.Callouts = (CalloutMode)to);
             gui.Text($"{DriverControls.PingHelp()} marks what you point at for the crew. Hold it to say more, or for quick chat. Muting someone hides theirs.");
+            gui.OnOff("Hints", GameSettings.Hints, on => GameSettings.Hints = on);
+            gui.Text("Short advice the first time something matters.");
+            gui.Button("Show hints again", Menus.Hints.ShowAgain, GUILayout.ExpandWidth(false));
         }
 
         void Sensitivity(string label, float value, Action<float> set) =>

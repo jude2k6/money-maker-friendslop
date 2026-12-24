@@ -362,7 +362,7 @@ namespace Downhill.Cars
             // Drive, brakes and rolling resistance.
             float longitudinal = -fwdSpeed * massPerWheel * rollingResistance;
             float throttle = Mathf.Clamp(input.throttle, -1f, 1f);
-            bool braking = (throttle < 0f && ForwardSpeed > 1f) || (throttle > 0f && ForwardSpeed < -1f);
+            bool braking = LampRules.Braking(throttle, ForwardSpeed);
 
             if (braking)
             {

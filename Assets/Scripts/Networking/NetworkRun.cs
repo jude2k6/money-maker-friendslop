@@ -97,6 +97,7 @@ namespace Downhill.Networking
             gameObject.AddComponent<UnstuckPrompt>().run = this;
             gameObject.AddComponent<RouteStrip>().run = this;
             gameObject.AddComponent<SpectateCamera>().run = this;
+            gameObject.AddComponent<CareerKeeper>().run = this;
             StartSalvage();
             StartCrew();
             StartPings();
