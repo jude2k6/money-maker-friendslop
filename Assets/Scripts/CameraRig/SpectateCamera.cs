@@ -111,7 +111,9 @@ namespace Downhill.CameraRig
         bool StillFine()
         {
             var state = State;
-            return WatchRules.CanWatch(state, run.LocalPlayer, watched) && state.stop == stop && view != null
+            // Continuing a saved season can give everyone other ids, so make sure they are still the same people.
+            return Find(watched, out var theirs) && theirs == them && Find(run.LocalPlayer, out var mine) && mine == me
+                && WatchRules.CanWatch(state, run.LocalPlayer, watched) && state.stop == stop && view != null
                 && them != null && them.IsSpawned && me != null && me.IsSpawned
                 && (me.VoicePoint - from).sqrMagnitude < WatchRules.Strayed * WatchRules.Strayed
                 && !PauseMenu.Showing && !RunScreens.OnlyRunPage && CrashTheatre.OnScreen == null

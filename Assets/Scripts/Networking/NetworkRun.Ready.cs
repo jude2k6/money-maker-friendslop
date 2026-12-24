@@ -46,7 +46,7 @@ namespace Downhill.Networking
             TellReady();
         }
 
-        /// <summary>On the host, at every check.</summary>
+        /// <summary>On the host, whenever the run is sent out.</summary>
         void FollowReady()
         {
             readyCheck.Follow(Run, c => Roster.PlayerOf(c));

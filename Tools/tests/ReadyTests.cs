@@ -77,6 +77,17 @@ static class ReadyTests
         check.Follow(other, Of);
         Check(Is(), "and in a new run");
 
+        var before = new TeamRun(RunMode.Season, 1, new[] { 0, 1 });
+        var restored = new TeamRun(RunMode.Season, 2, new[] { 0, 1 });
+        var ids = new Dictionary<ulong, int> { [10] = 0, [11] = 1 };
+        var swap = new ReadyCheck();
+        swap.Follow(before, c => ids[c]);
+        swap.Say(0, 10, true, ReadyCheck.PlaceOf(before.state));
+        (ids[10], ids[11]) = (1, 0);
+        swap.Follow(restored, c => ids[c]);
+        Check(swap.Ready.Length == 0 && swap.Say(1, 10, true, ReadyCheck.PlaceOf(restored.state)) && swap.Ready.SequenceEqual(new[] { 1 }),
+            "nor does anyone stay ready when a saved season gives the players other ids");
+
         team.TryLeaveCamp();
         team.TryArrive(0);
         Check(ReadyCheck.PlaceOf(state) == ReadyCheck.Nowhere && !ReadyCheck.CanSay(state, 0), "there is nowhere to set off for from the base before the quota is checked");

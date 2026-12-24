@@ -301,7 +301,6 @@ namespace Downhill.Networking
             }
             CheckSalvage();
             Publish();
-            FollowReady();
         }
 
         /// <summary>Tells the run who has come and gone, and gives new arrivals the car they should have.</summary>
@@ -371,6 +370,7 @@ namespace Downhill.Networking
         void Publish()
         {
             FileReport();
+            FollowReady(); // along with the run, or another run's answers would show for a moment
             var now = new RunSync();
             if (Run != null) now.run = RunCodec.Write(Run);
             now.clients = NetworkManager.ConnectedClientsIds.Where(c => Roster.PlayerOf(c) != PlayerRoster.Nobody).ToArray();
