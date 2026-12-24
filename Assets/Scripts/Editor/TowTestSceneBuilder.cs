@@ -270,6 +270,8 @@ namespace Downhill.EditorTools
             }
             data.SetHeights(0, 0, heights);
 
+            // Before it is painted: Unity's own terrain tools warn that painting first can leave the paint in the wrong pictures.
+            ReplaceAsset(data, $"{GenFolder}/TestMountain.asset");
             data.terrainLayers = new[]
             {
                 MakeLayer("Grass", new Color(0.32f, 0.5f, 0.24f), new Color(0.28f, 0.45f, 0.2f)),
@@ -284,8 +286,7 @@ namespace Downhill.EditorTools
                 alpha[zi, xi, 1] = 1f - off;
             }
             data.SetAlphamaps(0, 0, alpha);
-
-            return ReplaceAsset(data, $"{GenFolder}/TestMountain.asset");
+            return data;
         }
 
         static TerrainLayer MakeLayer(string name, Color a, Color b)
