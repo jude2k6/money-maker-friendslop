@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Downhill.CameraRig;
 using Downhill.Cars;
 using Downhill.Debugging;
 using Downhill.Menus;
@@ -94,6 +95,8 @@ namespace Downhill.Networking
             gameObject.AddComponent<RunScreens>().run = this;
             gameObject.AddComponent<NetworkStorm>().run = this;
             gameObject.AddComponent<UnstuckPrompt>().run = this;
+            gameObject.AddComponent<RouteStrip>().run = this;
+            gameObject.AddComponent<SpectateCamera>().run = this;
             StartSalvage();
             StartCrew();
             if (IsServer) StartSave();
@@ -375,6 +378,7 @@ namespace Downhill.Networking
         void Publish()
         {
             FileReport();
+            FollowReady(); // along with the run, or another run's answers would show for a moment
             var now = new RunSync();
             if (Run != null) now.run = RunCodec.Write(Run);
             now.clients = NetworkManager.ConnectedClientsIds.Where(c => Roster.PlayerOf(c) != PlayerRoster.Nobody).ToArray();

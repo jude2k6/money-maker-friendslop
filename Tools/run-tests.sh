@@ -31,14 +31,15 @@ SOURCES=(
   "$ROOT"/Assets/Scripts/Cars/{FlipRules,HandbrakeMath}.cs
   "$ROOT"/Assets/Scripts/Cars/{StretchMap,BodyShape,CrackPattern,RocketState,RocketSound,Leftovers}.cs
   "$ROOT"/Assets/Scripts/Cars/{EngineSound,CarNoise,HornState}.cs
-  "$ROOT"/Assets/Scripts/Sound/{Synth,SoundRecipes,SoundMix}.cs
+  "$ROOT"/Assets/Scripts/Sound/{Synth,SoundRecipes,SoundMix,FootNoise}.cs
   "$ROOT"/Assets/Scripts/Cargo/{CargoPlaces,CargoSnag}.cs
   "$ROOT/Assets/Scripts/Towing/WinchMath.cs"
   "$ROOT/Assets/Scripts/Animation/Swing.cs"
-  "$ROOT/Assets/Scripts/CameraRig/ViewMath.cs"
+  "$ROOT"/Assets/Scripts/CameraRig/{ViewMath,WatchRules}.cs
   "$ROOT"/Assets/Scripts/Animation/{PlayerPose,PlayerPose.Emotes}.cs
   "$ROOT/Assets/Scripts/OnFoot/Emotes.cs"
   "$ROOT/Assets/Scripts/OnFoot/WalkMath.cs"
+  "$ROOT/Assets/Scripts/OnFoot/FootWatch.cs"
   "$ROOT/Assets/Scripts/OnFoot/CarryMath.cs"
   "$ROOT"/Assets/Scripts/OnFoot/{BoardingRules,PassengerRules}.cs
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"

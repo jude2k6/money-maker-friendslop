@@ -45,6 +45,7 @@ namespace Downhill.Menus
             DrawCrewList();
             DrawCrewControls();
             gui.EndBody();
+            DrawWatch();
             bool canFinish = State.AtFinalStop && State.players.Any(p => p.connected && p.arrived);
             if (canFinish && run.IsServer) gui.Text("You can finish without the others, but the team loses the full crew bonus.");
             DrawFooter(() =>

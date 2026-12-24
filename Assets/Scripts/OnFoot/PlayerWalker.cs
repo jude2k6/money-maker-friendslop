@@ -85,6 +85,7 @@ namespace Downhill.OnFoot
             capsule = GetComponent<CapsuleCollider>();
             Hands = GetComponent<WalkerHands>();
             Rope = gameObject.AddComponent<RopeGrab>();
+            gameObject.AddComponent<Sound.FootSounds>();
             if (model != null) ragdoll = model.GetComponent<PlayerRagdoll>();
         }
 

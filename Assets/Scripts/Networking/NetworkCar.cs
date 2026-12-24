@@ -9,6 +9,7 @@ using Downhill.OnFoot;
 using Downhill.Radio;
 using Downhill.Rules.Garage;
 using Downhill.Rules.Run;
+using Downhill.Sound;
 using Downhill.Towing;
 using Unity.Netcode;
 using UnityEngine;
@@ -570,13 +571,13 @@ namespace Downhill.Networking
             }
         }
 
-        /// <summary>Keeps a nearby voice coming from where they are. Distance is from our player, direction from the camera.</summary>
+        /// <summary>Keeps a nearby voice coming from where they are. Distance is from our player, direction from the camera, or from where our ears stayed while it watches someone.</summary>
         void PlaceVoice()
         {
-            Camera cam = Camera.main;
-            if (mine == null || cam == null) return;
+            Transform ears = Ears.At;
+            if (mine == null || ears == null) return;
             Vector3 at = VoicePoint;
-            Vector3 seen = cam.transform.InverseTransformPoint(at);
+            Vector3 seen = ears.InverseTransformPoint(at);
             VoiceRules.Stereo(VoiceRules.Loudness(Vector3.Distance(at, mine.VoicePoint), VoiceRules.Config), seen.x, seen.z,
                 out float left, out float right);
             ProximitySpeaker.Instance.mixer.Place(OwnerClientId, left, right, IsInCarWith(mine));
