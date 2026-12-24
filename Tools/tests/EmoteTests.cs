@@ -172,6 +172,7 @@ static class EmoteTests
         wheel.Open();
         wheel.Point(3f, -2f, .1f, .1f);
         Check(wheel.Choice == Emote.Dance && wheel.IsOpen, "without pointing it is the last one again");
+        Check(EmoteWheel.Dismiss() && !wheel.IsOpen && !EmoteWheel.Dismiss(), "Escape closes the wheel first, once");
     }
 
     static void Bindings()

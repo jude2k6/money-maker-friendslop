@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Downhill.Settings;
 using System.Numerics;
 
 namespace Downhill.Replay
@@ -177,9 +178,9 @@ namespace Downhill.Replay
         }
 
         /// <summary>In words, such as "72 km/h, 2 wheels lost, rolled over".</summary>
-        public string Describe(float speed)
+        public string Describe(float speed, bool mph = false)
         {
-            var words = new List<string> { $"{Math.Round(speed * 3.6f):0} km/h" };
+            var words = new List<string> { SettingsRules.Speed(speed, mph) };
             void Say(int count, string one, string more) { if (count > 0) words.Add(count == 1 ? one : $"{count} {more}"); }
             Say(wheels, "a wheel lost", "wheels lost");
             Say(doors, "a door torn off", "doors torn off");

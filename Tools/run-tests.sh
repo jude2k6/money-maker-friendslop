@@ -43,7 +43,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Controls/BindingRules.cs"
   "$ROOT/Assets/Scripts/Controls/ControlsFile.cs"
   "$ROOT"/Assets/Scripts/Menus/{MenuFocus,KaChing,TagRules}.cs
-  "$ROOT/Assets/Scripts/Settings/QualityRules.cs"
+  "$ROOT"/Assets/Scripts/Settings/{QualityRules,SettingsRules,DisplayRules}.cs
   "$ROOT"/Assets/Scripts/Editor/Checks/{CheckReport,FbxFile,ModelRules,CarRules,SceneText,MotionWatch,MountainRules}.cs
 )
 # Unity-free, and built on Rules/Mountain, so they are tested with it.

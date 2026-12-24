@@ -20,7 +20,7 @@ namespace Downhill.Menus
         {
             if (replay == null || replay.Clip == null) return;
             gui.Heading("Best crash");
-            gui.Line(WhoseCrash, CrashFacts.Of(replay.Clip).Describe(replay.Clip.speed));
+            gui.Line(WhoseCrash, CrashFacts.Of(replay.Clip).Describe(replay.Clip.speed, Settings.GameSettings.SpeedInMph));
             gui.Button("watch crash", theatre != null ? "Setting the scene..." : "Watch the crash", StartReplay, Narrow);
         }
 
@@ -68,7 +68,7 @@ namespace Downhill.Menus
         void DrawReplay(float width, float height)
         {
             const float bar = 70f;
-            GUI.Box(new Rect(0f, 0f, width, bar), $"Best crash: {WhoseCrash}, {CrashFacts.Of(replay.Clip).Describe(replay.Clip.speed)}", MenuStyle.Cover);
+            GUI.Box(new Rect(0f, 0f, width, bar), $"Best crash: {WhoseCrash}, {CrashFacts.Of(replay.Clip).Describe(replay.Clip.speed, Settings.GameSettings.SpeedInMph)}", MenuStyle.Cover);
             GUI.Box(new Rect(0f, height - bar, width, bar), "Enter, A or a click skips", MenuStyle.Cover);
             if (Event.current.type == EventType.MouseDown && Time.unscaledTime > skippableFrom) { Event.current.Use(); StopReplay(); }
         }

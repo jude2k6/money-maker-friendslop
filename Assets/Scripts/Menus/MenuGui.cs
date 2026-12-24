@@ -15,6 +15,7 @@ namespace Downhill.Menus
         // Keeps the three parts in order however far the body is scrolled.
         const float SectionHeight = 100000f;
         const float SwatchWidth = 34f, SwatchHeight = 30f;
+        const float LabelWidth = 330f, StepWidth = 46f, ValueWidth = 260f, BarHeight = 16f;
 
         readonly List<MenuSpot> spots = new List<MenuSpot>(), drawing = new List<MenuSpot>();
         readonly List<string> labels = new List<string>(), drawingLabels = new List<string>();
@@ -37,6 +38,9 @@ namespace Downhill.Menus
             chosen = null;
             deafUntil = Time.unscaledTime + deafFor;
         }
+
+        /// <summary>Scrolls back up, as when a tab changes what is below it.</summary>
+        public void ToTop() => scroll = Vector2.zero;
 
         /// <summary>Call once a frame while the menu is up.</summary>
         public void Update(MenuInput input)
@@ -208,12 +212,60 @@ namespace Downhill.Menus
         public void Tabs(string[] names, int current, Action<int> pick)
         {
             GUILayout.BeginHorizontal();
+            TabButtons("", names, current, pick);
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>A named setting with everything it can be in a row beside it.</summary>
+        public void Choice(string label, string[] names, int current, Action<int> pick)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, MenuStyle.Text, GUILayout.Width(LabelWidth));
+            TabButtons(label + "/", names, current, pick);
+            GUILayout.EndHorizontal();
+        }
+
+        void TabButtons(string prefix, string[] names, int current, Action<int> pick)
+        {
             for (int i = 0; i < names.Length; i++)
             {
                 int tab = i;
-                Button(i == current ? $"[ {names[i]} ]" : names[i], () => pick(tab), GUILayout.ExpandWidth(false));
+                Button(prefix + names[i], i == current ? $"[ {names[i]} ]" : names[i], () => pick(tab), GUILayout.ExpandWidth(false));
             }
+        }
+
+        public void OnOff(string label, bool on, Action<bool> set) => Choice(label, new[] { "Off", "On" }, on ? 1 : 0, to => set(to == 1));
+
+        /// <summary>A named setting with a button either side of it, to step it down and up.</summary>
+        /// <param name="step">Gets -1 or 1.</param>
+        public void Stepper(string label, string value, Action<int> step)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, MenuStyle.Text, GUILayout.Width(LabelWidth));
+            Button(label + "/less", "<", () => step(-1), GUILayout.Width(StepWidth));
+            GUILayout.Label(value, MenuStyle.Value, GUILayout.Width(ValueWidth));
+            Button(label + "/more", ">", () => step(1), GUILayout.Width(StepWidth));
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>A level from 0 to 1, with a line across it if <paramref name="mark"/> is.</summary>
+        public void Bar(string label, float fill, float? mark = null)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, MenuStyle.Text, GUILayout.Width(LabelWidth));
+            Rect r = GUILayoutUtility.GetRect(ValueWidth + 2f * StepWidth, BarHeight, GUILayout.Width(ValueWidth + 2f * StepWidth));
+            GUILayout.EndHorizontal();
+            if (Event.current.type != EventType.Repaint) return;
+            Color before = GUI.color;
+            void Fill(float x, float width, Color with)
+            {
+                GUI.color = with;
+                GUI.DrawTexture(new Rect(r.x + x, r.y + 4f, width, r.height), Texture2D.whiteTexture);
+            }
+            Fill(0f, r.width, new Color(0f, 0f, 0f, 0.6f));
+            Fill(0f, r.width * Mathf.Clamp01(fill), new Color(0.55f, 0.9f, 0.5f));
+            if (mark.HasValue) Fill(r.width * Mathf.Clamp01(mark.Value) - 1f, 3f, MenuStyle.Focus);
+            GUI.color = before;
         }
     }
 }
