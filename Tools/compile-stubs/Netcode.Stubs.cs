@@ -33,6 +33,7 @@ namespace Unity.Netcode
         public bool IsReader => false;
         public bool IsWriter => false;
         public void SerializeValue(ref byte value) { }
+        public void SerializeValue(ref string s, bool oneByteChars = false) { }
         public void SerializeValue<T>(ref T value, FastBufferWriter.ForPrimitives unused = default) where T : unmanaged, IComparable, IConvertible, IComparable<T>, IEquatable<T> { }
         public void SerializeValue<T>(ref T[] value, FastBufferWriter.ForPrimitives unused = default) where T : unmanaged, IComparable, IConvertible, IComparable<T>, IEquatable<T> { }
     }
@@ -158,6 +159,7 @@ namespace Unity.Netcode
         public event Action<ulong> OnClientConnectedCallback;
         public event Action<ulong> OnClientDisconnectCallback;
         public event Action OnServerStarted = null;
+        public event Action<bool> OnClientStopped = null;
 
         public void AddNetworkPrefab(GameObject prefab) { }
         public bool StartServer() => false;

@@ -9,8 +9,11 @@ namespace Downhill.Rules.Run
     /// <summary>The run in words, for the screens. Kept with the rules so that tests notice anything without a text.</summary>
     public static class RunText
     {
-        /// <summary>Players have no names yet.</summary>
-        public static string Player(int id, int me = PlayerRoster.Nobody) => $"Player {id + 1}" + (id == me ? " (you)" : "");
+        /// <summary>What everyone is called, in order of player id. NetworkRun keeps it up to date on every machine, from the host's list.</summary>
+        public static IReadOnlyList<string> Names { get; set; } = new string[0];
+
+        public static string Player(int id, int me = PlayerRoster.Nobody) =>
+            (id >= 0 && id < Names.Count && !string.IsNullOrEmpty(Names[id]) ? Names[id] : PlayerNames.Default(id)) + (id == me ? " (you)" : "");
 
         /// <summary>Minutes and seconds, such as 2:05. Never below zero.</summary>
         public static string Clock(float seconds)

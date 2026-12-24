@@ -1,8 +1,6 @@
 using System;
-using System.Text;
+using System.Collections.Generic;
 using Downhill.Cars;
-using Downhill.Debugging;
-using Downhill.Menus;
 using Downhill.Rules.Run;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -12,15 +10,15 @@ using UnityEngine.SceneManagement;
 namespace Downhill.Networking
 {
     /// <summary>
-    /// Hosting and joining for the network test: a small on-screen menu, a 4-player cap,
-    /// spawn points on the trail, and a parked wreck spawned by the host. Command-line flags
-    /// let two Linux instances connect without touching the menu:
+    /// Hosting and joining for the network test: who gets in and what they are called, a 4-player cap,
+    /// spawn points on the trail, and a parked wreck spawned by the host. The menu and the message about a lost
+    /// connection are in NetSession.Menu.cs. Command-line flags let two Linux instances connect without the menu:
     ///   game.x86_64 -host [-port 7777]
     ///   game.x86_64 -join 127.0.0.1 [-port 7777] [-player 2]
     /// -player makes one of several copies on a machine a player of its own, so it can join or come back mid-run.
     /// </summary>
     [RequireComponent(typeof(NetworkManager))]
-    public class NetSession : MonoBehaviour
+    public partial class NetSession : MonoBehaviour
     {
         public const int MaxPlayers = 4;
 
@@ -52,10 +50,25 @@ namespace Downhill.Networking
         PlayerRoster roster = new PlayerRoster(); // host only
         NetworkRun run; // host only
 
+        // Made up each time the game starts. See JoinRequest.launch.
+        static readonly string launch = Guid.NewGuid().ToString("N");
+        static NetSession current;
+        string token = "", playerName = "";
+        bool wasIn, leaving;
+        // Host only: players who are back while their old connection still looks alive.
+        readonly List<Returning> returning = new List<Returning>();
+
+        struct Returning { public ulong client, old; public JoinRequest who; public NetworkManager.ConnectionApprovalResponse response; }
+
+        /// <summary>Host only: which of the car colours a client has, from 0.</summary>
+        public static int ColorOf(ulong client) => current == null ? 0 : current.roster.ColorOf(client);
+
         void Awake()
         {
+            current = this;
             net = GetComponent<NetworkManager>();
             transport = GetComponent<UnityTransport>();
+            LoadLast();
             portText = port.ToString();
             hasMountain = Application.CanStreamedLevelBeLoaded(mountainScene);
         }
@@ -70,11 +83,12 @@ namespace Downhill.Networking
             AddPrefab(partPrefab);
             net.OnServerStarted += OnServerStarted;
             net.OnClientDisconnectCallback += OnClientDisconnect;
+            net.OnClientConnectedCallback += OnClientConnected;
+            net.OnClientStopped += OnStopped;
 
             string[] args = Environment.GetCommandLineArgs();
-            string token = PlayerToken();
-            if (TryArg(args, "-player", out string copy)) token += "/" + copy;
-            net.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(token);
+            token = PlayerToken();
+            if (TryArg(args, "-player", out string copy)) token += "/" + (copy.Length > 16 ? copy.Substring(0, 16) : copy);
             if (TryArg(args, "-port", out string p) && ushort.TryParse(p, out ushort parsed)) { port = parsed; portText = p; }
             if (TryArg(args, "-join", out string ip)) { address = ip; Join(); }
             else if (Array.IndexOf(args, "-host") >= 0) Host();
@@ -104,9 +118,12 @@ namespace Downhill.Networking
 
         void OnDestroy()
         {
+            if (current == this) current = null;
             if (net == null) return;
             net.OnServerStarted -= OnServerStarted;
             net.OnClientDisconnectCallback -= OnClientDisconnect;
+            net.OnClientConnectedCallback -= OnClientConnected;
+            net.OnClientStopped -= OnStopped;
         }
 
         public void Host()
@@ -114,21 +131,39 @@ namespace Downhill.Networking
             nextSpawn = 0; // before StartHost: the host's own approval runs inside it
             roster = new PlayerRoster();
             run = null;
+            returning.Clear();
+            GetReady();
             // Force our values over the transport's own -port/-ip command-line handling.
             transport.SetConnectionData(true, "127.0.0.1", port, "0.0.0.0"); // listen on every interface so LAN friends can join
             status = net.StartHost() ? $"Hosting on port {port}" : "Couldn't start the host. Is the port in use?";
         }
 
+        /// <summary>Joins the game at the address. Also how to rejoin: the host knows us by our token.</summary>
         public void Join()
         {
+            address = JoinFile.CleanAddress(address);
+            if (address.Length == 0) { status = "Type the host's address first."; return; }
+            GetReady();
             transport.SetConnectionData(true, address, port);
             status = net.StartClient() ? $"Connecting to {address}:{port}..." : "Couldn't start the client.";
         }
 
+        void GetReady()
+        {
+            wasIn = leaving = false;
+            ShowEnd(null);
+            net.NetworkConfig.ConnectionData = new JoinRequest { token = token, launch = launch, name = playerName }.Write();
+        }
+
+        /// <summary>
+        /// Leaves on purpose, or stops hosting. Always go through this, as Netcode's own Shutdown looks like a lost connection.
+        /// </summary>
         public void Leave()
         {
+            if (!net.IsListening) return;
+            leaving = true;
             net.Shutdown();
-            status = "Disconnected";
+            status = "You left the game.";
         }
 
         void OpenAlone(string scene)
@@ -141,29 +176,62 @@ namespace Downhill.Networking
         // Host side: who gets in, and where they start.
         void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
+            var result = JoinRequest.Read(request.Payload, out var who);
+            if (result != JoinRequest.Result.Ok)
+            {
+                Refuse(response, result == JoinRequest.Result.OtherVersion ? JoinRequest.OtherVersionReason : JoinRequest.UnreadableReason);
+                return;
+            }
+            if (roster.Banned(who.token)) { Refuse(response, PlayerRoster.Removed); return; }
+            if (roster.DeadConnection(who.token, who.launch) is ulong old && old != NetworkManager.ServerClientId)
+            {
+                // Netcode is reading messages right now, so the old connection has to wait for Update.
+                response.Pending = true;
+                returning.Add(new Returning { client = request.ClientNetworkId, old = old, who = who, response = response });
+                return;
+            }
+            Admit(request.ClientNetworkId, who, response);
+        }
+
+        static void Refuse(NetworkManager.ConnectionApprovalResponse response, string reason)
+        {
+            response.Approved = false;
+            response.Reason = reason;
+        }
+
+        /// <summary>
+        /// Clears out the old connections of players who are back, who would otherwise be kept waiting for up to 30 s. The
+        /// run has to see them gone before they return, so that their cargo and car are dealt with as for anyone who drops.
+        /// </summary>
+        void LetBackIn()
+        {
+            if (returning.Count == 0) return;
+            if (net.IsServer && !net.ShutdownInProgress)
+                foreach (var back in returning)
+                {
+                    // Without a reason it happens at once. Two requests can name the same old connection.
+                    if (roster.PlayerOf(back.old) != PlayerRoster.Nobody) net.DisconnectClient(back.old, null);
+                    roster.Leave(back.old);
+                    if (run != null && run.IsSpawned) run.LookWhoIsHere();
+                    Admit(back.client, back.who, back.response);
+                    back.response.Pending = false;
+                }
+            returning.Clear();
+        }
+
+        void Admit(ulong client, JoinRequest who, NetworkManager.ConnectionApprovalResponse response)
+        {
             if (net.ConnectedClientsIds.Count >= MaxPlayers)
             {
-                response.Approved = false;
-                response.Reason = $"The crew is full ({MaxPlayers} players).";
+                Refuse(response, $"The crew is full ({MaxPlayers} players).");
                 return;
             }
-
-            // Anything but a sensible token is a stranger, who can't get a seat back later.
-            byte[] payload = request.Payload;
-            string token = payload != null && payload.Length > 0 && payload.Length <= 64 ? Encoding.UTF8.GetString(payload) : Guid.NewGuid().ToString("N");
-            if (roster.Banned(token))
+            if (run != null && run.Run != null && !run.Run.HasRoomFor(roster.IdFor(who.token, who.launch), roster.IsHere(who.token)))
             {
-                response.Approved = false;
-                response.Reason = PlayerRoster.Removed;
+                Refuse(response, "You still seem to be in this game. If you just dropped out, try again in half a minute.");
                 return;
             }
-            if (run != null && run.Run != null && !run.Run.HasRoomFor(roster.IdFor(token), roster.IsHere(token)))
-            {
-                response.Approved = false;
-                response.Reason = "You still seem to be in this game. If you just dropped out, try again in half a minute.";
-                return;
-            }
-            roster.Sit(request.ClientNetworkId, token);
+            roster.Sit(client, who.token, who.launch, who.name);
 
             response.Approved = true;
             response.CreatePlayerObject = true;
@@ -234,51 +302,26 @@ namespace Downhill.Networking
         void OnClientDisconnect(ulong clientId)
         {
             if (net.IsServer) roster.Leave(clientId);
-            // On a client, this fires for ourselves when the host goes away or rejects us.
-            if (!net.IsServer && clientId == net.LocalClientId)
-                status = string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected from the host" : net.DisconnectReason;
         }
 
-        void OnGUI()
+        void OnClientConnected(ulong clientId)
         {
-            GUILayout.BeginArea(new Rect(10, Screen.height - 150, 420, 140), GUI.skin.box);
+            if (net.IsServer || clientId != net.LocalClientId) return;
+            wasIn = true;
+            status = $"Connected to {address}:{port}";
+        }
 
-            if (!net.IsListening)
-            {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label("Address", GUILayout.Width(60));
-                address = GUILayout.TextField(address, GUILayout.Width(160));
-                GUILayout.Label("Port", GUILayout.Width(32));
-                portText = GUILayout.TextField(portText, GUILayout.Width(60));
-                if (ushort.TryParse(portText, out ushort p)) port = p;
-                GUILayout.EndHorizontal();
-
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Host")) Host();
-                if (GUILayout.Button("Join")) Join();
-                if (!string.IsNullOrEmpty(soloScene) && GUILayout.Button("Solo test")) OpenAlone(soloScene);
-                if (hasMountain && GUILayout.Button("Mountain")) OpenAlone(mountainScene);
-#if ENABLE_INPUT_SYSTEM
-                if (GUILayout.Button("Controls")) Downhill.Controls.ControlsScreen.Toggle();
-#endif
-                if (GUILayout.Button("Settings")) SettingsScreen.Toggle();
-                GUILayout.EndHorizontal();
-            }
-            else
-            {
-                string role = net.IsHost ? "Host" : "Client";
-                string rtt = net.IsHost ? "" : $"  ping {transport.GetCurrentRtt(NetworkManager.ServerClientId)} ms";
-                GUILayout.Label($"{role}  players {net.ConnectedClientsIds.Count}/{MaxPlayers}{rtt}");
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Leave")) Leave();
-                if (GUILayout.Button("Settings")) SettingsScreen.Toggle();
-                var panel = FindAnyObjectByType<RunPanel>();
-                if (panel != null && GUILayout.Button("Run")) panel.visible = !panel.visible;
-                GUILayout.EndHorizontal();
-            }
-
-            if (status.Length > 0) GUILayout.Label(status);
-            GUILayout.EndArea();
+        /// <summary>
+        /// However it ended: lost, refused, kicked, or never answered. Netcode's disconnect callback isn't enough, as it
+        /// says nothing when the host doesn't answer our request to join in time.
+        /// </summary>
+        void OnStopped(bool wasHost)
+        {
+            returning.Clear();
+            if (leaving || !isActiveAndEnabled) return; // on purpose, or the game is closing
+            if (wasHost) { status = "Hosting stopped because the network failed."; return; }
+            status = "";
+            ShowEnd(ConnectionEnd.Of(wasIn, net.DisconnectReason, $"{address}:{port}"));
         }
 
         static bool TryArg(string[] args, string name, out string value)

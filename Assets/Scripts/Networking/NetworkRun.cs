@@ -34,16 +34,19 @@ namespace Downhill.Networking
             public ulong[] clients = new ulong[0];
             /// <summary>Player ids, in the same order as clients.</summary>
             public int[] players = new int[0];
+            /// <summary>What everyone who has been here is called, gone or not. See PlayerNames.Pack. Never null, which can't be sent.</summary>
+            public string names = "";
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
             {
                 s.SerializeValue(ref run);
                 s.SerializeValue(ref clients);
                 s.SerializeValue(ref players);
+                s.SerializeValue(ref names);
             }
 
             public bool Equals(RunSync o) =>
-                o != null && run.SequenceEqual(o.run) && clients.SequenceEqual(o.clients) && players.SequenceEqual(o.players);
+                o != null && run.SequenceEqual(o.run) && clients.SequenceEqual(o.clients) && players.SequenceEqual(o.players) && names == o.names;
             public override bool Equals(object obj) => Equals(obj as RunSync);
             public override int GetHashCode() => run.Length;
         }
@@ -367,9 +370,11 @@ namespace Downhill.Networking
             if (Run != null) now.run = RunCodec.Write(Run);
             now.clients = NetworkManager.ConnectedClientsIds.Where(c => Roster.PlayerOf(c) != PlayerRoster.Nobody).ToArray();
             now.players = now.clients.Select(c => Roster.PlayerOf(c)).ToArray();
+            now.names = PlayerNames.Pack(Roster.Names);
             stageClock.Value = Run == null ? 0f : Mathf.Floor(Run.state.stageSeconds);
             if (now.Equals(sync.Value)) return;
             sync.Value = now;
+            RunText.Names = PlayerNames.Unpack(now.names);
             Tell();
         }
 
@@ -390,6 +395,7 @@ namespace Downhill.Networking
 
         void OnSync(RunSync previous, RunSync now)
         {
+            RunText.Names = PlayerNames.Unpack(now.names);
             float seconds = Run != null ? Run.state.stageSeconds : stageClock.Value;
             bool sameStage = Run != null;
             int mountain = sameStage ? Run.state.mountain : 0, stop = sameStage ? Run.state.stop : 0;

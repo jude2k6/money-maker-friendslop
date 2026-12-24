@@ -205,7 +205,7 @@ namespace Downhill.Menus
         void DrawBlind(float width, float height)
         {
             // Not over NetSession's corner, which has the Leave button.
-            GUI.Box(new Rect(0f, 0f, width, height - 160f / MenuStyle.Scale), run.Mountain.TakingTooLong
+            GUI.Box(new Rect(0f, 0f, width, height - 160f), run.Mountain.TakingTooLong
                 ? "Your game still hasn't built this part of the mountain. Something may be wrong.\nLeave and join again to get your seat, money and car back."
                 : "Your game is still building this part of the mountain.\nYour car is safe, with its handbrake on.", MenuStyle.Cover);
         }

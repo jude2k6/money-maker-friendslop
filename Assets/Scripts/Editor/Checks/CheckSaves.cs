@@ -6,12 +6,14 @@ using System.Linq;
 using Downhill.Animation;
 using Downhill.Cars;
 using Downhill.Controls;
+using Downhill.Networking;
+using Downhill.Rules.Run;
 using UnityEditor;
 using UnityEngine;
 
 namespace Downhill.EditorTools.Checks
 {
-    /// <summary>Whether the paint, look, controls and tuning saved on this machine still load. Only reads them.</summary>
+    /// <summary>Whether the paint, look, controls, tuning, name and address saved on this machine still load. Only reads them.</summary>
     static class CheckSaves
     {
         // As in CarPaint, which keeps them to itself.
@@ -40,6 +42,7 @@ namespace Downhill.EditorTools.Checks
             }
             Controls(report);
             Tuning(report);
+            NameAndAddress(report);
         }
 
         static bool TryPacked(CheckReport report, string what, string key, string how, out ulong packed)
@@ -88,6 +91,15 @@ namespace Downhill.EditorTools.Checks
         {
             [Serializable] public class Binding { public string id = ""; }
             public Binding[] bindings = new Binding[0];
+        }
+
+        static void NameAndAddress(CheckReport report)
+        {
+            const string what = "Saved name and address";
+            if (!File.Exists(NetSession.LastPath)) { report.Skip(what, "none are saved on this machine", "To check them, host or join a game from NetTest first"); return; }
+            var last = JoinFile.Read(File.ReadAllText(NetSession.LastPath));
+            if (last.address.Length > 0 && last.port != 0) report.Pass(what + " load", last.name.Length > 0 ? "with a name" : "without a name, so they are Player 1, 2 and so on");
+            else report.Fail(what, "there is no address or port in the file, so the default is used", "Host or join from NetTest again, which writes a new file");
         }
 
         static void Tuning(CheckReport report)

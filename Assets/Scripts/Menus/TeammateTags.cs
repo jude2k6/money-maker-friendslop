@@ -17,7 +17,7 @@ namespace Downhill.Menus
     /// </summary>
     public class TeammateTags : MonoBehaviour
     {
-        const float Width = 150f, LineHeight = 20f, Above = 1.6f, Edge = 8f, TopClear = 110f, BottomClear = 170f;
+        const float Width = 240f, LineHeight = 20f, Above = 1.6f, Edge = 8f, TopClear = 110f, BottomClear = 170f;
         static readonly Color Trouble = new Color(1f, 0.45f, 0.35f), Walking = new Color(0.6f, 0.85f, 1f);
 
         public NetworkRun run;

@@ -8,6 +8,7 @@ using Downhill.Haptics;
 using Downhill.OnFoot;
 using Downhill.Radio;
 using Downhill.Rules.Garage;
+using Downhill.Rules.Run;
 using Downhill.Towing;
 using Unity.Netcode;
 using UnityEngine;
@@ -39,8 +40,6 @@ namespace Downhill.Networking
             new Color(0.2f, 0.6f, 0.25f), new Color(0.85f, 0.65f, 0.1f),
         };
         public Color unownedColor = new Color(0.45f, 0.3f, 0.18f); // rust, for the wreck
-        [Tooltip("Send the axes at least this often even when nothing changed, seconds. Covers lost packets.")]
-        public float inputResendInterval = 0.1f;
 
         /// <summary>Damage packed for the network. Changes rarely, so it costs almost nothing.</summary>
         public struct DamageSync : INetworkSerializable, IEquatable<DamageSync>
@@ -102,6 +101,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<sbyte> steer = new NetworkVariable<sbyte>();
 
         readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
+        readonly NetworkVariable<byte> playerColor = new NetworkVariable<byte>(); // which of playerColors. Set once, before the car is sent out
         readonly NetworkVariable<ulong> paintJob = new NetworkVariable<ulong>(); // PaintJob.packed
         readonly NetworkVariable<ulong> playerLook = new NetworkVariable<ulong>(); // PlayerLook.packed
         readonly NetworkVariable<ulong> driver = new NetworkVariable<ulong>(Nobody); // the client driving this car
@@ -141,6 +141,7 @@ namespace Downhill.Networking
         // Host side: newest axes received, so a late unreliable packet can't undo a newer one.
         ushort lastReceivedSequence;
         bool receivedAny;
+        readonly InputWatch watch = new InputWatch();
 
         void Awake()
         {
@@ -165,6 +166,7 @@ namespace Downhill.Networking
             // Fill in state before the spawn goes out, so joiners see damage that already exists
             // (for example the wreck's missing wheel) as already there, not happening now.
             if (IsServer) damage.Value = DamageSync.From(car.damage);
+            if (IsServer && IsPlayers) playerColor.Value = (byte)NetSession.ColorOf(OwnerClientId);
             if (IsServer && fitter != null)
             {
                 build.Value = fitter.Build.packed;
@@ -193,7 +195,7 @@ namespace Downhill.Networking
             if (paint != null)
             {
                 paint.Color = NetworkObject.IsPlayerObject && playerColors.Length > 0
-                    ? playerColors[(int)(OwnerClientId % (ulong)playerColors.Length)]
+                    ? playerColors[playerColor.Value % playerColors.Length]
                     : unownedColor;
                 paintJob.OnValueChanged += OnPaintChanged;
                 playerLook.OnValueChanged += OnLookChanged;
@@ -382,6 +384,7 @@ namespace Downhill.Networking
                 FollowDriven();
                 SendInput();
             }
+            if (IsServer && !IsOwner && watch.WentQuiet(Time.unscaledTime)) LetGo();
             if (!IsServer) car.CurrentSteer = steer.Value / 127f;
             if (!IsServer && winch != null) winch.ShowRemote(winchOut.Value, winchHook.Value);
             // The towed car may not have spawned here yet when the rope state arrived.
@@ -436,7 +439,7 @@ namespace Downhill.Networking
             if (s.towPressed || s.resetPressed || s.lightsPressed || s.usePressed) SubmitButtonsRpc(s.towPressed, s.resetPressed, s.lightsPressed, s.usePressed);
 
             bool changed = s.throttle != lastSent.throttle || s.steer != lastSent.steer || s.handbrake != lastSent.handbrake || s.horn != lastSent.horn;
-            if (changed || Time.unscaledTime - lastSendTime >= inputResendInterval)
+            if (changed || Time.unscaledTime - lastSendTime >= InputWatch.ResendEvery)
             {
                 SubmitAxesRpc(++sendSequence, s.throttle, s.steer, (byte)((s.handbrake ? HandbrakeHeld : 0) | (s.horn ? HornHeld : 0)));
                 lastSent = s;
@@ -453,6 +456,7 @@ namespace Downhill.Networking
             if (receivedAny && (short)(sequence - lastReceivedSequence) <= 0) return;
             receivedAny = true;
             lastReceivedSequence = sequence;
+            watch.Heard(Time.unscaledTime);
 
             if (Driven == null) return; // sent just before they got out
             Driven.SetInput(new CarInputState
@@ -462,6 +466,16 @@ namespace Downhill.Networking
                 handbrake = (held & HandbrakeHeld) != 0,
                 horn = (held & HornHeld) != 0,
             });
+        }
+
+        /// <summary>
+        /// Host side: this player's messages have stopped. As if they had let go of the pedals and the wheel, so the car
+        /// coasts. Braking for them would spin a fast car, or drag on whoever is towing it, over a hiccup in the network. A
+        /// handbrake they were holding stays on, or a car held on a slope would roll away. Their next message undoes it.
+        /// </summary>
+        void LetGo()
+        {
+            if (Driven != null) Driven.SetInput(new CarInputState { handbrake = Driven.Input.handbrake });
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]

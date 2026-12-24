@@ -128,7 +128,7 @@ namespace Downhill.Debugging
         void DrawPlayer(TeamRun team, RunPlayer p)
         {
             var g = team.garages[p.id];
-            string who = $"Player {p.id + 1}" + (p.id == run.LocalPlayer ? " (you)" : "") + (p.connected ? "" : " (gone)");
+            string who = RunText.Player(p.id, run.LocalPlayer) + (p.connected ? "" : " (gone)");
             string ride = p.ride == Ride.Loaner ? $"loaner ({g.loanerBody})" : p.ride == Ride.OnFoot ? "on foot" : "own car";
             string cargo = string.Join(", ", team.state.cargo.Where(c => c.IsCarriedBy(p.id)).Select(c => $"{RunText.Name(c)} {c.condition:P0}"));
             GUILayout.BeginHorizontal();
@@ -158,7 +158,7 @@ namespace Downhill.Debugging
             {
                 if (team.PlaceOf(p.id) != place) continue;
                 var quote = team.rules.QuoteRepair(team.garages[p.id], place);
-                if (quote.result == GarageResult.Ok && GUILayout.Button($"Repair player {p.id + 1}'s own car: ${quote.total}")) Ask(RunRequestKind.Repair, target: p.id);
+                if (quote.result == GarageResult.Ok && GUILayout.Button($"Repair {RunText.Player(p.id)}'s own car: ${quote.total}")) Ask(RunRequestKind.Repair, target: p.id);
                 if (quote.result == GarageResult.Ok) DrawSplit(team, me, p.id, quote.total);
                 if (quote.result == GarageResult.NothingToRepair && p.id == me && team.garages[me].hasLoaner && GUILayout.Button("Give the loaner back")) Ask(RunRequestKind.Repair, target: me);
             }
@@ -196,7 +196,7 @@ namespace Downhill.Debugging
             var job = team.FindRepair(owner);
             int mine = job?.PledgedBy(me) ?? 0, parts = job?.parts ?? 0, missing = job == null ? total : team.MissingFrom(job);
             GUILayout.BeginHorizontal();
-            if (job != null) GUILayout.Label("Pledged: " + string.Join(", ", job.pledges.Select(p => $"player {p.playerId + 1} ${p.amount}")) + $". ${missing} to go");
+            if (job != null) GUILayout.Label("Pledged: " + string.Join(", ", job.pledges.Select(p => $"{RunText.Player(p.playerId)} ${p.amount}")) + $". ${missing} to go");
             int half = Math.Max(1, missing / 2);
             if (GUILayout.Button($"Pledge ${half}")) Ask(RunRequestKind.PledgeRepair, mine + half, owner, parts);
             if (job != null && GUILayout.Button($"Pledge ${missing}")) Ask(RunRequestKind.PledgeRepair, mine + missing, owner, parts);

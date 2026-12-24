@@ -7,7 +7,7 @@ using Unity.Netcode;
 
 namespace Downhill.Networking
 {
-    // Who is here: removing a player, whose voice is whose, their tags, and the date for the mountain of the day.
+    // Who is here: removing a player, whose voice is whose, their names and tags, and the date for the mountain of the day.
     public partial class NetworkRun
     {
         // Set once by the host, so that playing past midnight keeps the same mountain until they host again.
@@ -42,6 +42,13 @@ namespace Downhill.Networking
             if (current != this) return;
             current = null;
             VoiceMix.Session.Clear();
+            RunText.Names = new string[0];
+        }
+
+        /// <summary>Host only: notices who has come and gone right now, rather than at the next check.</summary>
+        public void LookWhoIsHere()
+        {
+            if (IsServer) Check();
         }
 
         /// <summary>

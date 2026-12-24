@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Downhill.Rules.Run
 {
@@ -10,12 +11,18 @@ namespace Downhill.Rules.Run
     public sealed class PlayerRoster
     {
         public const int Nobody = -1;
+        /// <summary>How many car colours there are to give out: one for each player who can be here at once.</summary>
+        public const int Colors = 4;
         /// <summary>What a player the host has removed is told, then and if they try to come back.</summary>
         public const string Removed = "The host removed you from the game. You can't rejoin it.";
 
         sealed class Seat
         {
             public string token;
+            /// <summary>Which start of the game they last came from. See JoinRequest.launch.</summary>
+            public string launch;
+            public string name;
+            public int color;
             public bool taken;
             public ulong client;
         }
@@ -25,7 +32,30 @@ namespace Downhill.Rules.Run
         readonly HashSet<int> banned = new HashSet<int>();
 
         /// <summary>The id this token would get back, or Nobody if it would be a new player.</summary>
-        public int IdFor(string token) => Resolve(ref token);
+        public int IdFor(string token, string launch = null) => Resolve(ref token, launch);
+
+        /// <summary>What everyone who has been here is called, in order of player id.</summary>
+        public IEnumerable<string> Names => seats.Select(s => s.name);
+
+        /// <summary>
+        /// Which of the car colours a client has. It stays with the player when they come back, unless someone here has
+        /// been given it since. Player ids can't be used for this, as they go past 4 when players come and go.
+        /// </summary>
+        public int ColorOf(ulong client)
+        {
+            int id = PlayerOf(client);
+            return id == Nobody ? 0 : seats[id].color;
+        }
+
+        /// <summary>
+        /// The connection that a player who is joining still seems to have from before, or null. One start of the game
+        /// only has one connection at a time, so if it is back then the old one is dead.
+        /// </summary>
+        public ulong? DeadConnection(string token, string launch)
+        {
+            int id = FromLaunch(token, launch);
+            return id != Nobody && seats[id].taken ? seats[id].client : (ulong?)null;
+        }
 
         /// <summary>
         /// Someone with this token seems to be here now. That is a second copy of the game on their machine, or a player
@@ -34,18 +64,33 @@ namespace Downhill.Rules.Run
         public bool IsHere(string token) => seats.Exists(s => s.token == token && s.taken);
 
         /// <summary>Seats a client who is joining and returns their player id.</summary>
-        public int Sit(ulong client, string token)
+        /// <param name="name">What they would like to be called. See PlayerNames.Pick.</param>
+        public int Sit(ulong client, string token, string launch = null, string name = null)
         {
             Leave(client);
-            int id = Resolve(ref token);
+            int id = Resolve(ref token, launch);
             if (id == Nobody)
             {
                 id = seats.Count;
-                seats.Add(new Seat { token = token });
+                seats.Add(new Seat { token = token, color = Nobody });
             }
-            seats[id].taken = true;
-            seats[id].client = client;
+            var seat = seats[id];
+            seat.color = PickColor(seat);
+            seat.name = PlayerNames.Pick(name, id, seats.Where(s => s != seat).Select(s => s.name));
+            seat.launch = launch;
+            seat.taken = true;
+            seat.client = client;
             return id;
+        }
+
+        /// <summary>Their own if nobody here has it, or else one that nobody here has, and best of all nobody who may come back.</summary>
+        int PickColor(Seat seat)
+        {
+            bool Here(int color) => seats.Exists(s => s != seat && s.taken && s.color == color);
+            if (seat.color != Nobody && !Here(seat.color)) return seat.color;
+            var free = Enumerable.Range(0, Colors).Where(c => !Here(c)).ToList();
+            foreach (int color in free) if (!seats.Exists(s => s != seat && s.color == color)) return color;
+            return free.Count > 0 ? free[0] : seats.IndexOf(seat) % Colors;
         }
 
         /// <summary>Their seat is kept for when they come back.</summary>
@@ -84,8 +129,10 @@ namespace Downhill.Rules.Run
         /// Two copies of the game on one machine send the same token. The second one gets the next seat along,
         /// under "token#2", and so on.
         /// </summary>
-        int Resolve(ref string token)
+        int Resolve(ref string token, string launch)
         {
+            int before = FromLaunch(token, launch);
+            if (before != Nobody && !seats[before].taken) return before;
             string first = token;
             for (int copy = 2; ; copy++)
             {
@@ -95,5 +142,9 @@ namespace Downhill.Rules.Run
                 token = first + "#" + copy;
             }
         }
+
+        /// <summary>The seat this same start of the game had, which tells two copies on one machine apart when they come back.</summary>
+        int FromLaunch(string token, string launch) =>
+            string.IsNullOrEmpty(launch) ? Nobody : seats.FindIndex(s => s.launch == launch && (s.token == token || s.token.StartsWith(token + "#", System.StringComparison.Ordinal)));
     }
 }
