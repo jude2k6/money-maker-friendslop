@@ -8,7 +8,8 @@ static class TestMain
     static int Main()
     {
         int failures = 0;
-        var suites = typeof(TestMain).Assembly.GetTypes().Where(t => t.Name.EndsWith("Tests")).OrderBy(t => t.Name, System.StringComparer.Ordinal);
+        string only = System.Environment.GetEnvironmentVariable("DOWNHILL_TESTS"); // one suite, by its full name
+        var suites = typeof(TestMain).Assembly.GetTypes().Where(t => t.Name.EndsWith("Tests") && (string.IsNullOrEmpty(only) || t.Name == only)).OrderBy(t => t.Name, System.StringComparer.Ordinal);
         foreach (var suite in suites)
         {
             var run = suite.GetMethod("Run", BindingFlags.Public | BindingFlags.Static);

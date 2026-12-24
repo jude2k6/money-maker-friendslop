@@ -129,8 +129,11 @@ namespace Downhill.Rules.Economy
         public void TickEscorts(float seconds, Func<int, int, float> metresBetween)
         {
             if (phase != RunPhase.Driving || !(seconds > 0f)) return;
+            // With someone in, cargo that has had no time on the road is off this stop's board, and waits there for the next stage.
+            bool boardOpen = players.Any(p => p.arrived);
             foreach (var item in cargo)
             {
+                if (boardOpen && item.roadSeconds == 0f) continue;
                 var carrier = FindPlayer(item.carrierId);
                 if (carrier != null && carrier.arrived) continue; // it is there
                 item.roadSeconds += seconds;
@@ -181,6 +184,7 @@ namespace Downhill.Rules.Economy
             player.connected = true;
             // With the team gathered at a stop they rejoin there. Mid-stage they pick up where they left off.
             if (phase != RunPhase.Driving) ReachStop(player);
+            FinishStageIfEveryoneArrived(); // they may have been in already, and everyone else has gone since
             return true;
         }
 
