@@ -51,13 +51,17 @@ namespace Downhill.Animation
             PlayerMove.WindUp => 0.35f,
             PlayerMove.Push => PlayerPose.PushSeconds,
             PlayerMove.Mantle => OnFoot.MantleMath.Seconds,
+            PlayerMove.Help => PlayerPose.HelpSeconds,
+            PlayerMove.Helped => PlayerPose.HelpSeconds,
             _ => 0f,
         };
         /// <summary>How far through the move they are, 0 to 1.</summary>
         public float Through => Seconds(Move) <= 0f ? 1f : Math.Min(1f, moveTime / Seconds(Move));
 
         /// <summary>It stays as it is at its end until something else is played, which can be None.</summary>
-        public static bool Holds(PlayerMove move) => move == PlayerMove.Push || move == PlayerMove.WindUp;
+        public static bool Holds(PlayerMove move) => move == PlayerMove.Push || move == PlayerMove.WindUp || move == PlayerMove.Help || move == PlayerMove.Helped;
+        /// <summary>They are on their way up something, which is neither a jump nor a landing.</summary>
+        public bool Climbing => Move == PlayerMove.Mantle || Move == PlayerMove.Helped;
 
         /// <summary>The next pose is shown at once, and nothing carries on from before.</summary>
         public void Reset()
@@ -101,7 +105,7 @@ namespace Downhill.Animation
 
             // The rest follows something exactly, so it isn't smoothed again.
             Shown.CopyFrom(pose);
-            float low = Move == PlayerMove.GetUp ? PlayerPose.GetUpDepth(Through) : Move == PlayerMove.WindUp && !m.Airborne ? PlayerPose.WindUpDepth(Through, moveKg) : 0f;
+            float low = Move == PlayerMove.GetUp ? PlayerPose.GetUpDepth(Through) : Move == PlayerMove.WindUp && !m.Airborne ? PlayerPose.WindUpDepth(Through, moveKg) : Move == PlayerMove.Help ? PlayerPose.HelpDepth(Through) : 0f;
             Shown.Sink(Math.Min(0.3f, m.Dip + low + 0.03f * Math.Min(1f, s.carrying ? s.kg / 250f : 0f)));
             Hands(dt, s);
             HurryArms(dt);

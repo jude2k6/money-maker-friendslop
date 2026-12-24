@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Downhill.Animation;
 using Downhill.Cars;
 using Downhill.Towing;
 using UnityEngine;
@@ -72,6 +73,22 @@ namespace Downhill.OnFoot
 
         CarBoarding lastDriven;
         Vector3 lastPlace;
+        CarEntrance entrance;
+        CarBoarding leftCar; // the last one they were at the wheel of, and when they weren't any more
+        float leftAt = -10f;
+        FootPlace lastSeen;
+
+        /// <summary>Where a player on foot was when last seen, for showing them get into a car.</summary>
+        internal struct FootPlace
+        {
+            public Vector3 at;
+            public Quaternion facing;
+            /// <summary>The car they were in or on, not driving.</summary>
+            public CarBoarding aboard;
+            /// <summary>This machine's player, looking through their own eyes.</summary>
+            public bool inside;
+            public float time;
+        }
 
         void Awake()
         {
@@ -80,6 +97,28 @@ namespace Downhill.OnFoot
             Passenger = AddSeat(false);
             Roof = AddSeat(true);
             lastPlace = transform.position;
+            entrance = gameObject.AddComponent<CarEntrance>();
+        }
+
+        /// <summary>For showing people get in and out. It changes nothing.</summary>
+        internal CarEntrance Entrance => entrance;
+
+        /// <summary>This car's player isn't on foot any more, or is about to not be.</summary>
+        internal void NoteWalker(PlayerWalker walker) => lastSeen = new FootPlace { at = walker.transform.position, facing = walker.transform.rotation, aboard = walker.Mount is CarSeat seat && seat != null ? seat.Boarding : null, inside = walker.model != null && walker.model.SeenFromInside, time = Time.time };
+
+        /// <summary>Whether this car's player is on foot or was until a moment ago, and where.</summary>
+        internal bool WasOnFoot(out FootPlace seen)
+        {
+            foreach (var walker in PlayerWalker.All) if (walker.Car == this) NoteWalker(walker);
+            seen = lastSeen;
+            return seen.time > 0f && Time.time - seen.time < BoardingMoves.News;
+        }
+
+        /// <summary>Network clients: this car's player has turned up on foot here. Shows them step out of the car they drove until a moment ago, if there was one.</summary>
+        internal void ShowOnFoot(PlayerWalker walker)
+        {
+            var from = Driving != null ? Driving : Time.time - leftAt < BoardingMoves.News ? leftCar : null;
+            if (from != null) from.entrance.ShowDriverOut(walker);
         }
 
         CarSeat AddSeat(bool onRoof)
@@ -107,6 +146,7 @@ namespace Downhill.OnFoot
             SetDriver(null);
             if (velocity.magnitude < tumbleSpeed && !BeingTowed()) Car.parked = true;
             who.StandUp(spot, heading.sqrMagnitude > 0.01f ? Quaternion.LookRotation(heading) : Quaternion.identity, velocity);
+            if (who.Walker != null) entrance.ShowDriverOut(who.Walker);
         }
 
         /// <summary>Puts this car's player on foot.</summary>
@@ -173,7 +213,12 @@ namespace Downhill.OnFoot
         /// </summary>
         public void SetDriver(CarBoarding who)
         {
-            if (Driver != null && Driver != who && Driver.Driving == this) Driver.Driving = null;
+            bool gotIn = who != null && who != Driver;
+            if (Driver != null && Driver != who && Driver.Driving == this)
+            {
+                (Driver.leftCar, Driver.leftAt) = (this, Time.time);
+                Driver.Driving = null;
+            }
             if (who != null && who.Driving != null && who.Driving != this) who.Driving.SetDriver(null);
             Driver = who;
             if (who != null) who.Driving = who.lastDriven = this;
@@ -181,6 +226,7 @@ namespace Downhill.OnFoot
             Car.Driverless = who == null;
             if (TryGetComponent(out CarDriver seat)) seat.Occupied = who != null;
             if (TryGetComponent(out CarPaint paint)) paint.DressDriver();
+            if (gotIn) entrance.ShowDriver(who);
         }
 
         void FixedUpdate()

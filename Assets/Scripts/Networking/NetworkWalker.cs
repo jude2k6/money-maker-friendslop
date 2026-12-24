@@ -90,6 +90,7 @@ namespace Downhill.Networking
             walker.Car = boarding;
             if (target.TryGetComponent(out NetworkCar netCar)) netCar.OnFoot = walker;
             if (target.TryGetComponent(out CarPaint paint)) walker.Wear(paint);
+            if (!IsServer) boarding.ShowOnFoot(walker);
             if (IsOwner) gameObject.AddComponent<LocalWalkerInput>().Begin(Send, SendEmote, SendHands);
         }
 
@@ -187,22 +188,24 @@ namespace Downhill.Networking
             if (IsServer) { walker.SetInput(s); return; }
 
             if (s.jumpPressed || s.usePressed) SubmitButtonsRpc(s.jumpPressed, s.usePressed);
-            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ || s.sprint != lastSent.sprint || s.facing != lastSent.facing;
+            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ || s.sprint != lastSent.sprint || s.useHeld != lastSent.useHeld || s.menu != lastSent.menu || s.facing != lastSent.facing;
             if (!WalkMath.ShouldSend(changed, Time.unscaledTime - lastSendTime, inputResendInterval)) return; // a change that has to wait still counts as one next frame
-            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ, s.sprint, s.facing);
+            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ, (byte)((s.sprint ? SprintHeld : 0) | (s.useHeld ? UseHeld : 0) | (s.menu ? InMenu : 0)), s.facing);
             lastSent = s;
             lastSendTime = Time.unscaledTime;
         }
 
+        const byte SprintHeld = 1, UseHeld = 2, InMenu = 4;
+
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
-        void SubmitMoveRpc(ushort sequence, float x, float z, bool sprint, byte facing)
+        void SubmitMoveRpc(ushort sequence, float x, float z, byte held, byte facing)
         {
             // Drop packets older than the newest one seen (with wrap-around).
             if (receivedAny && (short)(sequence - lastReceivedSequence) <= 0) return;
             receivedAny = true;
             lastReceivedSequence = sequence;
             silentFor = 0f;
-            lastSent = new WalkInputState { moveX = x, moveZ = z, sprint = sprint, facing = facing };
+            lastSent = new WalkInputState { moveX = x, moveZ = z, sprint = (held & SprintHeld) != 0, useHeld = (held & UseHeld) != 0, menu = (held & InMenu) != 0, facing = facing };
             walker.SetInput(lastSent);
         }
 
@@ -216,8 +219,10 @@ namespace Downhill.Networking
             silentFor += Time.fixedDeltaTime;
             if (silentFor < WalkMath.SilentAfter) return;
             walker.Hands.CancelThrow();
-            if (lastSent.moveX == 0f && lastSent.moveZ == 0f && !lastSent.sprint) return;
-            lastSent = new WalkInputState { facing = lastSent.facing };
+            // As in a menu: they can't walk away from a teammate who takes their hand.
+            var still = new WalkInputState { facing = lastSent.facing, menu = true };
+            if (still.Equals(lastSent)) return;
+            lastSent = still;
             walker.SetInput(lastSent);
         }
 

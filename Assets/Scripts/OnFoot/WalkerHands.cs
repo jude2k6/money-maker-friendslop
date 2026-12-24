@@ -8,7 +8,7 @@ namespace Downhill.OnFoot
 {
     /// <summary>
     /// What a player on foot does with the Use button: get in, ride something, take parts, hold on to a car's rope, or
-    /// pick up, stow and put down cargo, one item at a time. The same choice makes the prompt on the player's screen and
+    /// pick up, stow and put down cargo, one item at a time. Where none of that is in reach, holding it gives a teammate a hand (HelpingHand). The same choice makes the prompt on the player's screen and
     /// the action on the host, so they agree. Any car can be driven or ridden in, but only its owner loads, unloads and mends it.
     /// PlayerWalker adds it.
     /// </summary>
@@ -265,6 +265,7 @@ namespace Downhill.OnFoot
                 case Action.Catch: Salvage.Catch(walker, quarry); break;
                 case Action.GrabRope: walker.Rope.Grab(other); break;
                 case Action.LetGoOfRope: walker.Rope.LetGo(); break;
+                case Action.None: walker.Hand.Ask(); break; // everything else comes first
             }
             return false;
         }
@@ -389,6 +390,11 @@ namespace Downhill.OnFoot
         {
             var next = Next(out var cargo, out int slot);
             isHint = next == Action.BringCar;
+            if (walker.Actions.Current == Animation.PlayerMove.Helped)
+            {
+                isHint = true;
+                return "A teammate has your hand. Walk away or jump to let go";
+            }
             switch (next)
             {
                 case Action.GetIn: return seat != walker.Car ? "drive this car" : seat.Car.Driverless ? "get in" : "take the wheel back";
@@ -409,7 +415,7 @@ namespace Downhill.OnFoot
                 case Action.Strap: return $"strap the {cargo.Describe()} to your car" + (cargo.Straps.Count == 0 ? ", then a teammate's goes on the other end" : "");
                 case Action.Unstrap: return $"unstrap the {cargo.Type.name} from your car";
                 case Action.BringCar: return $"Bring the front or back of your car up to one end of the {cargo.Type.name}";
-                default: return null;
+                default: return walker.Hand.Prompt();
             }
         }
     }

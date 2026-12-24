@@ -16,7 +16,7 @@ namespace Downhill.Controls
         public float lookX, lookY, stickX, stickY;
         /// <summary>The sprint button itself. <see cref="SprintLatch"/> says whether that makes them sprint.</summary>
         public bool sprint, sprintPressed, sprintByPad;
-        public bool jumpPressed, usePressed;
+        public bool jumpPressed, usePressed, useHeld;
         /// <summary>The emote wheel's button.</summary>
         public bool emotePressed, emoteHeld;
     }

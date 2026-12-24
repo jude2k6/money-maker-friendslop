@@ -11,7 +11,7 @@ namespace Downhill.Animation
     /// every machine.
     /// </summary>
     [DefaultExecutionOrder(100)] // after the car has moved its steering wheel
-    public class PlayerAnimator : MonoBehaviour
+    public partial class PlayerAnimator : MonoBehaviour
     {
         // The model's parts and axes, in PlayerJoint order. Mirrored axes are "out" on the left side.
         static readonly (string part, int axis, bool mirrored)[] Slots =
@@ -105,7 +105,7 @@ namespace Downhill.Animation
             if (lying != null) Play(PlayerMove.GetUp);
         }
 
-        void OnDisable() => lying = null;
+        void OnDisable() => (lying, step) = (null, null);
 
         /// <summary>Does something once, for a moment. Everyone who should see it has to be told to start it.</summary>
         public void Play(PlayerMove move) => poser.Play(move, lastKg);
@@ -132,7 +132,7 @@ namespace Downhill.Animation
             motion.Tick(new MotionSample
             {
                 dt = dt, right = step.x, up = step.y, forward = step.z, turned = turned,
-                gap = Gap, steep = TooSteep, ice = OnIce, shaky = OnVehicle, climbing = poser.Move == PlayerMove.Mantle, carrying = Carrying, kg = HeldKg,
+                gap = Gap, steep = TooSteep, ice = OnIce, shaky = OnVehicle, climbing = poser.Climbing, carrying = Carrying, kg = HeldKg,
                 balance = CarryMath.Handling(HeldKg).balance,
             });
 
@@ -152,7 +152,8 @@ namespace Downhill.Animation
             });
             if (Talking) poser.Shown.Talk(clock);
             pose.CopyFrom(poser.Shown); // sitting down goes on from here
-            Apply();
+            if (Stepping(false, dt)) ApplyMovingOut();
+            else Apply();
             if (lying != null && !lying.Rise(transform, poser)) lying = null;
         }
 
@@ -231,6 +232,8 @@ namespace Downhill.Animation
         {
             transform.rotation = Seat.rotation;
             transform.position = Seat.position - transform.rotation * Vector3.Scale(hipsRest, transform.localScale);
+            Vector3 handL = leftHand, handR = rightHand, footL = leftFoot, footR = rightFoot;
+            float duck = Stepping(true, dt) ? MoveIn(ref handL, ref handR, ref footL, ref footR) : 0f;
             // Getting off is neither a landing nor a run.
             motion.Reset();
             moved = false;
@@ -244,6 +247,8 @@ namespace Downhill.Animation
             target[PlayerJoint.HeadRoll] = -leanRight * 0.6f;
             target[PlayerJoint.HeadPitch] = -leanForward * 0.5f;
             target[PlayerJoint.HeadTurn] = lookRight;
+            target[PlayerJoint.ChestPitch] += BoardingMoves.DuckChest * duck;
+            target[PlayerJoint.HeadPitch] += BoardingMoves.DuckHead * duck;
             float emote = BlendEmote(dt);
             if (emote > 0f)
             {
@@ -261,10 +266,10 @@ namespace Downhill.Animation
             float blend = 1f - Mathf.Exp(-14f * dt);
             for (int i = 0; i <= (int)PlayerJoint.Jaw; i++) pose.values[i] = Mathf.Lerp(pose.values[i], target.values[i], blend);
             Apply();
-            ReachFrom(true, true, leftHand);
-            ReachFrom(true, false, rightHand);
-            ReachFrom(false, true, leftFoot);
-            ReachFrom(false, false, rightFoot);
+            ReachFrom(true, true, handL);
+            ReachFrom(true, false, handR);
+            ReachFrom(false, true, footL);
+            ReachFrom(false, false, footR);
             if (emote > 0f) pose.TakeArms(emoting, shown, emote);
             Apply();
         }

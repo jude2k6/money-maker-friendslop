@@ -124,6 +124,7 @@ namespace Downhill.Menus
             {
                 if (walker.Actions.Current == PlayerMove.Throw) Did(Hint.Throw);
                 if (walker.Actions.Current == PlayerMove.Push && OnItsSideNear(walker)) Did(Hint.Right);
+                if (walker.Actions.Current == PlayerMove.Help) Did(Hint.Hand);
             }
             if (run != null && run.IsSpawned && run.Pings.Count > 0)
             {
@@ -165,6 +166,7 @@ namespace Downhill.Menus
                 {
                     var next = walker.Hands.Next(out _, out _);
                     if (next == WalkerHands.Action.PickUp || next == WalkerHands.Action.Unload) Matters(Hint.PickUp);
+                    if (next == WalkerHands.Action.None && walker.Hand.CanSeeSomeone(out _)) Matters(Hint.Hand);
                 }
             }
 
