@@ -59,7 +59,7 @@ namespace Downhill.World
             body.maxAngularVelocity = 60f;
             body.angularDamping = 0.2f;
             Transform look = null;
-            var model = catalogue.Pick(PropKind.Boulder, (i * 0.37) % 1);
+            var model = Model(catalogue, i);
             if (model != null)
             {
                 look = Instantiate(model, go.transform).transform;
@@ -67,6 +67,23 @@ namespace Downhill.World
             }
             return new Rock { go = go, body = body, look = look, radius = radius };
         }
+
+        static GameObject Model(MountainCatalogue catalogue, int i) => catalogue.Pick(PropKind.Boulder, (i * 0.37) % 1);
+
+        /// <summary>What one of a mountain's rocks looks like, for a replay. Counts through all its slides, as MountainLife does.</summary>
+        public static (GameObject model, float radius) LookOf(MountainLayout layout, MountainCatalogue catalogue, int number)
+        {
+            foreach (var stage in layout.Stages)
+            foreach (var slide in stage.Rockslides)
+            {
+                if (number < slide.Radii.Length) return (Model(catalogue, number), (float)slide.Radii[number]);
+                number -= slide.Radii.Length;
+            }
+            return default;
+        }
+
+        /// <summary>This rock, or null while it isn't there.</summary>
+        public Transform Rolling(int i) => rocks[i].go.activeSelf ? rocks[i].go.transform : null;
 
         // ---------- On the host ----------
 

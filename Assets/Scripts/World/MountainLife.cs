@@ -116,6 +116,17 @@ namespace Downhill.World
             return new Vector3(-acrossX, 2f * (float)d, -acrossZ).normalized;
         }
 
+        /// <summary>The logging truck while it is out, or null.</summary>
+        public LoggingTruck TruckOut => truck != null && truck.gameObject.activeSelf ? truck : null;
+
+        /// <summary>The rocks that are there now, with their numbers for SlidingRocks.LookOf.</summary>
+        public IEnumerable<(int number, Transform rock)> RocksOut()
+        {
+            foreach (var slide in slides)
+                for (int i = 0; i < slide.Count; i++)
+                    if (slide.Rolling(i) is Transform rock) yield return (slide.FirstId - animals.Length + i, rock);
+        }
+
         public Animal FindAnimal(int id) => id >= 0 && id < animals.Length ? animals[id] : null;
 
         // ---------- Livestock that has broken out ----------

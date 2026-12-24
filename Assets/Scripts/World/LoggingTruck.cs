@@ -12,7 +12,9 @@ namespace Downhill.World
     /// </summary>
     public class LoggingTruck : MonoBehaviour
     {
-        const float WheelRadius = 0.5f;
+        /// <summary>The parts of the models that turn, by the start of their names.</summary>
+        public const string Axle = "Axle_";
+        public const float WheelRadius = 0.5f;
 
         MountainLife life;
         TruckRoute route;
@@ -54,14 +56,23 @@ namespace Downhill.World
             body.isKinematic = true;
             if (prefab == null) return body;
             var model = Instantiate(prefab, go.transform);
-            foreach (var joint in model.GetComponentsInChildren<ModelJoint>(true)) if (joint.name.StartsWith("Axle_")) axles.Add(joint);
-            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
-            {
-                Glow.Set(r, new Color(1.6f, 1.5f, 1.1f), Glow.Headlight); // always on, so it is seen coming
-                Glow.Set(r, new Color(1.2f, 0.08f, 0.05f), Glow.Taillight);
-            }
+            foreach (var joint in model.GetComponentsInChildren<ModelJoint>(true)) if (joint.name.StartsWith(Axle)) axles.Add(joint);
+            LightUp(model);
             return body;
         }
+
+        /// <summary>Its lamps are always on, so it is seen coming.</summary>
+        public static void LightUp(GameObject model)
+        {
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                Glow.Set(r, new Color(1.6f, 1.5f, 1.1f), Glow.Headlight);
+                Glow.Set(r, new Color(1.2f, 0.08f, 0.05f), Glow.Taillight);
+            }
+        }
+
+        /// <summary>Where its cab is.</summary>
+        public Vector3 Position => tractor.transform.position;
 
         void AddBeams()
         {

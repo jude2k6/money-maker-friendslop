@@ -6,6 +6,7 @@ using Downhill.OnFoot;
 using Downhill.Replay;
 using Downhill.Rules.Garage;
 using Downhill.Rules.Run;
+using Downhill.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -104,6 +105,18 @@ namespace Downhill.Networking
             {
                 if (part.Gone || part.From == null || part.Look == null) continue;
                 recorder.Add(new PartSample { part = part, car = part.From, kind = (byte)part.kind, index = (byte)part.index, pose = In(space, part.Look) });
+            }
+            var life = MountainLife.Current;
+            if (life != null)
+            {
+                // After the parts, which matter more if there isn't room for all.
+                foreach (var (number, rock) in life.RocksOut())
+                    if (number <= byte.MaxValue) recorder.Add(new PartSample { part = rock, kind = ReplayPart.Rock, index = (byte)number, pose = In(space, rock) });
+                if (life.TruckOut is LoggingTruck truck)
+                {
+                    Vector3 at = space.InverseTransformPoint(truck.Position);
+                    recorder.AddTruck((float)truck.Station, new System.Numerics.Vector3(at.x, at.y, at.z));
+                }
             }
             recorder.End();
         }

@@ -5,14 +5,14 @@ using System.Numerics;
 namespace Downhill.Replay
 {
     /// <summary>
-    /// Packs a clip into bytes to send: 13 for a car in a frame and 10 for a loose part. Positions are to the centimetre
+    /// Packs a clip into bytes to send: 13 for a car in a frame, 10 for a loose part or rock, and 4 for the truck. Positions are to the centimetre
     /// and turns to about a tenth of a degree. Reading refuses anything that doesn't add up instead of trusting it.
     /// </summary>
     public static class ReplayCodec
     {
         /// <summary>Furthest from the clip's origin that fits, metres.</summary>
         public const float Reach = 320f;
-        const byte Version = 1;
+        const byte Version = 2;
         const int MostActors = 32, MostFrames = 600;
 
         public static byte[] Write(CrashClip clip)
@@ -45,6 +45,12 @@ namespace Downhill.Replay
             {
                 w.Write(part.kind); w.Write(part.index); w.Write((byte)part.car);
                 WritePoses(w, part);
+            }
+            w.Write((ushort)(clip.truck != null ? clip.truck.stations.Length : 0));
+            if (clip.truck != null)
+            {
+                w.Write((ushort)clip.truck.first);
+                foreach (float station in clip.truck.stations) w.Write(station);
             }
             return stream.ToArray();
         }
@@ -86,6 +92,13 @@ namespace Downhill.Replay
                     var part = clip.parts[i] = new ReplayPart { kind = r.ReadByte(), index = r.ReadByte(), car = r.ReadByte() };
                     Must(part.car < clip.cars.Length);
                     ReadPoses(r, part, clip.frames);
+                }
+                int driven = r.ReadUInt16();
+                if (driven > 0)
+                {
+                    clip.truck = new ReplayTruck { first = r.ReadUInt16(), stations = new float[driven] };
+                    Must(clip.truck.first + driven <= clip.frames);
+                    for (int i = 0; i < driven; i++) Must(IsNumber(clip.truck.stations[i] = r.ReadSingle()));
                 }
                 Must(stream.Position == stream.Length);
                 return clip;

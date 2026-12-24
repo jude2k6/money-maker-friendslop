@@ -37,6 +37,9 @@ namespace Downhill.Replay
             public CarSample[] cars;
             public PartSample[] parts;
             public int carCount, partCount;
+            public bool truck;
+            public float station;
+            public Vector3 truckAt;
         }
 
         struct Knock { public object car; public int frame; public float change; }
@@ -105,6 +108,7 @@ namespace Downhill.Replay
             now++;
             oldest = Math.Max(oldest, now - ring.Length + 1);
             At(now).carCount = At(now).partCount = 0;
+            At(now).truck = false;
         }
 
         /// <summary>Anything past the most that fits is left out.</summary>
@@ -118,6 +122,13 @@ namespace Downhill.Replay
         {
             var frame = At(now);
             if (frame.partCount < frame.parts.Length) frame.parts[frame.partCount++] = part;
+        }
+
+        /// <summary>The logging truck is out: its station on the trail, and where that is.</summary>
+        public void AddTruck(float station, Vector3 at)
+        {
+            var frame = At(now);
+            (frame.truck, frame.station, frame.truckAt) = (true, station, at);
         }
 
         /// <summary>Once a crash has run its course, this makes the clip and keeps it if it is the best.</summary>
@@ -168,6 +179,7 @@ namespace Downhill.Replay
             }
             clip.cars = cars.ToArray();
             clip.parts = CutParts(who, from, to, clip.origin);
+            clip.truck = CutTruck(from, to, clip.origin);
             clip.score = CrashFacts.Of(clip).Score(config);
             return clip;
         }
@@ -202,17 +214,37 @@ namespace Downhill.Replay
             return car;
         }
 
+        /// <summary>From the hit outwards both ways, as for a car, if it was near then.</summary>
+        ReplayTruck CutTruck(int from, int to, Vector3 origin)
+        {
+            if (!At(centre).truck || Vector3.Distance(At(centre).truckAt, origin) > config.nearby) return null;
+            bool Follows(int a, int b) => At(b).truck && Math.Abs(At(a).station - At(b).station) <= config.teleport / config.samplesPerSecond;
+            int first = centre, last = centre;
+            while (first > from && Follows(first, first - 1)) first--;
+            while (last < to && Follows(last, last + 1)) last++;
+            var truck = new ReplayTruck { first = first - from, stations = new float[last - first + 1] };
+            for (int i = 0; i < truck.stations.Length; i++) truck.stations[i] = At(first + i).station;
+            return truck;
+        }
+
         ReplayPart[] CutParts(List<object> cars, int from, int to, Vector3 origin)
         {
             var parts = new List<ReplayPart>();
             var seen = new HashSet<object>();
+            foreach (bool rocks in new[] { false, true }) // rocks only get the room that is left
             for (int f = from; f <= to; f++)
             for (int i = 0; i < At(f).partCount; i++)
             {
                 var start = At(f).parts[i];
-                if (!seen.Add(start.part) || parts.Count == config.parts) continue;
-                int car = cars.IndexOf(start.car);
-                if (car < 0 || Vector3.Distance(start.pose.at, origin) > config.nearby) continue;
+                if (start.kind == ReplayPart.Rock != rocks || parts.Count == config.parts || seen.Contains(start.part)) continue;
+                int car = rocks ? 0 : cars.IndexOf(start.car);
+                if (Vector3.Distance(start.pose.at, origin) > config.nearby)
+                {
+                    if (!rocks) seen.Add(start.part);
+                    continue; // a rock may still roll into it
+                }
+                seen.Add(start.part);
+                if (car < 0) continue;
                 var poses = new List<ReplayPose>();
                 var before = start.pose;
                 for (int g = f; g <= to; g++)

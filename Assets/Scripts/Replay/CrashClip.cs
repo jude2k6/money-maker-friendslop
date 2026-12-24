@@ -80,10 +80,32 @@ namespace Downhill.Replay
 
     public sealed class ReplayPart : ReplayActor
     {
+        /// <summary>A kind no PartKind has: a rockslide's rock. Its index is which of the mountain's, and its car means nothing.</summary>
+        public const byte Rock = 255;
+
         /// <summary>PartKind, and which one.</summary>
         public byte kind, index;
         /// <summary>The car in the clip it came off.</summary>
         public int car;
+    }
+
+    /// <summary>The logging truck. The trail and its station on it say where all of it is.</summary>
+    public sealed class ReplayTruck
+    {
+        /// <summary>The clip's frame that stations[0] is from.</summary>
+        public int first;
+        public float[] stations = new float[0];
+
+        /// <summary>False when it isn't there at this frame, which can be between two.</summary>
+        public bool TryStation(float frame, out float station)
+        {
+            station = 0f;
+            float i = frame - first;
+            if (!(i >= 0f) || i > stations.Length - 1) return false;
+            int from = (int)i, to = Math.Min(from + 1, stations.Length - 1);
+            station = stations[from] + (stations[to] - stations[from]) * (i - from);
+            return true;
+        }
     }
 
     /// <summary>A crash, ready to be sent and shown. It is in the mountain's own space, and has the seed to build it from.</summary>
@@ -101,6 +123,8 @@ namespace Downhill.Replay
         public float score;
         public ReplayCar[] cars = new ReplayCar[0];
         public ReplayPart[] parts = new ReplayPart[0];
+        /// <summary>Null if it wasn't near.</summary>
+        public ReplayTruck truck;
 
         public ReplayCar Star => cars[hitCar];
         public float Seconds => (frames - 1) / (float)samplesPerSecond;

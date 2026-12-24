@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Downhill.Animation;
 using Downhill.Cars;
 using Downhill.Rules.Garage;
+using Downhill.World;
 using UnityEngine;
 
 namespace Downhill.Replay
@@ -46,6 +47,52 @@ namespace Downhill.Replay
             }
             foreach (Transform child in from) if (child != leaveOut) Copy(child, to, copies, leaveOut);
             return to;
+        }
+    }
+
+    /// <summary>The logging truck in a replay, laid along the trail the way LoggingTruck does.</summary>
+    sealed class GhostTruck
+    {
+        readonly ReplayTruck truck;
+        readonly TruckRoute route;
+        readonly System.Func<double, double, Vector3> ground;
+        readonly Transform tractor, trailer;
+        readonly List<ModelJoint> axles = new List<ModelJoint>();
+
+        /// <param name="ground">The place at an x and z of the mountain, in the parent's space.</param>
+        public GhostTruck(ReplayTruck truck, TruckRoute route, MountainCatalogue catalogue, Transform parent, System.Func<double, double, Vector3> ground)
+        {
+            (this.truck, this.route, this.ground) = (truck, route, ground);
+            tractor = Half(catalogue.truck, parent);
+            trailer = Half(catalogue.trailer, parent);
+        }
+
+        Transform Half(GameObject model, Transform parent)
+        {
+            var half = new GameObject("Ghost truck").transform;
+            half.SetParent(parent, false);
+            if (model == null) return half;
+            LoggingTruck.LightUp(Ghost.Copy(model.transform, half).gameObject);
+            foreach (var joint in half.GetComponentsInChildren<ModelJoint>(true)) if (joint.name.StartsWith(LoggingTruck.Axle)) axles.Add(joint);
+            return half;
+        }
+
+        public void Pose(float frame)
+        {
+            bool here = truck.TryStation(frame, out float station);
+            foreach (var half in new[] { tractor, trailer }) if (half.gameObject.activeSelf != here) half.gameObject.SetActive(here);
+            if (!here) return;
+            Lay(tractor, station, station + TruckRoute.RearAxle);
+            Lay(trailer, station + TruckRoute.RearAxle, station + TruckRoute.TrailerAxle);
+            foreach (var axle in axles) axle.Set(-station / LoggingTruck.WheelRadius * Mathf.Rad2Deg); // it drives up the trail
+        }
+
+        void Lay(Transform half, double front, double back)
+        {
+            var (f, b) = (route.PointAt(front), route.PointAt(back));
+            Vector3 from = ground(f.X, f.Z), to = ground(b.X, b.Z);
+            half.localPosition = (from + to) / 2f;
+            half.localRotation = Quaternion.LookRotation(from - to, Vector3.up);
         }
     }
 

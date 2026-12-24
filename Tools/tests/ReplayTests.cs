@@ -135,6 +135,38 @@ static class ReplayTests
         clip = With((f, here) => { var c = Car(a, 0f, 0f); if (f > 62) c.build = 4; here.Add(c); });
         Check(clip.Star.BuildAt(0) == 0x14 && clip.Star.BuildAt(clip.frames - 1) == 4 && CrashFacts.Of(clip).mods == 1, "a mod that breaks off is there until then");
 
+        // The truck comes up from 100 m further on, is swapped for another after the hit, and rocks roll past.
+        var road = new CrashRecorder(Config);
+        object door = new object(), near = new object(), late = new object();
+        PartSample Loose(object part, byte kind, object of, float z) => new PartSample { part = part, car = of, kind = kind, index = 7, pose = new ReplayPose { at = new Vector3(500f, 300f, 900f + z), turn = Quaternion.Identity } };
+        for (int f = 0; f < 120; f++)
+        {
+            road.Begin();
+            road.Add(Car(a, 0f, 0f));
+            if (f > 65) road.Add(Loose(door, 1, a, 0f));
+            for (int i = 0; i < 9 && f <= 65; i++) road.Add(Loose(i, ReplayPart.Rock, null, 3f + i));
+            if (f > 65) { road.Add(Loose(near, ReplayPart.Rock, null, 5f)); road.Add(Loose(late, ReplayPart.Rock, null, 100f - (f - 65) * 2f)); }
+            if (f >= 40) road.AddTruck(f < 80 ? 700f - f : 200f, new Vector3(500f, 300f, 900f + 60f - f));
+            road.End();
+            if (f == 59) road.Hit(a, 10f);
+        }
+        clip = road.Best;
+        Check(clip.truck != null && clip.truck.first == clip.hitFrame - 19 && clip.truck.stations.Length == 40 && clip.truck.TryStation(clip.hitFrame + 0.5f, out float station) && Math.Abs(station - 640.5f) < 0.01f
+            && !clip.truck.TryStation(clip.truck.first - 1, out _) && !clip.truck.TryStation(clip.truck.first + 40, out _), "the truck is there while it was, and smooth between frames");
+        Check(clip.parts.Length == Config.parts && clip.parts[0].kind == 1 && clip.parts.Skip(1).All(p => p.kind == ReplayPart.Rock && p.index == 7), "rocks are in it too, but never instead of a part that came off");
+        Check(CrashFacts.Of(clip).Score(Config) == clip.score && clip.score == 10f, "and neither changes the score");
+        road = new CrashRecorder(Config);
+        for (int f = 0; f < 120; f++)
+        {
+            road.Begin();
+            road.Add(Car(a, 0f, 0f));
+            road.Add(Loose(late, ReplayPart.Rock, null, 100f - f));
+            road.AddTruck(700f, new Vector3(500f, 300f, 1100f));
+            road.End();
+            if (f == 59) road.Hit(a, 10f);
+        }
+        Check(road.Best.truck == null && road.Best.parts.Length == 1 && road.Best.parts[0].first == 40 - (59 - road.Best.hitFrame), "a truck far away isn't, and a rock is from when it rolls near");
+
         var full = new CrashRecorder(Config);
         Drive(full, 0, 60, (f, here) => { for (int i = 0; i < 9; i++) here.Add(Car(i == 0 ? a : i, i, 0f)); });
         full.Hit(a, 10f);
@@ -191,6 +223,7 @@ static class ReplayTests
         Console.WriteLine("Sending the best crash");
         int frames = (int)((Config.before + Config.after) * Rate) + 1;
         var clip = Clip(frames, Config.cars, Config.parts);
+        clip.truck = new ReplayTruck { stations = Enumerable.Range(0, frames).Select(i => 5000f - i * 0.67f).ToArray() };
         byte[] bytes = ReplayCodec.Write(clip);
         Check(bytes.Length < 13000, $"the biggest there can be is small ({bytes.Length} bytes)");
         var back = ReplayCodec.Read(bytes);
@@ -203,7 +236,8 @@ static class ReplayTests
         }
         Check(off < 0.01f && 2f * Math.Acos(1f - turned) * 180f / Math.PI < 0.25f, "it arrives to the centimetre, and turned the right way");
         Check(ReplayCodec.Write(back).SequenceEqual(ReplayCodec.Write(ReplayCodec.Read(ReplayCodec.Write(back)))) && back.cars[1].build == clip.cars[1].build && back.seed == clip.seed && back.cars[0].player == -1
-            && back.parts[0].first == 10 && back.hitFrame == clip.hitFrame, "with everything else as it was");
+            && back.parts[0].first == 10 && back.hitFrame == clip.hitFrame && back.truck.first == 0 && back.truck.stations.SequenceEqual(clip.truck.stations)
+            && ReplayCodec.Read(ReplayCodec.Write(Clip())).truck == null, "with everything else as it was");
         Check(ReplayCodec.Read(null) == null && ReplayCodec.Read(new byte[0]) == null, "none is none");
         bool refused = true, threw = false;
         var random = new Random(1);

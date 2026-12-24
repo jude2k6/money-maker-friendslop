@@ -32,6 +32,7 @@ namespace Downhill.Replay
         readonly List<Object> made = new List<Object>(); // which Unity doesn't clean up
         readonly List<GhostCar> cars = new List<GhostCar>();
         readonly List<(ReplayPart part, Transform ghost)> parts = new List<(ReplayPart, Transform)>();
+        GhostTruck truck;
         CrashClip clip;
         ReplayConfig config;
         ReplayGround ground;
@@ -80,9 +81,10 @@ namespace Downhill.Replay
             foreach (var car in clip.cars) cars.Add(new GhostCar(carPrefab, car, transform));
             foreach (var part in clip.parts)
             {
-                var ghost = cars[part.car].CopyPart((PartKind)part.kind, part.index, transform);
+                var ghost = part.kind == ReplayPart.Rock ? CopyRock(catalogue, part.index) : cars[part.car].CopyPart((PartKind)part.kind, part.index, transform);
                 if (ghost != null) parts.Add((part, ghost));
             }
+            if (clip.truck != null && catalogue != null) truck = new GhostTruck(clip.truck, new TruckRoute(ground.Layout), catalogue, transform, OnMountain);
             yield return null;
             LayGround(PaintMaterial(carPrefab));
             yield return null;
@@ -127,6 +129,20 @@ namespace Downhill.Replay
         }
 
         Vector3 Origin => new Vector3(clip.origin.X, clip.origin.Y, clip.origin.Z);
+
+        /// <summary>The layout's own height, as the truck is long enough to reach past the piece of ground that is shown.</summary>
+        Vector3 OnMountain(double x, double z) => new Vector3((float)x, (float)ground.Layout.HeightAt(x, z), (float)z) - Origin;
+
+        Transform CopyRock(MountainCatalogue catalogue, int number)
+        {
+            var (model, radius) = catalogue != null ? SlidingRocks.LookOf(ground.Layout, catalogue, number) : default;
+            if (model == null) return null;
+            var holder = new GameObject("Ghost rock").transform;
+            holder.SetParent(transform, false);
+            holder.gameObject.SetActive(false);
+            Ghost.Copy(model.transform, holder).localScale = Vector3.one * radius;
+            return holder;
+        }
 
         /// <summary>Any material with URP's Lit shader will do, and the car's paint is sure to be in a build.</summary>
         static Material PaintMaterial(GameObject carPrefab)
@@ -193,6 +209,7 @@ namespace Downhill.Replay
             float seconds = (frame - lastFrame) / clip.samplesPerSecond;
             lastFrame = frame;
             foreach (var car in cars) car.Pose(frame, HeightAt);
+            truck?.Pose(frame);
             foreach (var (part, ghost) in parts)
             {
                 bool here = part.TryPose(frame, out var pose);
