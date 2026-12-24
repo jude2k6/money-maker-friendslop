@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Downhill.Animation;
 using Downhill.Cargo;
 using Downhill.Cars;
@@ -36,6 +37,13 @@ namespace Downhill.OnFoot
         const float CastRadius = 0.25f, Stride = 0.25f; // how far below the feet still counts as standing
         const float LandingSpeed = 3.5f; // coming down faster than this is falling, until something stops them
         static readonly Collider[] near = new Collider[32];
+
+        static readonly List<PlayerWalker> all = new List<PlayerWalker>();
+        /// <summary>Everyone who is out of their car's driving seat.</summary>
+        public static IReadOnlyList<PlayerWalker> All => all;
+
+        void OnEnable() => all.Add(this);
+        void OnDisable() => all.Remove(this);
 
         /// <summary>False on network clients, as for CarController.</summary>
         public bool Simulate { get; set; } = true;
@@ -205,6 +213,7 @@ namespace Downhill.OnFoot
                 if (OnIce) grip *= WalkMath.IceGrip(stopping: wanted.sqrMagnitude < 0.01f);
                 Vector3 along = Vector3.MoveTowards(Vector3.ProjectOnPlane(velocity, ground.normal), alongSlope, grip * dt);
                 if (Rope.IsHeld && along.magnitude > SledMath.TripSpeed) { KnockDown(Body.linearVelocity); return; }
+                along = jump || wanted.sqrMagnitude < 0.01f ? StopLeaning(along) : LeanOnCar(along, wanted.normalized, carried, dt);
                 if (jump)
                 {
                     along.y = Mathf.Max(along.y, 0f) + jumpSpeed * handling.jump;
@@ -227,6 +236,7 @@ namespace Downhill.OnFoot
             }
             else
             {
+                StopLeaning(velocity);
                 if (jump) // they have only just left the ground
                 {
                     velocity.y = Mathf.Max(velocity.y, 0f) + jumpSpeed * handling.jump;
@@ -247,6 +257,76 @@ namespace Downhill.OnFoot
             bool faces = WalkMath.TryFacing(input.facing, out float yaw);
             if (faces || wanted.sqrMagnitude > 0.01f)
                 Body.MoveRotation(Quaternion.RotateTowards(Body.rotation, faces ? Quaternion.Euler(0f, yaw, 0f) : Quaternion.LookRotation(wanted), turnSpeed * handling.turn * dt));
+        }
+
+        // ---------- Pushing cars ----------
+
+        CarController leaning, leantOn; // the car they walk into, and the last one
+        float leanFor, leantAt = -10f, nextPushShown;
+
+        Vector3 StopLeaning(Vector3 along)
+        {
+            leaning = null;
+            leanFor = 0f;
+            return along;
+        }
+
+        /// <summary>
+        /// Walking into a car pushes it, with free hands and only as hard as PushMath says. Walking alone would shove it with
+        /// far more than that, and at a run, so they never move into a car faster than it moves away.
+        /// </summary>
+        /// <param name="along">How they would move, seen from what they stand on, which moves with <paramref name="carried"/>.</param>
+        /// <returns>How they move instead.</returns>
+        Vector3 LeanOnCar(Vector3 along, Vector3 way, Vector3 carried, float dt)
+        {
+            const float thin = 0.2f, touching = 0.1f;
+            bool free = Hands.Held == null && !Rope.IsHeld && !Stumbling;
+            float inFront = Hands.Held != null ? Mathf.Max(0f, Hands.HoldPoint(Hands.Held).z + Hands.Held.Box.size.z * 0.5f - capsule.radius) : 0f;
+            float skin = capsule.radius - thin, look = skin + touching + inFront + Mathf.Max(0f, Vector3.Dot(along, way)) * dt;
+            Vector3 feet = Body.position;
+            if (!Physics.CapsuleCast(feet + Vector3.up * 0.45f, feet + Vector3.up * 1.3f, thin, way, out var hit, look, WalkerHands.NotHeld, QueryTriggerInteraction.Ignore)
+                || hit.rigidbody == null || hit.rigidbody == ground.rigidbody || !hit.rigidbody.TryGetComponent(out CarController car)) return StopLeaning(along);
+            Vector3 into = Vector3.ProjectOnPlane(-hit.normal, Vector3.up);
+            if (into.sqrMagnitude < 0.1f || Vector3.Dot(way, into = into.normalized) < 0.5f) return StopLeaning(along);
+
+            float gap = hit.distance - skin - inFront;
+            Vector3 slope = Vector3.ProjectOnPlane(into, ground.normal).normalized;
+            float now = Vector3.Dot(along, slope), most = Mathf.Max(0f, Vector3.Dot(hit.rigidbody.GetPointVelocity(hit.point) - carried, into) + Mathf.Max(0f, gap) / dt);
+            if (now > most) along -= slope * (now - most);
+
+            if (!free || gap > touching) return StopLeaning(along);
+            if (car != leaning) leanFor = 0f;
+            (leaning, leantOn, leantAt) = (car, car, Time.time);
+            leanFor += dt;
+            float effort = PushEffort();
+            if (effort <= 0f) return along;
+            CarPush.On(car).Press(into, hit.point, effort);
+            ShowPush();
+            return along;
+        }
+
+        float PushEffort() => PushMath.Effort(leanFor) * (OnIce ? WalkMath.IceGrip(stopping: false) : 1f);
+
+        /// <summary>Started again before it ends for as long as they push, so that nobody has to be told when they stop.</summary>
+        void ShowPush()
+        {
+            leantAt = Time.time;
+            if (Time.time < nextPushShown) return;
+            nextPushShown = Time.time + PlayerPose.PushSeconds * 0.6f;
+            Act(PlayerMove.Push);
+        }
+
+        /// <summary>The car they have their hands on, going slowly: it may shove them but not knock them down.</summary>
+        bool IsPushedGently(Collision collision) => leantOn != null && collision.rigidbody == leantOn.Body && Time.time - leantAt < 0.5f
+            && collision.rigidbody.GetPointVelocity(collision.GetContact(0).point).magnitude < PushMath.Harmless;
+
+        /// <summary>
+        /// They have begun something that everyone should see. Only on the machine simulating them: whatever sends moves to the
+        /// others has to do it from here.
+        /// </summary>
+        void Act(PlayerMove move)
+        {
+            if (model != null) model.Play(move);
         }
 
         /// <summary>
@@ -286,6 +366,7 @@ namespace Downhill.OnFoot
             if (change > 1.5f) Emotes.Stop();
             // Before they can be knocked over, because dropped cargo is safe for a moment.
             if (Hands.Held != null && Hands.IsHeldShape(collision.GetContact(0).thisCollider)) Hands.Held.Knock(change);
+            if (IsPushedGently(collision)) return;
             // Landing on a moving roof is a landing, not being run over.
             bool fromTheSide = Mathf.Abs(collision.GetContact(0).normal.y) < 0.6f;
             float hitBy = fromTheSide && collision.rigidbody != null ? collision.rigidbody.linearVelocity.magnitude : 0f;

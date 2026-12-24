@@ -44,7 +44,7 @@ namespace Downhill.Animation
         bool fresh = true;
 
         /// <summary>How long a move takes, seconds.</summary>
-        public static float Seconds(PlayerMove move) => move == PlayerMove.GetUp ? 0.6f : 0f;
+        public static float Seconds(PlayerMove move) => move == PlayerMove.GetUp ? 0.6f : move == PlayerMove.Push ? PlayerPose.PushSeconds : 0f;
         /// <summary>How far through the move they are, 0 to 1.</summary>
         public float Through => Move == PlayerMove.None ? 1f : Math.Min(1f, moveTime / Seconds(Move));
 
@@ -130,7 +130,7 @@ namespace Downhill.Animation
         {
             if (Move == PlayerMove.None) return;
             // They can already walk off, and then there's no time to be graceful.
-            moveTime += dt * (m.Airborne || m.Pace > 1f ? 2.5f : 1f);
+            moveTime += dt * (Move == PlayerMove.GetUp && (m.Airborne || m.Pace > 1f) ? 2.5f : 1f);
             if (moveTime >= Seconds(Move)) Move = PlayerMove.None;
             else if (!handsFull) target.Perform(Move, Through);
         }

@@ -129,6 +129,9 @@ namespace Downhill.Cars
         public float CurrentSteer { get => currentSteer; set => currentSteer = value; }
         public int GroundedWheelCount { get; private set; }
 
+        /// <summary>People are pushing it by hand while it is parked: 1 forwards, -1 backwards, 0 for no. Set by CarPush every tick.</summary>
+        public int PushedAlong { get; set; }
+
         /// <summary>Raised on the physics tick after the driver presses the tow button.</summary>
         public event Action TowToggleRequested;
         /// <summary>The same, for the lights button.</summary>
@@ -388,7 +391,9 @@ namespace Downhill.Cars
             {
                 // Hold against gravity as well as slowing down, or a parked car creeps down the hill.
                 float hold = Body.mass / Mathf.Max(1, GroundedWheelCount), most = load * frictionCoefficient;
-                longitudinal = Mathf.Clamp(-fwdSpeed * massPerWheel * lateralGrip - Vector3.Dot(Physics.gravity, fwd) * hold, -most, most);
+                // It still holds against gravity while someone pushes it, and only rolls the way they push, at their pace.
+                bool rolls = PushedAlong != 0 && ForwardSpeed * PushedAlong > -0.05f && Mathf.Abs(ForwardSpeed) < OnFoot.PushMath.NoneFrom;
+                longitudinal = Mathf.Clamp(-fwdSpeed * massPerWheel * (rolls ? OnFoot.PushMath.Rolls : lateralGrip) - Vector3.Dot(Physics.gravity, fwd) * hold, -most, most);
                 lateral = Mathf.Clamp(-sideSpeed * massPerWheel * lateralGrip - Vector3.Dot(Physics.gravity, right) * hold, -most, most);
             }
 
