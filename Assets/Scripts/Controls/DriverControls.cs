@@ -240,6 +240,17 @@ namespace Downhill.Controls
             return shown != "(none)" ? shown : p.Display(action, OnGamepad ? DeviceFamily.Keyboard : DeviceFamily.Gamepad);
         }
 
+        /// <summary>
+        /// What to press for an action, by its name in DriverProfile, on the device used last and no other. Null if it
+        /// has nothing there.
+        /// </summary>
+        public static string HintKey(string action)
+        {
+            var p = ControlBindings.Driver;
+            string shown = p.Display(p.Action(action), device.Family);
+            return shown != "(none)" ? shown : null;
+        }
+
         public static string ViewHelp() => Help(ControlBindings.Driver.view);
         public static string FlipHelp() => Help(ControlBindings.Driver.flip);
         /// <summary>What to press to get in or out.</summary>
@@ -281,6 +292,7 @@ namespace Downhill.Controls
         public static bool TalkHeld => false;
         public static bool FlipHeld => false;
         public static string FlipHelp() => "";
+        public static string HintKey(string action) => null;
         public static bool EscapePressed => false;
         public static int NumberPressed(int most) => 0;
         public static string UseHelp() => "";

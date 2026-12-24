@@ -26,6 +26,11 @@ namespace Downhill.Menus
 
         CarController car, last;
         bool driving;
+
+        /// <summary>The dashboard, the car this machine's player is in (or null), and whether they drive it.</summary>
+        public static DriverHud Current { get; private set; }
+        public CarController Car => car;
+        public bool Driving => driving;
         CarRadio radio; // their own car's, as that is the one they talk through
 
         string speed = "", lines = "", hint;
@@ -65,6 +70,8 @@ namespace Downhill.Menus
                 return;
             }
         }
+
+        void OnEnable() => Current = this;
 
         void Update()
         {

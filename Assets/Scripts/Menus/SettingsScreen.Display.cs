@@ -121,6 +121,9 @@ namespace Downhill.Menus
             gui.Text("Names and distances over your crew, with a note when one is on foot or in trouble.");
             gui.OnOff("Route strip", GameSettings.RouteStrip, on => GameSettings.RouteStrip = on);
             gui.Text("The bar on the left: how far it is to the next camp, and where the storm and your crew are.");
+            gui.OnOff("Hints", GameSettings.Hints, on => GameSettings.Hints = on);
+            gui.Text("Short advice the first time something matters.");
+            gui.Button("Show hints again", Menus.Hints.ShowAgain, GUILayout.ExpandWidth(false));
         }
 
         void Sensitivity(string label, float value, Action<float> set) =>

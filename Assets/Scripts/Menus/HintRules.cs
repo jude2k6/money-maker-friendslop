@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Downhill.Menus
+{
+    /// <summary>
+    /// Something a new player is told the first time it matters. They are saved by name. To add one (throwing and
+    /// pings are next): a value here, its place in HintRules.ByUrgency, its words in HintRules.Words, and in
+    /// Hints.Look when it matters and when the player has done it.
+    /// </summary>
+    public enum Hint { Drive, Tow, PickUp, Load, Flip, Unstuck, Storm, Camp }
+
+    /// <summary>What the hints say. Plain C#, so it is tested. Which shows when is HintBoard's.</summary>
+    public static class HintRules
+    {
+        /// <summary>Most urgent first.</summary>
+        public static readonly Hint[] ByUrgency =
+            { Hint.Flip, Hint.Unstuck, Hint.Storm, Hint.Load, Hint.PickUp, Hint.Tow, Hint.Camp, Hint.Drive };
+
+        /// <summary>These can't wait for the pause between hints, and push a lesser one aside.</summary>
+        public static bool Urgent(Hint hint) => hint == Hint.Flip || hint == Hint.Unstuck || hint == Hint.Storm;
+
+        public static int Bit(Hint hint) => 1 << (int)hint;
+
+        /// <param name="key">What to press for an action, by its name in DriverProfile, or null if it has nothing on the device.</param>
+        /// <param name="pad">That device is a gamepad.</param>
+        /// <param name="holdSeconds">How long Flip is held to get unstuck.</param>
+        /// <param name="routeStrip">The route strip is switched on, so it can be pointed to.</param>
+        public static string Words(Hint hint, Func<string, string> key, bool pad, float holdSeconds, bool routeStrip)
+        {
+            bool missing = false;
+            string Key(string action, string what)
+            {
+                string bound = key(action);
+                if (!string.IsNullOrEmpty(bound)) return bound;
+                missing = true;
+                return $"(no {(pad ? "button" : "key")} set for {what})";
+            }
+
+            string words;
+            switch (hint)
+            {
+                case Hint.Drive:
+                    words = $"Drive with {Key("Throttle", "accelerating")}, brake and reverse with {Key("Brake", "braking")}, and steer with {Key("Steer", "steering")}.";
+                    break;
+                case Hint.Tow:
+                    words = $"A hitch is in reach. {Key("Tow", "the tow rope")} ties your rope to it, and lets go again.";
+                    break;
+                case Hint.PickUp:
+                    words = $"{Key("Use", "picking up")} picks this up. The heavier it is, the slower you go and the lower you jump.";
+                    break;
+                case Hint.Load:
+                    words = $"Carry it to a car and press {Key("Use", "loading")} to load it. Pressed elsewhere, it puts it down.";
+                    break;
+                case Hint.Flip:
+                    words = $"Tipped over? Once the car has stopped rolling, {Key("Flip", "flipping upright")} puts it back on its wheels.";
+                    break;
+                case Hint.Unstuck:
+                    words = $"Stuck? Hold {Key("Flip", "getting unstuck")} for {holdSeconds:0.#} seconds to be put back on the trail.";
+                    break;
+                case Hint.Storm:
+                    words = "A storm is following you down the mountain. Don't hang about." + (routeStrip ? " The bar on the left shows where it is." : "");
+                    break;
+                case Hint.Camp:
+                    words = $"You've reached camp. {Key("Menu", "the camp screen")} opens the cargo board and repairs.";
+                    break;
+                default: return "";
+            }
+            return missing ? words + " You can set it in Controls." : words;
+        }
+
+        public static string Write(IEnumerable<Hint> seen) => string.Join(",", seen);
+
+        /// <summary>Whatever isn't a hint this version knows is left out.</summary>
+        public static HashSet<Hint> Read(string saved)
+        {
+            var seen = new HashSet<Hint>();
+            foreach (string name in (saved ?? "").Split(','))
+                foreach (Hint hint in ByUrgency)
+                    if (hint.ToString() == name) seen.Add(hint);
+            return seen;
+        }
+    }
+
+    /// <summary>
+    /// Which hint is up: one at a time, the most urgent first. It counts as seen once it has been up long enough to
+    /// read, or as soon as the player has done the thing. Placeholder times.
+    /// </summary>
+    public sealed class HintBoard
+    {
+        /// <summary>Seconds on screen that count as read, and after which it goes.</summary>
+        public const float ReadAfter = 4f, ShowsFor = 9f;
+        /// <summary>The pause after one, and how long one stays once it no longer matters, so that it doesn't flicker.</summary>
+        public const float Pause = 3f, Lingers = 1.5f;
+
+        readonly HashSet<Hint> seen;
+        float shown, gone, pause;
+
+        public HintBoard(HashSet<Hint> seen = null) => this.seen = seen ?? new HashSet<Hint>();
+
+        public IEnumerable<Hint> Seen => seen;
+        public Hint? Showing { get; private set; }
+
+        /// <param name="matters">A HintRules.Bit for each hint that fits what the player is doing now.</param>
+        /// <param name="done">The same for each thing they have just done.</param>
+        /// <param name="hidden">Nothing can be seen, so no time passes.</param>
+        /// <returns>True if Seen has grown, and wants saving.</returns>
+        public bool Tick(int matters, int done, float seconds, bool hidden)
+        {
+            bool grew = false;
+            foreach (Hint hint in HintRules.ByUrgency)
+            {
+                if ((done & HintRules.Bit(hint)) == 0) continue;
+                grew |= seen.Add(hint);
+                if (Showing == hint) Take(Pause);
+            }
+            if (hidden) return grew;
+            pause = Math.Max(0f, pause - seconds);
+
+            Hint? next = null;
+            foreach (Hint hint in HintRules.ByUrgency)
+            {
+                if ((matters & HintRules.Bit(hint)) == 0 || seen.Contains(hint)) continue;
+                next = hint;
+                break;
+            }
+
+            if (Showing is Hint up)
+            {
+                if (next is Hint other && other != up && HintRules.Urgent(other) && !HintRules.Urgent(up)) Put(other);
+                else if ((matters & HintRules.Bit(up)) != 0)
+                {
+                    gone = 0f;
+                    shown += seconds;
+                    if (shown >= ReadAfter) grew |= seen.Add(up);
+                    if (shown >= ShowsFor) Take(Pause);
+                }
+                else
+                {
+                    gone += seconds;
+                    if (gone >= Lingers) Take(0f);
+                }
+            }
+            else if (next is Hint first && (pause <= 0f || HintRules.Urgent(first))) Put(first);
+            return grew;
+        }
+
+        /// <summary>Show them all again.</summary>
+        public void Forget()
+        {
+            seen.Clear();
+            Take(0f);
+        }
+
+        void Put(Hint hint)
+        {
+            Showing = hint;
+            shown = gone = 0f;
+        }
+
+        void Take(float wait)
+        {
+            Showing = null;
+            pause = wait;
+        }
+    }
+}
