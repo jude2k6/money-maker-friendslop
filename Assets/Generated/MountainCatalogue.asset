@@ -1,0 +1,101 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fad211147bfa29e0a8958d4f3a90458f, type: 3}
+  m_Name: MountainCatalogue
+  m_EditorClassIdentifier: Assembly-CSharp::Downhill.World.MountainCatalogue
+  props:
+  - kind: 0
+    models:
+    - {fileID: 919132149155446097, guid: d5d12e5a685ce2ebb91ab0c05b905145, type: 3}
+    - {fileID: 919132149155446097, guid: d5d12e5a685ce2ebb91ab0c05b905145, type: 3}
+    - {fileID: 919132149155446097, guid: f9ef8a1e9d512692798623875ce96948, type: 3}
+    - {fileID: 919132149155446097, guid: f9ef8a1e9d512692798623875ce96948, type: 3}
+    - {fileID: 919132149155446097, guid: ec4dc622781c99b13b66600f08ea650c, type: 3}
+    - {fileID: 919132149155446097, guid: b294bb0fc7bfc0c7cb400b2308fea3f8, type: 3}
+  - kind: 1
+    models:
+    - {fileID: 919132149155446097, guid: 5d28d58344759b42aa45887fe0013e84, type: 3}
+    - {fileID: 919132149155446097, guid: de87c7c915f11927dae3f07c2e52c379, type: 3}
+    - {fileID: 919132149155446097, guid: 8fc98f8e12d79621795db2ca506ee4ad, type: 3}
+  - kind: 2
+    models:
+    - {fileID: 919132149155446097, guid: d3215fdd21c92cb1da182d86168b2ef0, type: 3}
+  - kind: 3
+    models:
+    - {fileID: 919132149155446097, guid: 738a552e7df2545a38a122e50fa50efb, type: 3}
+  - kind: 4
+    models:
+    - {fileID: 919132149155446097, guid: ed615a363eea9fc7cad37e7b06833da1, type: 3}
+  - kind: 5
+    models:
+    - {fileID: 919132149155446097, guid: dc861173eb70e7fe9918bd71afa5e4fd, type: 3}
+  - kind: 6
+    models:
+    - {fileID: 919132149155446097, guid: a5723fa7a160ed575ac3ff98b4cb4c39, type: 3}
+  - kind: 7
+    models:
+    - {fileID: 919132149155446097, guid: e909ee07f46a585fe86bfe58c546f733, type: 3}
+  - kind: 8
+    models:
+    - {fileID: 919132149155446097, guid: add759be612a7166da855468e558f265, type: 3}
+  - kind: 9
+    models:
+    - {fileID: 919132149155446097, guid: d8ae73d5e4c1891aeb5024139125e7cf, type: 3}
+  - kind: 10
+    models:
+    - {fileID: 919132149155446097, guid: 6985624a1c23eb0b89e1083610c03f75, type: 3}
+  - kind: 11
+    models:
+    - {fileID: 919132149155446097, guid: 182eb2cd5a221922c98cde2767e6fe0c, type: 3}
+  - kind: 12
+    models:
+    - {fileID: 919132149155446097, guid: a75dfb5d1d54395268c64ab063c1fbe0, type: 3}
+  - kind: 13
+    models:
+    - {fileID: 919132149155446097, guid: 443e6901321e9d586b2ddb3597603c98, type: 3}
+  - kind: 14
+    models:
+    - {fileID: 919132149155446097, guid: 18c0781ca460ee0819cb9f3eb6735ac2, type: 3}
+  - kind: 15
+    models:
+    - {fileID: 919132149155446097, guid: 55505016fa2afc8efb96dfd328a60f95, type: 3}
+  - kind: 16
+    models:
+    - {fileID: 919132149155446097, guid: e9c00852238728a98b1fc62bfa514c44, type: 3}
+  - kind: 17
+    models:
+    - {fileID: 919132149155446097, guid: 99caffe1469b4ef739c2aae55835a405, type: 3}
+  - kind: 18
+    models:
+    - {fileID: 919132149155446097, guid: 6c858ee21c472746b9035e9d05514884, type: 3}
+  - kind: 19
+    models:
+    - {fileID: 919132149155446097, guid: eea56c42bc6f5e3d48766732f28d03b4, type: 3}
+  terrainMaterial: {fileID: 2100000, guid: bdec9413315fe45a39f7cc72a805d8c7, type: 2}
+  layers:
+  - {fileID: 8574412962073106934, guid: e7e08a63e395123d784a140af13a43d5, type: 2}
+  - {fileID: 8574412962073106934, guid: 967bed6e748498181a4b150a90faa70e, type: 2}
+  - {fileID: 8574412962073106934, guid: 7fc22c84cae1c43a194486c5fae81f48, type: 2}
+  - {fileID: 8574412962073106934, guid: c27f5f63a5df61e19abf8e093ab14546, type: 2}
+  - {fileID: 8574412962073106934, guid: f55173d248dc5898189121ea2a0d2478, type: 2}
+  groundPhysics: {fileID: 13400000, guid: 2f38cea8bcb00a921a8b5bb69dbbf862, type: 2}
+  cover:
+  - {fileID: 919132149155446097, guid: 1900f71967d442891813f9104ac43691, type: 3}
+  - {fileID: 919132149155446097, guid: 19cb1707410048accb13d62393d58613, type: 3}
+  - {fileID: 919132149155446097, guid: 003a35345c52c78eebdbdc4ffc1eaef4, type: 3}
+  animals:
+  - {fileID: 919132149155446097, guid: 1b96bf6aecacb3245be63f1ae9f14ce2, type: 3}
+  - {fileID: 919132149155446097, guid: 083debb733b0d7c0bbf54d1488d945b2, type: 3}
+  - {fileID: 919132149155446097, guid: 61d4f0353009effcf8bc045f612067bf, type: 3}
+  truck: {fileID: 919132149155446097, guid: 43f4935c9faeb3591a66da7461172f67, type: 3}
+  trailer: {fileID: 919132149155446097, guid: 1baf00cc587ce6625a2f5dd7339e72e0, type: 3}
+  stormMaterial: {fileID: 2100000, guid: 3d194cb8e82236d16b6cef11c92d1188, type: 2}
