@@ -262,11 +262,14 @@ namespace Downhill.OnFoot
         // ---------- Pushing cars ----------
 
         CarController leaning, leantOn; // the car they walk into, and the last one
+        CarPush lifting;        // the one they help back onto its wheels
+        Vector3 leanWay;
         float leanFor, leantAt = -10f, nextPushShown;
 
         Vector3 StopLeaning(Vector3 along)
         {
             leaning = null;
+            lifting = null;
             leanFor = 0f;
             return along;
         }
@@ -281,6 +284,15 @@ namespace Downhill.OnFoot
         {
             const float thin = 0.2f, touching = 0.1f;
             bool free = Hands.Held == null && !Rope.IsHeld && !Stumbling;
+            Vector3 at = transform.position + Vector3.up;
+            // A car that is on its way up has left their hands. Their feet stay where they are, so it can only fall back in front of them.
+            if (lifting != null && lifting.IsRighting && free && Vector3.Dot(way, leanWay) > 0.5f)
+            {
+                leanFor += dt;
+                if (lifting.Press(leanWay, at, PushEffort())) { ShowPush(); return Vector3.zero; }
+            }
+            lifting = null;
+
             float inFront = Hands.Held != null ? Mathf.Max(0f, Hands.HoldPoint(Hands.Held).z + Hands.Held.Box.size.z * 0.5f - capsule.radius) : 0f;
             float skin = capsule.radius - thin, look = skin + touching + inFront + Mathf.Max(0f, Vector3.Dot(along, way)) * dt;
             Vector3 feet = Body.position;
@@ -296,13 +308,15 @@ namespace Downhill.OnFoot
 
             if (!free || gap > touching) return StopLeaning(along);
             if (car != leaning) leanFor = 0f;
-            (leaning, leantOn, leantAt) = (car, car, Time.time);
+            (leaning, leantOn, leanWay, leantAt) = (car, car, into, Time.time);
             leanFor += dt;
             float effort = PushEffort();
             if (effort <= 0f) return along;
-            CarPush.On(car).Press(into, hit.point, effort);
+            var push = CarPush.On(car);
             ShowPush();
-            return along;
+            if (!push.Press(into, hit.point, effort)) return along;
+            lifting = push;
+            return Vector3.zero;
         }
 
         float PushEffort() => PushMath.Effort(leanFor) * (OnIce ? WalkMath.IceGrip(stopping: false) : 1f);
