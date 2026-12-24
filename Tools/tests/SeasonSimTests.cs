@@ -22,6 +22,7 @@ static class SeasonSimTests
         Console.WriteLine("Simulation: whole runs at random");
         // "first seed:how many" or "first seed:seconds s"
         string ask = Environment.GetEnvironmentVariable("DOWNHILL_SIM");
+        if (ask != null && ask.StartsWith("balance")) { BalanceSim.Report(); return 0; }
         int first = 1, games = UsualGames, seconds = 0;
         if (!string.IsNullOrEmpty(ask))
         {
@@ -190,6 +191,8 @@ static class SeasonSimTests
                     S.mountain = random.Next(90000);
                     foreach (var p in S.players) p.wallet = new Wallet(int.MaxValue - random.Next(3) * 500);
                 }
+                // Something to pick up and pass on from the start, new and worn.
+                if (Chance(2)) for (int i = 0; i < 6; i++) main.run.rules.SpawnLostMod((ModKind)random.Next(11), (float)random.NextDouble());
                 main.MatchCars();
                 watcher.Look(main.run);
                 CheckAll(main.run);
@@ -307,7 +310,11 @@ static class SeasonSimTests
             return new Deed { text = "go up the mountain", fills = true, act = h => Say(h.Change(() => h.run.TryStartMountain(times))) };
         }
 
-        Deed Leave() => new Deed { text = "leave camp", leaves = true, act = h => Say(h.Change(h.run.TryLeaveCamp)) };
+        Deed Leave() => new Deed { text = "leave camp", leaves = true, act = h => Say(h.Change(h.run.TryLeaveCamp)), then = (before, after) =>
+        {
+            Must(after.state.cargo.All(c => c.carrierId != CargoItem.Nobody), "cargo nobody carries came along");
+            Must(after.state.board.Count == 0 && after.state.players.All(p => !p.arrived), "the stage doesn't start afresh");
+        } };
 
         Deed Clock()
         {
@@ -497,22 +504,44 @@ static class SeasonSimTests
                     deed.money = (before, _) =>
                     {
                         var mod = before.garages[id].shed.Concat(before.garages[id].fitted).First(m => m.id == a);
-                        return new Dictionary<int, long> { [id] = (long)Math.Round(prices.Find(mod.kind).price * 0.5m * (decimal)mod.condition) };
+                        int price = before.rules.SellPrice(mod);
+                        Must(Math.Abs(price - prices.Find(mod.kind).price * 0.5 * mod.condition) <= 0.51, $"a {mod.kind} in a state of {mod.condition} sells for ${price}");
+                        return new Dictionary<int, long> { [id] = price };
                     };
-                    deed.then = (_, after) => Count("sold");
+                    deed.then = (_, after) => { Must(Mods(after).All(m => m.id != a), "it was sold, and is still here"); Count("sold"); };
                     break;
                 case RunRequestKind.ChipIn:
                     deed.chips = a;
                     deed.money = (_, after) => new Dictionary<int, long> { [id] = -a };
                     deed.then = (before, after) =>
                     {
+                        Must(a > 0 && a <= before.state.ledger.quota - before.state.ledger.TeamTotal(economy), "more was chipped in than was missing");
                         if (after.state.ledger.chippedIn != before.state.ledger.chippedIn + a) throw new Wrong("what was chipped in went missing");
                         Count("chipped in");
                     };
                     break;
                 case RunRequestKind.TakeCargo: deed.item = a; break;
-                case RunRequestKind.Give: deed.then = (_, after) => Count("gave a mod"); break;
-                case RunRequestKind.GiveSpare: deed.sparesChange = true; deed.then = (_, after) => Count("gave a spare"); break;
+                case RunRequestKind.Give: deed.then = (before, after) =>
+                {
+                    Must(after.garages[target].shed.Any(m => m.id == a) && before.garages[id].shed.Any(m => m.id == a && m.scavenged) && id != target, "the mod didn't change hands");
+                    Count("gave a mod");
+                }; break;
+                case RunRequestKind.Fit: deed.then = (before, after) => Must(before.garages[id].shed.Any(m => m.id == a) && after.garages[id].fitted.Any(m => m.id == a) && (b == 0 || after.garages[id].shed.Any(m => m.id == b)), "the mod isn't on the car"); break;
+                case RunRequestKind.Remove: deed.then = (before, after) => Must(before.garages[id].fitted.Any(m => m.id == a) && after.garages[id].shed.Any(m => m.id == a), "the mod isn't in the shed"); break;
+                case RunRequestKind.TakeLoaner: deed.then = (before, after) => Must(!before.garages[id].hasLoaner && after.garages[id].hasLoaner && before.rules.QuoteRepair(before.garages[id], before.PlaceOf(id)).total > before.state.FindPlayer(id).wallet.balance, "a loaner for someone who could pay"); break;
+                case RunRequestKind.PledgeRepair:
+                    deed.then = (before, after) =>
+                    {
+                        int held = after.FindRepair(target)?.PledgedBy(id) ?? 0;
+                        bool done = Bill(before.garages[target].damage, after.garages[target].damage, before.PlaceOf(target)) > 0;
+                        Must(a == 0 ? held == 0 : a > 0 && (done || held > 0 && held <= a), $"a promise of ${a} became ${held}");
+                    };
+                    break;
+                case RunRequestKind.GiveSpare: deed.sparesChange = true; deed.then = (before, after) =>
+                {
+                    Must(after.garages[id].spares[a] == before.garages[id].spares[a] - 1 && after.garages[target].spares[a] == before.garages[target].spares[a] + 1, "the spare didn't change hands");
+                    Count("gave a spare");
+                }; break;
             }
             return deed;
         }
@@ -557,15 +586,24 @@ static class SeasonSimTests
             var part = (SparePart)random.Next(2);
             var lost = main.run.garage.lostMods;
             int mod = lost.Count > 0 && !Chance(8) ? Pick(lost).id : random.Next(20);
-            if (what == 0) return new Deed { text = $"{id} picks up a {part}", sparesChange = true, act = h => Say(h.Change(() => h.run.TryTakeSpare(id, part))) };
+            if (what == 0) return new Deed { text = $"{id} picks up a {part}", sparesChange = true, act = h => Say(h.Change(() => h.run.TryTakeSpare(id, part))), then = (b, a) => Must(AllSpares(a) == AllSpares(b) + 1, "that isn't one more") };
             if (what == 1) return new Deed { text = $"{id} picks up mod {mod}", act = h => Say(h.Change(() => h.run.TryScavengeMod(id, mod))), then = (b, a) => Count("scavenged") };
-            if (what == 2) return new Deed { text = $"{id} strips {owner}'s wreck", strips = true, sparesChange = true, act = h => Say(h.Change(() => h.run.TryStrip(id, owner))), then = (b, a) => Count("stripped") };
+            if (what == 2) return new Deed { text = $"{id} strips {owner}'s wreck", strips = true, sparesChange = true, act = h => Say(h.Change(() => h.run.TryStrip(id, owner))), then = (b, a) => { Must(AllSpares(a) - AllSpares(b) + a.garages[id].shed.Count - b.garages[id].shed.Count == 1 && PartsOn(b, owner) - PartsOn(a, owner) == 1, "what came off the wreck isn't what they got"); Count("stripped"); } };
             if (what == 3 && Chance(5)) return new Deed { text = $"mod {mod} is cleared away", forgets = true, mod = mod, act = h => Say(h.Change(() => h.run.rules.ForgetLostMod(mod))) };
             return new Deed
             {
                 text = $"{id} fits a spare", sparesChange = true, act = h => Say(h.Change(() => h.run.TryFitSpare(id))),
-                free = before => before.rules.FitSpare(before.garages[id], before.DamageInWorld(id)), then = (b, a) => Count("spares fitted"),
+                free = before => before.rules.FitSpare(before.garages[id], before.DamageInWorld(id)), then = (b, a) => { Must(AllSpares(a) == AllSpares(b) - 1, "a spare was fitted and is still there"); Count("spares fitted"); },
             };
+        }
+
+        static int AllSpares(TeamRun run) => run.garages.Values.Sum(g => g.spares.Sum());
+
+        /// <summary>The mods, wheels and doors on the car a player has in the world.</summary>
+        static int PartsOn(TeamRun run, int id)
+        {
+            var (g, d) = (run.garages[id], run.DamageInWorld(id));
+            return (g.hasLoaner ? 0 : g.fitted.Count) + d.wheelDetached.Count(gone => !gone) + 2 - (d.tornPanels & 1) - (d.tornPanels >> 1 & 1);
         }
 
         // ---------- Coming and going ----------
@@ -838,10 +876,11 @@ static class SeasonSimTests
             if (watcher.PhaseChanged != (S.phase != before.state.phase)) throw new Wrong("the wrong news about the phase");
         }
 
+        static void Must(bool ok, string what) { if (!ok) throw new Wrong(what); }
+
         /// <summary>What must be so at every moment.</summary>
         void CheckAll(TeamRun run)
         {
-            void Must(bool ok, string what) { if (!ok) throw new Wrong(what); }
             var s = run.state;
             Must(s.players.All(p => p.wallet.balance >= 0), "someone has less than nothing");
             Must(s.players.Select(p => p.id).Distinct().Count() == s.players.Count && s.players.All(p => run.garages.ContainsKey(p.id) && run.tallies.ContainsKey(p.id)) && run.garages.Count == s.players.Count, "players and garages don't match");
