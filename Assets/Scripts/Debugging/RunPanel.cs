@@ -32,6 +32,7 @@ namespace Downhill.Debugging
 
         Rect window = new Rect(0, 10, 560, 0);
         string answer = "";
+        bool replaceSaved;
 
         void Start()
         {
@@ -74,11 +75,17 @@ namespace Downhill.Debugging
             GUILayout.BeginHorizontal();
             if (team == null || team.state.IsOver)
             {
-                if (GUILayout.Button("Start a Season")) run.StartRun(RunMode.Season);
-                if (GUILayout.Button("Start Endless")) run.StartRun(RunMode.Endless);
+                if (run.Saved != null && run.Saved.Any)
+                {
+                    if (run.Saved.saved != null && GUILayout.Button("Continue the saved one")) run.ContinueRun();
+                    replaceSaved = GUILayout.Toggle(replaceSaved, "Replace the saved one");
+                }
+                if (GUILayout.Button("Start a Season")) run.StartRun(RunMode.Season, replaceSaved);
+                if (GUILayout.Button("Start Endless")) run.StartRun(RunMode.Endless, replaceSaved);
             }
             else if (team.state.phase == RunPhase.Garage)
             {
+                replaceSaved = false; // asked anew for the next run
                 if (run.Preparing) GUILayout.Label("Building the mountain...");
                 else if (GUILayout.Button("Go to the top of the mountain")) run.StartMountain();
             }

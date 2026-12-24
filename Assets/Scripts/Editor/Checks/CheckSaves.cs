@@ -44,6 +44,7 @@ namespace Downhill.EditorTools.Checks
             Controls(report);
             Tuning(report);
             NameAndAddress(report);
+            Season(report);
             Settings(report);
         }
 
@@ -102,6 +103,15 @@ namespace Downhill.EditorTools.Checks
             var last = JoinFile.Read(File.ReadAllText(NetSession.LastPath));
             if (last.address.Length > 0 && last.port != 0) report.Pass(what + " load", last.name.Length > 0 ? "with a name" : "without a name, so they are Player 1, 2 and so on");
             else report.Fail(what, "there is no address or port in the file, so the default is used", "Host or join from NetTest again, which writes a new file");
+        }
+
+        static void Season(CheckReport report)
+        {
+            const string what = "Saved season";
+            var found = new RunSaveFile(NetworkRun.SavePath, CarFitter.Config).Look();
+            if (!found.Any) report.Skip(what, "none is saved on this machine", "To check it, host NetTest and start a Season first");
+            else if (found.problem.Length > 0) report.Fail(what, found.problem, "If nobody touched the file, RunCodec changed without raising RunSave.Version");
+            else report.Pass(what + " loads", $"before mountain {found.saved.run.state.mountain + 1}"); // no names in a report
         }
 
         static void Settings(CheckReport report)

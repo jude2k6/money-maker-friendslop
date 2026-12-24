@@ -30,6 +30,24 @@ namespace Downhill.Networking
         /// <summary>What this machine multiplies a client's voice by. 0 is muted.</summary>
         public static float VoiceGain(ulong client) => current == null ? 1f : VoiceMix.Session.Gain(current.PlayerOfClient(client));
 
+        readonly Dictionary<ulong, int> knownIds = new Dictionary<ulong, int>(); // by client, as of the last news
+
+        /// <summary>Going on with a saved run gives players the ids they had in it. Whoever was muted has to stay so.</summary>
+        void KeepVoices(RunSync now)
+        {
+            var moved = new Dictionary<int, int>();
+            bool any = false;
+            for (int i = 0; i < now.clients.Length; i++)
+            {
+                if (!knownIds.TryGetValue(now.clients[i], out int before)) continue;
+                moved[before] = now.players[i];
+                any |= before != now.players[i];
+            }
+            if (any) VoiceMix.Session.Renumber(moved);
+            knownIds.Clear();
+            for (int i = 0; i < now.clients.Length; i++) knownIds[now.clients[i]] = now.players[i];
+        }
+
         void StartCrew()
         {
             current = this;
@@ -42,6 +60,7 @@ namespace Downhill.Networking
             if (current != this) return;
             current = null;
             VoiceMix.Session.Clear();
+            knownIds.Clear();
             RunText.Names = new string[0];
         }
 

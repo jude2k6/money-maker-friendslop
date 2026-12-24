@@ -15,12 +15,13 @@ namespace Downhill.Menus
         void DrawPickMode()
         {
             gui.BeginBody();
+            DrawSaved();
             gui.Heading("Season");
             gui.Text($"{Defaults.seasonMountains} mountains, with a quota that rises on each one. Meet them all to win.");
-            if (run.IsServer) gui.Button("Start a Season", () => StartRun(RunMode.Season), Narrow);
+            DrawStart(RunMode.Season, "Start a Season");
             gui.Heading("Endless");
             gui.Text("Mountains until you miss a quota. The storm leaves less time at every camp.");
-            if (run.IsServer) gui.Button("Start Endless", () => StartRun(RunMode.Endless), Narrow);
+            DrawStart(RunMode.Endless, "Start Endless");
             DrawDaily();
             DrawCrewControls();
             gui.EndBody();
@@ -28,10 +29,10 @@ namespace Downhill.Menus
             DrawFooter();
         }
 
-        void StartRun(RunMode mode)
+        void StartRun(RunMode mode, bool replaceSaved = false)
         {
             payoutUnread = false;
-            if (run.StartRun(mode)) pickingMode = false;
+            if (run.StartRun(mode, replaceSaved)) pickingMode = false;
         }
 
         void DrawOnTheWay()

@@ -96,6 +96,7 @@ namespace Downhill.Networking
             gameObject.AddComponent<UnstuckPrompt>().run = this;
             StartSalvage();
             StartCrew();
+            if (IsServer) StartSave();
             if (IsServer) return;
             sync.OnValueChanged += OnSync;
             stageClock.OnValueChanged += OnClock;
@@ -167,22 +168,29 @@ namespace Downhill.Networking
         // ---------- Host ----------
 
         /// <summary>Starts a new run with everyone here now, in repaired stock cars. Replaces any run already going.</summary>
-        public bool StartRun(RunMode mode)
+        /// <param name="replaceSaved">The host has agreed to lose the saved one. See ReplacesSaved.</param>
+        public bool StartRun(RunMode mode, bool replaceSaved = false)
         {
-            if (!IsServer) return false;
+            if (!IsServer || ReplacesSaved(mode) && !replaceSaved) return false;
             var here = CarsHere();
             if (here.Count == 0) return false;
             ulong seed = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
             if (mode == RunMode.Daily) seed = DailyMountain.Seed(Today);
+            var fresh = new TeamRun(mode, seed, here.Keys.OrderBy(id => id), prices: CarFitter.Config);
+            if (mode == RunMode.Daily) fresh.state.date = Today;
+            Begin(fresh);
+            return true;
+        }
+
+        void Begin(TeamRun run)
+        {
             preparing.Value = false;
             if (onMountain) TakeToWaitingSpots();
-            Run = new TeamRun(mode, seed, here.Keys.OrderBy(id => id), prices: CarFitter.Config);
-            if (mode == RunMode.Daily) Run.state.date = Today;
+            Run = run;
             foreach (var its in cars.Values) its.Forget();
             cars.Clear();
             yetToCelebrate.Clear();
             Check();
-            return true;
         }
 
         /// <summary>
@@ -372,9 +380,11 @@ namespace Downhill.Networking
             now.clients = NetworkManager.ConnectedClientsIds.Where(c => Roster.PlayerOf(c) != PlayerRoster.Nobody).ToArray();
             now.players = now.clients.Select(c => Roster.PlayerOf(c)).ToArray();
             now.names = PlayerNames.Pack(Roster.Names);
+            KeepSaved(); // before anyone hears of it
             stageClock.Value = Run == null ? 0f : Mathf.Floor(Run.state.stageSeconds);
             if (now.Equals(sync.Value)) return;
             sync.Value = now;
+            KeepVoices(now);
             RunText.Names = PlayerNames.Unpack(now.names);
             Tell();
         }
@@ -396,6 +406,7 @@ namespace Downhill.Networking
 
         void OnSync(RunSync previous, RunSync now)
         {
+            KeepVoices(now);
             RunText.Names = PlayerNames.Unpack(now.names);
             float seconds = Run != null ? Run.state.stageSeconds : stageClock.Value;
             bool sameStage = Run != null;

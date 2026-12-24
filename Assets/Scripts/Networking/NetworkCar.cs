@@ -101,7 +101,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<sbyte> steer = new NetworkVariable<sbyte>();
 
         readonly NetworkVariable<bool> lightsOn = new NetworkVariable<bool>();
-        readonly NetworkVariable<byte> playerColor = new NetworkVariable<byte>(); // which of playerColors. Set once, before the car is sent out
+        readonly NetworkVariable<byte> playerColor = new NetworkVariable<byte>(); // which of playerColors
         readonly NetworkVariable<ulong> paintJob = new NetworkVariable<ulong>(); // PaintJob.packed
         readonly NetworkVariable<ulong> playerLook = new NetworkVariable<ulong>(); // PlayerLook.packed
         readonly NetworkVariable<ulong> driver = new NetworkVariable<ulong>(Nobody); // the client driving this car
@@ -194,9 +194,8 @@ namespace Downhill.Networking
 
             if (paint != null)
             {
-                paint.Color = NetworkObject.IsPlayerObject && playerColors.Length > 0
-                    ? playerColors[playerColor.Value % playerColors.Length]
-                    : unownedColor;
+                ShowColor(0, playerColor.Value);
+                playerColor.OnValueChanged += ShowColor;
                 paintJob.OnValueChanged += OnPaintChanged;
                 playerLook.OnValueChanged += OnLookChanged;
                 if (IsOwner && NetworkObject.IsPlayerObject)
@@ -265,6 +264,7 @@ namespace Downhill.Networking
             hornState.OnValueChanged -= OnHornChanged;
             if (fitter != null) fitter.BrokeOff -= SendModBrokeOff;
             paintJob.OnValueChanged -= OnPaintChanged;
+            playerColor.OnValueChanged -= ShowColor;
             playerLook.OnValueChanged -= OnLookChanged;
             if (paint != null)
             {
@@ -341,6 +341,17 @@ namespace Downhill.Networking
         {
             walker.GetComponent<NetworkWalker>().CarBeforeSpawn = NetworkObject;
             walker.GetComponent<NetworkObject>().SpawnWithOwnership(OwnerClientId, destroyWithScene: true);
+        }
+
+        void ShowColor(byte previous, byte current)
+        {
+            if (paint != null) paint.Color = IsPlayers && playerColors.Length > 0 ? playerColors[current % playerColors.Length] : unownedColor;
+        }
+
+        /// <summary>Host only: gives every player's car the colour they have now, which a saved run may have changed.</summary>
+        public static void RefreshColors()
+        {
+            foreach (var pair in ofPlayer) if (pair.Value != null && pair.Value.IsSpawned) pair.Value.playerColor.Value = (byte)NetSession.ColorOf(pair.Key);
         }
 
         void OnPaintChanged(ulong previous, ulong current)

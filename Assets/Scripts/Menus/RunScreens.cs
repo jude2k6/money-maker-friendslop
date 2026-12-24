@@ -105,7 +105,7 @@ namespace Downhill.Menus
         {
             RecordDaily(phase);
             celebrate = phase == RunPhase.Garage || phase == RunPhase.Won;
-            if (phase == RunPhase.Garage) payoutUnread = true; // the only way there mid-run is from the quota check
+            payoutUnread = phase == RunPhase.Garage; // the only way there mid-run is from the quota check
             replayUntil = phase == RunPhase.Won || phase == RunPhase.Fired ? Time.unscaledTime + ReplayWait : 0f;
             if (phase == RunPhase.Driving) SetOpen(false);
             // Camps don't open by themselves, as people roll into them at speed.
@@ -129,6 +129,7 @@ namespace Downhill.Menus
             open = on;
             answer = default;
             sure = false;
+            replacing = null;
             kickAsking = PlayerRoster.Nobody;
             if (!on) pickingMode = false;
             shown = Current;

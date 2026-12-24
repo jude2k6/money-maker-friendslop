@@ -44,6 +44,7 @@ namespace Downhill.Menus
 
             if (run.Preparing) gui.Text("Building the mountain..." + Names(" Still waiting for ", run.IsServer ? run.StillBuilding : null));
             else if (!run.IsServer) gui.Text("The host sets off for the next mountain.");
+            else DrawSaveNote();
             DrawFooter(() =>
             {
                 if (!run.Preparing) gui.Button($"Go up mountain {State.mountain + 1}", () => run.StartMountain(), Narrow);
