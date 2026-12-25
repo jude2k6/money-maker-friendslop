@@ -20,7 +20,7 @@ namespace Downhill.EditorTools.Checks
     /// </summary>
     static class CheckCars
     {
-        const string Rules = "Compare BodyShape, StretchMap, CargoPlaces and GarageConfig with the models. For an old prefab, run Downhill > Build Test Scenes";
+        const string Rules = "Compare the body's measurements in Assets/CarBodies, StretchMap and GarageConfig with the models. For an old prefab, run Downhill > Build Test Scenes";
 
         internal static void Run(CheckReport report)
         {
@@ -58,7 +58,8 @@ namespace Downhill.EditorTools.Checks
 
                     if (body == null || build.Loaner != null || !bodyIs.Equals(fitter.Body)) { body = Triangles(car, build); bodyIs = fitter.Body; }
                     var boxes = Boxes(car);
-                    var hull = boxes.FirstOrDefault(b => b.name == "Body");
+                    string bodyBox = CarBody.ShapeOf(car).boxes[0].name;
+                    var hull = boxes.FirstOrDefault(b => b.name == bodyBox);
                     var w = car.wheels;
                     var balance = fitter.Stats.Balance();
                     var stand = new CarStance(balance.mass, balance.z, w[0].localPosition.z, w[2].localPosition.z, w[0].localPosition.y, car.restLength, car.springStiffness, car.wheelRadius);

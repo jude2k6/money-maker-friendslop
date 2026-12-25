@@ -173,7 +173,7 @@ namespace Downhill.Menus
             GUI.DrawTexture(new Rect(x - size / 2f, y - size / 2f, size, size), round);
         }
 
-        static Texture2D Disc()
+        internal static Texture2D Disc()
         {
             const int size = 32;
             var picture = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };

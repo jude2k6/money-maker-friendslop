@@ -55,7 +55,9 @@ namespace Downhill.EditorTools.Checks
             }
             report.Judge("No material is pink: they all have a URP shader without errors", all.Count, pink, Reimport + ". For ones in Assets/Generated, " + CheckFiles.BuildScenes);
 
-            var glass = all.Where(m => m.name.StartsWith("Glass") && m.HasProperty("_BaseColor")).ToList();
+            // By name, and whatever CarParts has been pointed at.
+            var assigned = Assigned();
+            var glass = all.Where(m => m.name.StartsWith(CarPartNames.Glass)).Concat(assigned.SelectMany(p => p.glass)).Where(m => m != null && m.HasProperty("_BaseColor")).Distinct().ToList();
             var solid = new List<string>();
             foreach (var m in glass)
             {
@@ -68,7 +70,8 @@ namespace Downhill.EditorTools.Checks
             report.Judge("Glass is set up to be see-through", glass.Count, solid, Reimport + ". For ones in Assets/Generated, " + CheckFiles.BuildScenes);
             Windscreens(report);
 
-            var lamps = models.Where(m => m.name.StartsWith(Glow.Headlight) || m.name.StartsWith(Glow.Taillight)).ToList();
+            var lamps = models.Where(m => m.name.StartsWith(Glow.Headlight) || m.name.StartsWith(Glow.Taillight))
+                .Concat(assigned.SelectMany(p => p.headlights.Concat(p.taillights))).Where(m => m != null).Distinct().ToList();
             report.Judge("Lamp lenses are set up to glow", lamps.Count,
                 lamps.Where(m => !m.HasProperty("_EmissionColor") || !m.IsKeywordEnabled(Emission) || (m.globalIlluminationFlags & MaterialGlobalIlluminationFlags.RealtimeDirectEmission) == 0).Select(Name).ToList(), Reimport);
 
@@ -85,36 +88,34 @@ namespace Downhill.EditorTools.Checks
             report.Judge("URP is on, in linear colour, with Forward+ for all the headlights", 1, wrong, "See RenderPipelineSetup, Assets/Settings and Project Settings > Quality");
         }
 
+        static List<BodyParts> Assigned() => new[] { CheckFiles.Car, CheckFiles.NetCar }.Select(AssetDatabase.LoadAssetAtPath<GameObject>)
+            .Select(p => p != null && p.TryGetComponent(out CarParts parts) ? parts : null).Where(p => p != null).SelectMany(p => p.loaners.Append(p.own)).ToList();
+
         /// <summary>The pane itself: there on every body, drawn on both sides, still glass on the built cars, and never a white-out.</summary>
         static void Windscreens(CheckReport report)
         {
-            var bodies = Enum.GetValues(typeof(LoanerBody)).Cast<LoanerBody>().Select(BodyShape.Of).Prepend(BodyShape.Own).ToList();
+            var bodies = Enum.GetValues(typeof(LoanerBody)).Cast<LoanerBody?>().Prepend(null).ToList();
             var wrong = new List<string>();
-            foreach (var body in bodies)
-            {
-                var root = AssetDatabase.LoadAssetAtPath<GameObject>($"{Models.Folder}/Vehicles/{body.model}.fbx");
-                if (root == null) { wrong.Add($"there is no {body.model}"); continue; }
-                if (PaneProblem(root) is string problem) wrong.Add($"{body.model}'s {problem}");
-            }
+            int panes = 0;
             foreach (string path in new[] { TowTestSceneBuilder.PrefabPath, TowTestSceneBuilder.NetPrefabPath })
             {
                 var car = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (car == null) continue; // CheckFiles says so
                 string name = Path.GetFileNameWithoutExtension(path);
-                int panes = car.GetComponentsInChildren<Renderer>(true).Count(r => r.name == "Windshield" && r.sharedMaterials.Any(IsClear));
-                if (panes != bodies.Count) wrong.Add($"{name} has {panes} clear windscreens, not {bodies.Count}");
+                panes += bodies.Count;
+                foreach (var body in bodies)
+                    if (PaneProblem(CarParts.Of(car.transform, body)) is string problem) wrong.Add($"{name}: the {CarBody.ShapeOf(car.transform, body).model}'s {problem}");
                 if (car.TryGetComponent(out Windshield smashed) && smashed.smashedGlass.a > 0.5f) wrong.Add($"{name}'s smashed glass is {smashed.smashedGlass.a:P0} solid, too much to drive behind");
             }
-            report.Judge("Every windscreen is clear from inside and out, even smashed", bodies.Count, wrong, Reimport + ", then " + CheckFiles.BuildScenes);
+            report.Judge("Every windscreen is clear from inside and out, even smashed", panes, wrong, Reimport + ", then " + CheckFiles.BuildScenes);
         }
 
-        static bool IsClear(Material m) => m != null && m.name.StartsWith("Glass") && m.renderQueue >= (int)RenderQueue.Transparent && m.IsKeywordEnabled(Transparent);
+        static bool IsClear(Material m) => m.renderQueue >= (int)RenderQueue.Transparent && m.IsKeywordEnabled(Transparent);
 
-        static string PaneProblem(GameObject root)
+        static string PaneProblem(BodyParts parts)
         {
-            var pane = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.name == "Windshield");
-            if (pane == null || pane.sharedMesh == null || !pane.TryGetComponent(out Renderer look)) return "windscreen is missing";
-            int glass = Array.FindIndex(look.sharedMaterials, IsClear);
+            if (parts.windshield == null || !parts.windshield.TryGetComponent(out MeshFilter pane) || pane.sharedMesh == null) return "windscreen is missing";
+            int glass = Array.FindIndex(parts.windshield.sharedMaterials, m => parts.IsGlass(m) && IsClear(m));
             if (glass < 0 || glass >= pane.sharedMesh.subMeshCount) return "windscreen isn't clear";
             if (!pane.sharedMesh.isReadable) return "windscreen can't be read";
             var corners = pane.sharedMesh.vertices;

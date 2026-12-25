@@ -15,7 +15,7 @@ namespace Downhill.Animation
         [Tooltip("Share of its range that a sliding part moves for each m/s^2.")]
         public float slidePerPush = 0.04f;
 
-        [Tooltip("Parts that something else moves, by the start of their names.")]
+        [Tooltip("Parts that something else moves, by the start of their names. The ones in a car's CarParts are left out anyway.")]
         public string[] leaveOut = new string[0];
 
         class Part
@@ -34,8 +34,10 @@ namespace Downhill.Animation
 
         void Awake()
         {
+            var car = GetComponentInParent<Cars.CarBody>(true);
             foreach (var joint in GetComponentsInChildren<ModelJoint>(true))
             {
+                if (car != null && Cars.CarParts.Moves(car, joint)) continue;
                 if (System.Array.Exists(leaveOut, name => joint.name.StartsWith(name))) continue;
                 var renderers = joint.GetComponentsInChildren<Renderer>(true);
                 if (renderers.Length == 0) continue;

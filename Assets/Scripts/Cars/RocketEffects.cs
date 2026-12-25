@@ -36,8 +36,7 @@ namespace Downhill.Cars
         void Awake()
         {
             rocket = GetComponent<RocketMisfire>();
-            foreach (var t in GetComponentsInChildren<Transform>(true))
-                if (t.name == "Nozzle") nozzle = t;
+            nozzle = CarParts.ModsOf(this).rocketNozzle;
         }
 
         void OnEnable() => rocket.Banged += OnBang;
@@ -148,10 +147,8 @@ namespace Downhill.Cars
             var r = go.AddComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             // The headlight's material is one that builds keep the glowing shader for. See Glow.
-            material = null;
-            foreach (var other in GetComponentsInChildren<Renderer>(true))
-                foreach (var m in other.sharedMaterials)
-                    if (material == null && m != null && m.name.StartsWith(Glow.Headlight)) material = new Material(m) { name = "RocketFlame" };
+            var lens = CarParts.LensOf(this);
+            material = lens != null ? new Material(lens) { name = "RocketFlame" } : null;
             if (material == null) return go.transform;
             material.SetColor("_BaseColor", color);
             material.SetColor("_EmissionColor", color * 2f);

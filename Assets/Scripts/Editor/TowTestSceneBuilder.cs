@@ -71,6 +71,8 @@ namespace Downhill.EditorTools
                 if (other.path != NetScenePath && other.path != ScenePath) scenes.Add(other);
             EditorBuildSettings.scenes = scenes.ToArray();
             AssetDatabase.SaveAssets();
+            // Unity doesn't write a prefab that came out the same, and Check Everything would go on calling it out of date.
+            foreach (string made in System.IO.Directory.GetFiles("Assets/Prefabs", "*.prefab")) System.IO.File.SetLastWriteTimeUtc(made, System.DateTime.UtcNow);
             Debug.Log($"Built {NetScenePath} and {ScenePath}. Open NetTest to host or join, or TowTest to drive alone.");
         }
 
@@ -433,7 +435,7 @@ namespace Downhill.EditorTools
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
-            AddBodies(root, mats);
+            var shape = AddBodies(root, path, mats).ShapeWith(null);
             var paint = root.AddComponent<CarPaint>();
 
             var car = root.AddComponent<CarController>();
@@ -442,7 +444,7 @@ namespace Downhill.EditorTools
             car.wheels = new CarController.Wheel[4];
             for (int i = 0; i < 4; i++)
             {
-                var pos = new Vector3(i % 2 == 0 ? -0.95f : 0.95f, 0.5f, i < 2 ? BodyShape.Own.axle : -BodyShape.Own.axle);
+                var pos = CarFitter.WheelMount(shape, default, i);
                 var pivot = new GameObject("Wheel_" + names[i]).transform;
                 pivot.SetParent(root.transform, false);
                 pivot.localPosition = pos - Vector3.up * car.restLength;
@@ -462,8 +464,8 @@ namespace Downhill.EditorTools
                 };
             }
 
-            car.frontHitch = Marker(root.transform, "FrontHitch", new Vector3(0f, BodyShape.HitchHeight, BodyShape.Own.frontHitch));
-            car.rearHitch = Marker(root.transform, "RearHitch", new Vector3(0f, BodyShape.HitchHeight, BodyShape.Own.rearHitch));
+            car.frontHitch = Marker(root.transform, "FrontHitch", new Vector3(0f, shape.hitchHeight, shape.frontHitch));
+            car.rearHitch = Marker(root.transform, "RearHitch", new Vector3(0f, shape.hitchHeight, shape.rearHitch));
 
             root.AddComponent<CarDamage>();
             root.AddComponent<CarLoad>();
@@ -490,6 +492,7 @@ namespace Downhill.EditorTools
             root.AddComponent<CarSound>();
 
             AddMods(car);
+            AddParts(root, path);
 
             if (TryReadProjectTuning(out var tuning)) tuning.ApplyTo(car);
 
@@ -504,43 +507,77 @@ namespace Downhill.EditorTools
         }
 
         /// <summary>Puts the player's own body and every loaner on the car, with the loaners switched off. CarFitter shows the right one.</summary>
-        static void AddBodies(GameObject root, Materials mats)
+        static CarBody AddBodies(GameObject root, string path, Materials mats)
         {
             var body = root.AddComponent<CarBody>();
-            body.own = AddBody(root.transform, BodyShape.Own, mats).ToArray();
+            // Whatever the prefab this replaces points at stays.
+            var old = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            CarBodies.FillIn(body, old != null ? old.GetComponent<CarBody>() : null);
+            body.own = AddBody(root.transform, body, null, mats).ToArray();
 
             var kinds = (LoanerBody[])System.Enum.GetValues(typeof(LoanerBody));
             body.loaners = new GameObject[kinds.Length];
             for (int i = 0; i < kinds.Length; i++)
             {
-                var shape = BodyShape.Of(kinds[i]);
-                var holder = new GameObject("Loaner" + shape.model);
+                var holder = new GameObject("Loaner" + BodyShape.Of(kinds[i]).model);
                 holder.transform.SetParent(root.transform, false);
-                AddBody(holder.transform, shape, mats);
-                var loose = holder.transform.Find(shape.model);
-                // The car, its radio and its driver move these themselves, and wipers stay on the glass.
-                if (loose != null) loose.gameObject.AddComponent<RattleAnimator>().leaveOut = new[] { "SteeringWheel", "CBMic", "Antenna", "Wiper" };
+                AddBody(holder.transform, body, kinds[i], mats);
                 holder.SetActive(false);
                 body.loaners[i] = holder;
             }
+            return body;
         }
 
         /// <summary>The model and its colliders. The boxes stay as the colliders; the model is only for looks.</summary>
-        static System.Collections.Generic.List<GameObject> AddBody(Transform parent, BodyShape shape, Materials mats)
+        static System.Collections.Generic.List<GameObject> AddBody(Transform parent, CarBody body, LoanerBody? which, Materials mats)
         {
             var parts = new System.Collections.Generic.List<GameObject>();
-            foreach (var box in shape.boxes)
+            foreach (var box in body.ShapeWith(which).boxes)
             {
                 var part = Part(parent, box.name, PrimitiveType.Cube, new Vector3(0f, box.y, box.z), new Vector3(box.width, box.height, box.length),
                     box.name == "Cabin" ? mats.glass : mats.paint);
                 part.GetComponent<Collider>().sharedMaterial = mats.carBody;
                 parts.Add(part);
             }
-            var model = Models.Add("Vehicles/" + shape.model, parent);
+            var model = CarBodies.AddModel(body, which, parent);
             if (model == null) return parts;
             foreach (var part in parts) Models.HideShape(part);
             parts.Add(model);
             return parts;
+        }
+
+        /// <summary>
+        /// The list of which parts of the models the car uses, empty at first, as they are found by name. What somebody has
+        /// filled in on the prefab this replaces is put back, by where each part was and what it was called.
+        /// </summary>
+        internal static void AddParts(GameObject root, string path)
+        {
+            var parts = root.AddComponent<CarParts>();
+            parts.loaners = new BodyParts[System.Enum.GetValues(typeof(LoanerBody)).Length];
+            for (int i = 0; i < parts.loaners.Length; i++) parts.loaners[i] = new BodyParts();
+
+            var old = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (old == null || !old.TryGetComponent(out CarParts before)) return;
+            using var from = new SerializedObject(before);
+            using var to = new SerializedObject(parts);
+            var p = from.GetIterator();
+            while (p.Next(true))
+            {
+                if (p.propertyPath.StartsWith("m_")) continue;
+                var same = to.FindProperty(p.propertyPath);
+                if (same == null) continue;
+                if (p.propertyType == SerializedPropertyType.ArraySize) same.intValue = p.intValue;
+                if (p.propertyType != SerializedPropertyType.ObjectReference || p.objectReferenceValue == null) continue;
+                var was = p.objectReferenceValue;
+                if (was is Component part)
+                {
+                    var now = root.transform.Find(AnimationUtility.CalculateTransformPath(part.transform, old.transform));
+                    was = now != null ? now.GetComponent(part.GetType()) : null;
+                    if (was == null) Debug.LogWarning($"{root.name}'s CarParts pointed at {part.name} for {p.propertyPath}, which is gone. It is found by its usual name now.");
+                }
+                same.objectReferenceValue = was;
+            }
+            to.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>

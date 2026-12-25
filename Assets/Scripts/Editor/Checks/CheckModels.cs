@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Downhill.Animation;
+using Downhill.Cars;
+using Downhill.Rules.Garage;
 using UnityEditor;
 using UnityEngine;
 
@@ -62,8 +64,8 @@ namespace Downhill.EditorTools.Checks
                     jointCount++;
                     if (JointProblem(t, part.joint) is string p) joints.Add($"{name}'s {part.name} {p}");
                 }
-                parts.AddRange(ModelRules.Parts(name).Where(p => !found.ContainsKey(p)).Select(p => $"{name} has no {p}"));
-                facing.AddRange(ModelRules.FacingProblems(name, found.Values.Select(t =>
+                if (!ModelRules.IsOnCar(name)) parts.AddRange(ModelRules.Parts(name).Where(p => !found.ContainsKey(p)).Select(p => $"{name} has no {p}"));
+                if (!ModelRules.Cars.Contains(name)) facing.AddRange(ModelRules.FacingProblems(name, found.Values.Select(t =>
                 {
                     Vector3 p = root.transform.InverseTransformPoint(t.position);
                     return new ModelRules.Place(t.name, p.x, p.y, p.z);
@@ -81,7 +83,7 @@ namespace Downhill.EditorTools.Checks
                 var used = root.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).ToList();
                 if (used.Any(m => m == null)) materials.Add(name + " has a part with no material");
                 var names = used.Where(m => m != null).Select(m => m.name).Distinct().ToList();
-                materials.AddRange(ModelRules.Materials(name).Where(m => !names.Any(n => n.StartsWith(m))).Select(m => $"{name} has no {m}"));
+                if (!ModelRules.Cars.Contains(name)) materials.AddRange(ModelRules.Materials(name).Where(m => !names.Any(n => n.StartsWith(m))).Select(m => $"{name} has no {m}"));
 
                 if (!vehicle) continue;
                 foreach (var mesh in root.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).Where(m => m != null))
@@ -94,12 +96,78 @@ namespace Downhill.EditorTools.Checks
 
             string script = Reimport + ". If it stays, see ModelImportSettings in Models.cs";
             report.Judge("Models have our import settings", paths.Count, settings, script);
-            report.Judge("Every part in the model files is there, with every part the game looks for", paths.Count, parts, script + ", and Tools/build-models.sh");
+            report.Judge("Every part in the model files is there, with every part the game looks for on anything but a car", paths.Count, parts, script + ", and Tools/build-models.sh");
             report.Judge("Every joint came through, with its limits", jointCount, joints, script);
             report.Judge("Models are the size, and the way round, that their files say, and about life-size", paths.Count, shape, "Check Scale Factor and Convert Units on the model. " + script);
-            report.Judge("Cars, animals and people face forwards (by where their parts are)", paths.Count, facing, script);
-            report.Judge("Models have the materials that get painted or lit", paths.Count, materials, script);
+            report.Judge("Animals and people face forwards (by where their parts are)", paths.Count, facing, script);
+            report.Judge("Models have the materials that get painted or lit, apart from cars", paths.Count, materials, script);
             report.Judge("Vehicle meshes can be bent to a wheelbase and have coordinates for rust", bendable, readable, script);
+            Cars(report);
+        }
+
+        /// <summary>
+        /// What each body and the mods are missing, by what the car's CarParts finds: the parts it points at, or else today's
+        /// names. So a new model may call its parts anything.
+        /// </summary>
+        static void Cars(CheckReport report)
+        {
+            const string Fix = "Add it to the model, or point CarParts on Assets/Prefabs/JunkCar and JunkCarNet at the part that does its job";
+            var bodies = Enum.GetValues(typeof(LoanerBody)).Cast<LoanerBody?>().Prepend(null).ToList();
+            var prefabs = new[] { CheckFiles.Car, CheckFiles.NetCar }.Select(AssetDatabase.LoadAssetAtPath<GameObject>).Where(p => p != null && p.TryGetComponent(out CarBody _)).ToList();
+            if (prefabs.Count == 0) { report.Skip("What the car models are missing", "there is no car with a body", CheckFiles.BuildScenes); return; }
+
+            // One line for each body, with all of it, as a new model may be missing a lot.
+            void Say(string what, Func<GameObject, List<string>> look)
+            {
+                var wrong = prefabs.SelectMany(p => look(p).Select(w => (car: p.name, w))).GroupBy(f => f.w)
+                    .Select(g => g.Select(f => f.car).Distinct().Count() == prefabs.Count ? g.Key : $"{g.Key} (only on {g.First().car})").ToList();
+                report.Judge(what, prefabs.Count, wrong.Count == 0 ? wrong : new List<string> { string.Join("; ", wrong) }, Fix);
+            }
+            foreach (var which in bodies)
+            {
+                Say($"The {CarBodies.NameOf(which)} ({CarBody.ShapeOf(prefabs[0].transform, which).model}) has every part the game moves, lights or puts people at, the right way round", prefab => Problems(prefab, which, CarBody.ShapeOf(prefab.transform, which)));
+            }
+            Say("The mods have the parts that move or burn", prefab =>
+            {
+                var mods = CarParts.ModsOf(prefab.transform);
+                var found = new Dictionary<string, Component> { [CarPartNames.WinchDrum] = mods.winchDrum, [CarPartNames.RocketNozzle] = mods.rocketNozzle };
+                for (int i = 0; i < CarPartNames.Wheels.Length; i++) found[CarPartNames.Spring + CarPartNames.Wheels[i]] = mods.Spring(i);
+                return ModelRules.Missing(ModelRules.ModParts, CarPanels.None, name => See(found[name], name, prefab.GetComponentsInChildren<Transform>(true)));
+            });
+        }
+
+        internal static List<string> Problems(GameObject prefab, LoanerBody? which, BodyShape shape)
+        {
+            var parts = CarParts.Of(prefab.transform, which);
+            var here = CarBody.Parts<Transform>(prefab.transform, which);
+            var found = parts.All().ToDictionary(p => p.name, p => p.part);
+            var wrong = ModelRules.Missing(ModelRules.BodyParts, shape.panels, name => See(found[name], name, here));
+            wrong.AddRange(found.Where(p => p.Value != null && !here.Contains(p.Value.transform)).Select(p => $"CarParts points at {CheckEverything.PathOf(p.Value.transform)} for its {p.Key}, which isn't on this body"));
+
+            var used = CarBody.Parts<Renderer>(prefab.transform, which).Where(r => r != parts.radioLamp).SelectMany(r => r.sharedMaterials).Where(m => m != null).ToList();
+            wrong.AddRange(ModelRules.MissingMaterials(used.Any(m => PaintJob.TryPanel(m.name, out _)), used.Any(parts.IsHeadlight), used.Any(parts.IsTaillight),
+                parts.windshield == null || parts.windshield.sharedMaterials.Any(parts.IsGlass))); // without a windscreen it has been said
+
+            // By their usual names, whatever they are called on this model.
+            wrong.AddRange(ModelRules.FacingProblems(shape.model, found.Where(p => p.Value != null).Select(p =>
+            {
+                Vector3 at = prefab.transform.InverseTransformPoint(p.Value.transform.position);
+                return new ModelRules.Place(p.Key, at.x, at.y, at.z);
+            })));
+            return wrong;
+        }
+
+        /// <summary>A part that lacks what makes it work isn't in CarParts, so then it is looked for by its name.</summary>
+        static ModelRules.Seen See(Component part, string name, IEnumerable<Transform> here)
+        {
+            var at = part != null ? part.transform : here.LastOrDefault(t => t.name == name);
+            if (at == null) return default;
+            var seen = new ModelRules.Seen { there = true, look = at.TryGetComponent(out Renderer _) };
+            if (!at.TryGetComponent(out ModelJoint joint) || joint.axes.Length == 0) return seen;
+            seen.axes = joint.axes.Length;
+            // A spin has no limits.
+            seen.widest = joint.axes[0].kind == ModelJoint.Kind.Spin ? 360 : Mathf.Max(Mathf.Abs(joint.axes[0].low), Mathf.Abs(joint.axes[0].high));
+            return seen;
         }
 
         static string JointProblem(Transform part, string text)

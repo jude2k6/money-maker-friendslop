@@ -47,6 +47,8 @@ namespace Downhill.Cars
         public float brakeForce = 14000f;
         [Tooltip("Speed drag along the wheel's rolling direction, per second.")]
         public float rollingResistance = 0.05f;
+        [Tooltip("More of the same from the engine, while the driver is off the gas.")]
+        public float engineBraking = 0.08f;
 
         [Header("Grip")]
         [Tooltip("How fast sideways sliding is cancelled, per second. Lower is floatier.")]
@@ -85,6 +87,19 @@ namespace Downhill.Cars
         public CarDamageState damage = new CarDamageState();
         [Tooltip("Wheels resist rolling, so an abandoned car stays put on a slope. Cleared when it gets towed.")]
         public bool parked;
+
+        readonly StopHold stop = new StopHold();
+
+        /// <summary>
+        /// Held where it is with someone at the wheel, as if on the handbrake, until they press the gas or reverse, or
+        /// something tows it. So it is after stopping (<see cref="StopHold"/>), and when it was just put down.
+        /// </summary>
+        public bool Held { get => stop.On; set => stop.On = value; }
+
+        /// <summary>The brake pedal is down and brakes, even once the car has stopped.</summary>
+        public bool Braking => stop.Braking;
+
+        bool HandbrakeOn => !parked && (input.handbrake || Held);
 
         public Rigidbody Body { get; private set; }
 
@@ -151,6 +166,7 @@ namespace Downhill.Cars
         Vector3 remoteVelocity;
         Vector3 lastRemotePosition;
         int rearGrounded;
+        bool towed;
         bool holding; // on the handbrake, and as good as stopped
         Vector2 crept; // how far since then: to the right and forwards
 
@@ -236,6 +252,8 @@ namespace Downhill.Cars
                 }
             }
             Flipping.Tick(GroundedWheelCount, dt);
+            towed = Towing.TowRope.IsTowed(this);
+            stop.Tick(input.throttle, input.handbrake, ForwardSpeed, Body.linearVelocity.magnitude, GroundedWheelCount == 0 || towed);
             Hold(dt);
 
             for (int i = 0; i < wheels.Length; i++)
@@ -274,10 +292,12 @@ namespace Downhill.Cars
 
         void Hold(float dt)
         {
-            holding = input.handbrake && Body.linearVelocity.sqrMagnitude < HandbrakeMath.HoldsBelow * HandbrakeMath.HoldsBelow;
-            if (!holding || GroundedWheelCount == 0) { crept = Vector2.zero; return; }
+            holding = HandbrakeOn && Body.linearVelocity.sqrMagnitude < HandbrakeMath.HoldsBelow * HandbrakeMath.HoldsBelow;
+            bool left = parked && PushedAlong == 0 && Body.linearVelocity.sqrMagnitude < HandbrakeMath.HoldsBelow * HandbrakeMath.HoldsBelow;
+            if (!holding && !left || GroundedWheelCount == 0) { crept = Vector2.zero; return; }
             crept.x = HandbrakeMath.Creep(crept.x, Vector3.Dot(Body.linearVelocity, transform.right), Body.mass * 9.81f * frictionCoefficient, dt);
-            crept.y = HandbrakeMath.Creep(crept.y, ForwardSpeed, brakeForce * HandbrakeMath.RearShare * rearGrounded, dt);
+            // A parked car holds with every wheel, the handbrake with the rear ones.
+            crept.y = HandbrakeMath.Creep(crept.y, ForwardSpeed, left ? Body.mass * 9.81f * frictionCoefficient : brakeForce * HandbrakeMath.RearShare * rearGrounded, dt);
         }
 
         void UpdateSteering(float dt)
@@ -358,15 +378,15 @@ namespace Downhill.Cars
             float grip = lateralGrip * (1f - damage.wheelLoose[i] * 0.3f);
             float surface = SurfaceUnder?.Invoke(w.hit) is Surface ground ? SurfaceGrip.On(ground, looseSurfaceGrip, Icy) : 1f;
             grip *= surface;
-            if (rear && input.handbrake) grip *= handbrakeRearGrip;
+            if (rear && HandbrakeOn) grip *= handbrakeRearGrip;
             float lateral = -sideSpeed * massPerWheel * grip;
-            float maxGrip = load * frictionCoefficient * surface * (rear && input.handbrake ? handbrakeRearGrip : 1f);
+            float maxGrip = load * frictionCoefficient * surface * (rear && HandbrakeOn ? handbrakeRearGrip : 1f);
             lateral = Mathf.Clamp(lateral, -maxGrip, maxGrip);
 
             // Drive, brakes and rolling resistance.
             float longitudinal = -fwdSpeed * massPerWheel * rollingResistance;
             float throttle = Mathf.Clamp(input.throttle, -1f, 1f);
-            bool braking = LampRules.Braking(throttle, ForwardSpeed);
+            bool braking = stop.Braking || LampRules.Braking(throttle, ForwardSpeed);
 
             if (braking)
             {
@@ -379,7 +399,11 @@ namespace Downhill.Cars
                 longitudinal += throttle * motorForce * EnginePower / drivenGrounded * headroom;
             }
 
-            if (input.handbrake && rear)
+            // Not on a rope, where it would be left in neutral, and not with nobody at the wheel.
+            if (w.driven && drivenGrounded > 0 && !braking && !driverless && !towed)
+                longitudinal -= fwdSpeed * Body.mass / drivenGrounded * engineBraking * (1f - Mathf.Abs(throttle));
+
+            if (HandbrakeOn && rear)
             {
                 float most = brakeForce * HandbrakeMath.RearShare;
                 float push = holding ? (Vector3.Dot(Physics.gravity, fwd) * Body.mass + HandbrakeMath.PullBack * crept.y) / rearGrounded : 0f;
@@ -393,12 +417,13 @@ namespace Downhill.Cars
 
             if (parked)
             {
-                // Hold against gravity as well as slowing down, or a parked car creeps down the hill.
+                // Hold against gravity as well as slowing down, and pull back to where it was left, or a parked car creeps down the hill.
                 float hold = Body.mass / Mathf.Max(1, GroundedWheelCount), most = load * frictionCoefficient;
+                Vector2 back = crept * HandbrakeMath.PullBack / Mathf.Max(1, GroundedWheelCount);
                 // It still holds against gravity while someone pushes it, and only rolls the way they push, at their pace.
                 bool rolls = PushedAlong != 0 && ForwardSpeed * PushedAlong > -0.05f && Mathf.Abs(ForwardSpeed) < OnFoot.PushMath.NoneFrom;
-                longitudinal = Mathf.Clamp(-fwdSpeed * massPerWheel * (rolls ? OnFoot.PushMath.Rolls : lateralGrip) - Vector3.Dot(Physics.gravity, fwd) * hold, -most, most);
-                lateral = Mathf.Clamp(-sideSpeed * massPerWheel * lateralGrip - Vector3.Dot(Physics.gravity, right) * hold, -most, most);
+                longitudinal = Mathf.Clamp(-fwdSpeed * massPerWheel * (rolls ? OnFoot.PushMath.Rolls : lateralGrip) - Vector3.Dot(Physics.gravity, fwd) * hold - back.y, -most, most);
+                lateral = Mathf.Clamp(-sideSpeed * massPerWheel * lateralGrip - Vector3.Dot(Physics.gravity, right) * hold - back.x, -most, most);
             }
 
             Body.AddForceAtPosition(fwd * longitudinal, w.hit.point);

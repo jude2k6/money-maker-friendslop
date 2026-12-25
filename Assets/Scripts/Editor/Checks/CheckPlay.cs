@@ -347,15 +347,21 @@ namespace Downhill.EditorTools.Checks
         {
             var cars = CarController.All.ToList();
             var wreck = cars.FirstOrDefault(c => c.parked);
-            // The player's car would roll off down the slope and into the cargo, and break a door that is looked at later.
+            // Nobody touches its pedals, so it has to stay where it was put. Rolling off, it would hit the cargo and break a door.
             var local = UnityEngine.Object.FindAnyObjectByType<LocalCarInput>();
-            if (local != null) { local.enabled = false; local.GetComponent<CarController>().SetInput(new CarInputState { handbrake = true }); }
+            if (local != null) { local.enabled = false; local.GetComponent<CarController>().SetInput(default); }
             var all = new Watched(Bodies());
             var frames = new FrameTimes();
             yield return Wait(3, all.Look);
             var still = new Watched(wreck == null ? new Rigidbody[0] : new[] { wreck.Body });
+            Vector3 put = local == null ? default : local.transform.position;
             yield return Wait(4, () => { all.Look(); still.Look(); frames.Add(Time.unscaledDeltaTime); });
-            if (local != null) local.enabled = true;
+            if (local != null)
+            {
+                float rolled = Vector3.Distance(put, local.transform.position);
+                report.Judge("A car nobody has driven yet stays where it was put", 1, rolled > 0.1f ? new[] { $"it rolled {rolled:F1} m in 4 s" } : new string[0], "Look at CarController.Held");
+                local.enabled = true;
+            }
 
             report.Judge("Cars, cargo and rides settle without falling through, flying off or breaking the numbers", all.list.Count, all.Problems(), PlayIt);
             report.Judge("Cars land on their wheels", cars.Count, cars.Where(c => c.GroundedWheelCount < 2 || c.transform.up.y < 0.7f).Select(c => $"{c.name} has {c.GroundedWheelCount} wheels down").ToList(), PlayIt);
@@ -407,7 +413,8 @@ namespace Downhill.EditorTools.Checks
             var own = local != null ? local.GetComponent<CarBoarding>() : null;
             if (own == null || own.walkerPrefab == null) { report.Fail("The player can get out", "there is no car to get out of, or nobody to put beside it", CheckFiles.BuildScenes); yield break; }
             var view = ViewProblems("while driving");
-            var doors = CarBody.Parts<ModelJoint>(own).Where(j => j.name == "Door_L" || j.name == "Door_R").ToList();
+            var parts = CarParts.Of(own);
+            var doors = new[] { parts.leftDoor, parts.rightDoor }.Where(d => d != null).ToList();
             var boarding = new List<string>();
             own.GetOut();
             yield return null;
@@ -667,6 +674,8 @@ namespace Downhill.EditorTools.Checks
         {
             var floor = Floor();
             var pairs = new List<Pair>();
+            var car = AssetDatabase.LoadAssetAtPath<GameObject>(CheckFiles.Car);
+            var own = CarBody.ShapeOf(car.transform, null);
             try
             {
                 // Two cars in line, with the item or the rope between them, and room to turn.
@@ -685,8 +694,8 @@ namespace Downhill.EditorTools.Checks
                         pair.item.Release(middle + Vector3.up * 0.05f - Vector3.up * pair.item.Foot.y, size.x > size.z ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity, Vector3.zero);
                         half = Mathf.Max(size.x, size.z) / 2f + 1f;
                     }
-                    pair.front = SpawnCar(middle + new Vector3(0f, 0.7f, half - BodyShape.Own.rearHitch), default, "Front car with " + name);
-                    pair.back = SpawnCar(middle + new Vector3(0f, 0.7f, -half - BodyShape.Own.frontHitch), default, "Back car with " + name);
+                    pair.front = SpawnCar(middle + new Vector3(0f, 0.7f, half - own.rearHitch), default, "Front car with " + name);
+                    pair.back = SpawnCar(middle + new Vector3(0f, 0.7f, -half - own.frontHitch), default, "Back car with " + name);
                     pairs.Add(pair);
                 }
                 yield return null;

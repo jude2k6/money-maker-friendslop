@@ -12,10 +12,11 @@ namespace Downhill.Rules.Run
         public enum Result { Ok, OtherVersion, Unreadable }
 
         /// <summary>
-        /// Raise it whenever a build can't play with the one before: a changed RPC, NetworkVariable or packed state.
+        /// Raise it whenever a build can't play with the one before: a changed RPC, NetworkVariable or packed state,
+        /// or a car body with another model or measurements.
         /// The host then turns the other build away with a reason, whichever of the two is older.
         /// </summary>
-        public const byte Version = 5; // 2: getting unstuck, stumbling and key steering. 3: the ready check. 4: throwing, pushing, climbing, pings and lamps. 5: held buttons on foot in one byte
+        public const byte Version = 8; // 2: getting unstuck, stumbling and key steering. 3: the ready check. 4: throwing, pushing, climbing, pings and lamps. 5: held buttons on foot in one byte. 6: the driver's pedal. 7: riding by shifting weight. 8: whether an empty trolley rolls
         public const int MaxTokenBytes = 64;
         const int MaxNameBytes = 4 * PlayerNames.MaxLength;
 

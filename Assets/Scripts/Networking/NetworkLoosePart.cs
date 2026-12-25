@@ -32,6 +32,7 @@ namespace Downhill.Networking
 
         readonly NetworkVariable<PartSync> from = new NetworkVariable<PartSync>();
         readonly NetworkVariable<bool> claimable = new NetworkVariable<bool>(true);
+        readonly NetworkVariable<bool> loose = new NetworkVariable<bool>(); // see Sled.Loose
 
         /// <summary>Set on the host before spawning. Null for a ride.</summary>
         public NetworkObject Car { get; set; }
@@ -61,8 +62,14 @@ namespace Downhill.Networking
         void Update()
         {
             if (!IsSpawned) return;
-            if (IsServer) { claimable.Value = part.Claimable; return; }
+            if (IsServer)
+            {
+                claimable.Value = part.Claimable;
+                if (part.Sled != null) loose.Value = part.Sled.Loose;
+                return;
+            }
             part.Claimable = claimable.Value;
+            if (part.Sled != null) part.Sled.ShowLoose(loose.Value);
             if (part.Shown) return;
             waited += Time.deltaTime;
             if (part.kind == PartKind.Ride) part.Show(null);

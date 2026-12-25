@@ -78,12 +78,16 @@ namespace Downhill.Cars
         /// <summary>From idling to flat out, 0..1.</summary>
         public float Revs { get; private set; }
         public int Gear { get; private set; }
+        /// <summary>It runs, and has finished starting.</summary>
+        public bool Turning { get; private set; }
 
         /// <summary>True for one step when it happens.</summary>
         public bool Started { get; private set; }
         public bool Stopped { get; private set; }
         public bool Backfired { get; private set; }
 
+        /// <summary>How worn it has to be to miss beats, and to backfire.</summary>
+        public const float MissesFrom = 0.25f, BackfiresFrom = 0.45f;
         const float CrankTime = 0.75f;
         readonly SeededRandom random;
         bool known, wasRunning;
@@ -95,7 +99,7 @@ namespace Downhill.Cars
         /// <summary>The car has just appeared, or got another engine. Nobody hears this one start.</summary>
         public void Reset()
         {
-            known = false;
+            known = Turning = false;
             Gear = 0;
             Revs = 0f;
         }
@@ -112,7 +116,8 @@ namespace Downhill.Cars
             known = true;
             wasRunning = w.running;
             crank = Math.Max(0f, crank - dt);
-            if (!w.running || crank > 0f)
+            Turning = w.running && crank <= 0f;
+            if (!Turning)
             {
                 Smooth = Strained = Clatter = Revs = 0f;
                 return;
@@ -150,7 +155,7 @@ namespace Downhill.Cars
             miss = Math.Max(0f, miss - dt);
             nextMiss -= dt;
             nextBang -= dt;
-            if (wear < 0.25f)
+            if (wear < MissesFrom)
             {
                 miss = 0f;
                 return;
@@ -163,21 +168,15 @@ namespace Downhill.Cars
             if (nextBang > 0f) return;
             nextBang = random.Range(2f, 9f) * (1.6f - wear);
             // Mostly when it is let off after working.
-            Backfired = wear > 0.45f && Revs > 0.3f && random.Chance(push < 0.2f ? 0.9f : 0.35f);
+            Backfired = wear > BackfiresFrom && Revs > 0.3f && random.Chance(push < 0.2f ? 0.9f : 0.35f);
         }
 
-        /// <summary>
-        /// How hard an engine must be pushing for the car to move as it does, for machines that aren't told what its
-        /// driver is doing. In m/s^2, along the car's nose.
-        /// </summary>
-        /// <param name="uphill">How far the nose points up: the sine of the angle.</param>
-        /// <param name="most">The push it has at a standstill.</param>
-        public static float GuessPush(float acceleration, float uphill, float speed, float pace, float drag, float most)
-        {
-            float needed = (acceleration + 9.81f * uphill + drag * speed) * (speed < 0f ? -1f : 1f);
-            float has = Math.Max(0.15f, 1f - Clean(pace)) * Math.Max(0.1f, most); // it has less to give the faster it goes
-            return Clean(needed / has);
-        }
+        /// <summary>How hard the driver asks it to push, 0..1. Not at all while the pedal is a brake.</summary>
+        /// <param name="throttle">-1..1, negative for the brake and reverse pedal.</param>
+        /// <param name="speed">Forwards, m/s, negative going backwards.</param>
+        /// <param name="stopping">The brake pedal holds the car at a stop, so it doesn't reverse (StopHold).</param>
+        public static float Asked(float throttle, float speed, bool stopping) =>
+            stopping || LampRules.Braking(throttle, speed) ? 0f : Clean(Math.Abs(throttle));
 
         /// <param name="weight">The car with all it carries, compared to empty.</param>
         /// <param name="tow">How tight its tow rope is, 0..1.</param>

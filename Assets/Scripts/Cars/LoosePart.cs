@@ -160,7 +160,7 @@ namespace Downhill.Cars
         void SetUpSled()
         {
             if (kind == PartKind.Ride) Body.mass = SledSpec.Of((RideKind)index).weight;
-            if (Sled != null && Rideable) Sled.SetUp(kind == PartKind.Ride ? (RideKind)index : RideKind.CarDoor, box);
+            if (Sled != null && Rideable) Sled.SetUp(kind == PartKind.Ride ? (RideKind)index : RideKind.CarDoor, box, Look);
         }
 
         /// <summary>From a flat thing's own axes to one that lies down: its thinnest side up and its longest forwards.</summary>
@@ -195,9 +195,9 @@ namespace Downhill.Cars
             if (car == null) return found;
             if (kind == PartKind.Wheel && car.TryGetComponent(out CarController c) && index >= 0 && index < c.wheels.Length && c.wheels[index].visual != null)
                 found.Add(c.wheels[index].visual.gameObject);
-            if (kind == PartKind.Door)
-                foreach (var joint in car.GetComponentsInChildren<ModelJoint>(true))
-                    if (joint.name == (index == 0 ? "Door_L" : "Door_R")) found.Add(joint.gameObject);
+            // Its own body's, whatever it drives now: loaners are in one piece.
+            if (kind == PartKind.Door && CarParts.Of(car.transform, null).Panel(index == 0 ? CarPanels.LeftDoor : CarPanels.RightDoor) is ModelJoint door && door != null)
+                found.Add(door.gameObject);
             if (kind == PartKind.Mod && car.TryGetComponent(out CarFitter fitter))
                 foreach (var m in fitter.modModels)
                     if (m.kind == (ModKind)index && m.model != null) found.Add(m.model);

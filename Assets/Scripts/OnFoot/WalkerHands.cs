@@ -24,7 +24,7 @@ namespace Downhill.OnFoot
         /// for the walker's own checks of what is around them.
         /// </summary>
         public const int NotHeld = ~(1 << HeldLayer);
-        const int HeldLayer = 2;
+        internal const int HeldLayer = 2;
 
         WorldCargo held;
         /// <summary>The item in their arms. Set by WorldCargo.</summary>

@@ -19,6 +19,7 @@ namespace Downhill.Cars
         void Awake()
         {
             car = GetComponent<CarController>();
+            car.Held = true;
             radio = GetComponent<CarRadio>();
             if (TryGetComponent(out CarHaptics haptics)) haptics.locallyDriven = true;
         }

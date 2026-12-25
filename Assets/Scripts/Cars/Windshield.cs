@@ -37,12 +37,10 @@ namespace Downhill.Cars
         {
             glass = null;
             shown = -1f; // this glass may show an earlier crash
-            foreach (var r in CarBody.Parts<Renderer>(this))
-            {
-                if (r.name != "Windshield") continue;
-                int i = System.Array.FindIndex(r.sharedMaterials, m => m != null && m.name.StartsWith("Glass"));
-                if (i >= 0) (glass, glassMaterial) = (r, i);
-            }
+            var parts = CarParts.Of(this);
+            if (parts.windshield == null) return;
+            int i = System.Array.FindIndex(parts.windshield.sharedMaterials, parts.IsGlass);
+            if (i >= 0) (glass, glassMaterial) = (parts.windshield, i);
         }
 
         void OnDestroy() { if (cracks != null) Destroy(cracks); }

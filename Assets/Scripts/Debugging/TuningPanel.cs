@@ -86,6 +86,7 @@ namespace Downhill.Debugging
             changed |= Slider("Top speed (m/s)", ref t.maxSpeed, 5f, 60f);
             changed |= Slider("Brake force", ref t.brakeForce, 2000f, 40000f);
             changed |= Slider("Rolling resistance", ref t.rollingResistance, 0f, 0.5f);
+            changed |= Slider("Engine braking (off the gas)", ref t.engineBraking, 0f, 0.5f);
 
             Section("Grip");
             changed |= Slider("Sideways grip (floaty < > sticky)", ref t.lateralGrip, 1f, 30f);

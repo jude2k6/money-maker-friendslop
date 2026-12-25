@@ -39,8 +39,7 @@ namespace Downhill.Towing
         {
             car = GetComponent<CarController>();
             fitter = GetComponent<CarFitter>();
-            foreach (var joint in GetComponentsInChildren<ModelJoint>(true))
-                if (joint.name == "Drum") drum = joint;
+            drum = CarParts.ModsOf(this).winchDrum;
         }
 
         void OnDestroy() { if (cable != null) Destroy(cable.gameObject); }
@@ -91,6 +90,7 @@ namespace Downhill.Towing
             // Also when the mod broke off, the driver got out, or the car fell further than the cable reaches.
             if (!IsFitted || car.Driverless || distance < stopShort || distance > range * 1.3f) { Release(); return; }
 
+            car.Held = false; // or it would pull against the brakes
             outFor += Time.fixedDeltaTime;
             Vector3 way = to / distance;
             float pull = WinchMath.Pull(Vector3.Dot(car.Body.GetPointVelocity(from), way), reelSpeed, strongestPull);

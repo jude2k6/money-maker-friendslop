@@ -78,6 +78,12 @@ namespace Downhill.Networking
             endGate.Shut(); // whatever they were holding while driving mustn't answer it
         }
 
+        static Rect taken;
+        static int takenFrame = -10;
+
+        /// <summary>Where the connection box is, in MenuStyle's units, for prompts to keep clear of. Empty when it isn't on the screen.</summary>
+        public static Rect Taken => Time.frameCount - takenFrame <= 1 ? taken : default;
+
         void OnGUI()
         {
             endGui.Panel(end != null, EndHeight, false, DrawEnd);
@@ -90,7 +96,9 @@ namespace Downhill.Networking
             float down = Screen.height / scale;
             bool playing = net.IsListening;
             float wide = Mathf.Min(playing ? PlayingWidth : JoinWidth, Screen.width / scale - 20f), high = playing ? PlayingHeight : JoinHeight;
-            GUILayout.BeginArea(new Rect(10f, down - high - 10f, wide, high), GUI.skin.box);
+            taken = new Rect(10f, down - high - 10f, wide, high);
+            takenFrame = Time.frameCount;
+            GUILayout.BeginArea(taken, GUI.skin.box);
             if (playing) DrawPlaying();
             else DrawJoin();
             if (status.Length > 0) GUILayout.Label(status, MenuStyle.Text);

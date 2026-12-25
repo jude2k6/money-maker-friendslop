@@ -62,7 +62,7 @@ namespace Downhill.Menus
         {
             string text = Text();
             if (text == null) return;
-            MenuStyle.Prompt(text, 0.665f, above: true); // over the DriverHud's hint
+            MenuStyle.Prompt(text, 0.665f, above: true, clearOfDashboard: DriverHud.Taken.height > 0f); // over the DriverHud's hint
         }
     }
 }

@@ -88,10 +88,52 @@ static class CheckTests
         car.Bounds(out var a, out var b);
         Check(ModelRules.SizeProblem("Vehicles", "JunkCar", (b[0] - a[0]) * 100, (b[1] - a[1]) * 100, (b[2] - a[2]) * 100) != null
             && ModelRules.SizeProblem("Vehicles", "JunkCar", b[0] - a[0], b[2] - a[2], b[1] - a[1]) != null, "so is one 100 times too big, or lying on its side");
+        CarModels();
         bool threw = false;
         try { FbxFile.Read(new byte[100]); } catch (FormatException) { threw = true; }
         Check(threw, "a file that isn't a model is refused");
         Check(ModelRules.IsRequired("CarFitter", "modModels") && !ModelRules.IsRequired("FollowCamera", "target"), "only a few references may be empty");
+    }
+
+    /// <summary>What CheckModels sees of a part, read straight from the file.</summary>
+    static ModelRules.Seen Seen(FbxFile file, string name)
+    {
+        var part = file.Find(name);
+        if (part == null) return default;
+        var seen = new ModelRules.Seen { there = true, look = part.triangles.Length > 0 };
+        if (part.joint == null) return seen;
+        var axes = part.joint.Split(';').Select(a => a.Trim().Split(' ')).ToArray();
+        double N(string text) => double.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        seen.axes = axes.Length;
+        seen.widest = axes[0][0].ToLowerInvariant() == "spin" ? 360 : Math.Max(Math.Abs(N(axes[0][4])), Math.Abs(N(axes[0][5])));
+        return seen;
+    }
+
+    static void CarModels()
+    {
+        Console.WriteLine("What a car model is missing");
+        foreach (var shape in Enum.GetValues(typeof(LoanerBody)).Cast<LoanerBody>().Select(BodyShape.Of).Prepend(BodyShape.Own))
+        {
+            var file = Model("Vehicles/" + shape.model);
+            var wrong = ModelRules.Missing(ModelRules.BodyParts, shape.panels, name => Seen(file, name));
+            Check(wrong.Count == 0, $"nothing on the {shape.model}{(wrong.Count == 0 ? "" : ": " + CheckReport.Examples(wrong))}");
+        }
+        var mods = new[] { "ModWinch", "ModRocketBooster", "ModLiftKit" }.Select(m => Model("Vehicles/" + m)).ToArray();
+        ModelRules.Seen OnMod(string name) => mods.Select(m => Seen(m, name)).FirstOrDefault(s => s.there);
+        Check(ModelRules.Missing(ModelRules.ModParts, CarPanels.None, OnMod).Count == 0, "nor on the mods");
+
+        var car = Model("Vehicles/JunkCar");
+        List<string> Without(string part, Func<ModelRules.Seen, ModelRules.Seen> change, CarPanels panels = CarPanels.All) =>
+            ModelRules.Missing(ModelRules.BodyParts, panels, name => name == part ? change(Seen(car, name)) : Seen(car, name));
+        Check(Without("Door_L", s => default).Single().StartsWith("no left door (Door_L)"), "a missing door is said plainly");
+        Check(Without("Door_L", s => new ModelRules.Seen { there = true, look = true }).Single().StartsWith("no left door hinge"), "and so is a door without a hinge");
+        Check(Without("Door_R", s => { s.widest = 10; return s; }).Single().Contains("right door hinge (Door_R) only opens 10"), "one that hardly opens is noticed");
+        Check(Without("Door_L", s => default, CarPanels.None).Count == 0, "a body in one piece needs no doors");
+        Check(Without("Antenna2", s => { s.axes = 1; return s; }).Single().Contains("bends 1 way and needs 2"), "an aerial has to bend both ways");
+        Check(Without("CBLamp", s => { s.look = false; return s; }).Single().StartsWith("nothing to see of the CB radio lamp"), "a lamp has to be something that can be lit");
+        Check(ModelRules.Missing(ModelRules.BodyParts, CarPanels.All, _ => default).Count == ModelRules.BodyParts.Length, "an empty model lacks everything");
+        Check(ModelRules.MissingMaterials(true, true, true, true).Count == 0 && ModelRules.MissingMaterials(false, false, false, false).Count == 4, "so do its materials");
+        Check(!ModelRules.IsRequired("CarParts", "own") && ModelRules.IsRequired("CarFitter", "stockWheels"), "CarParts may be left empty");
     }
 
     static readonly GarageConfig Config = new GarageConfig();

@@ -32,7 +32,7 @@ namespace Downhill.Menus
         /// <summary>A line of advice in the middle of the screen, wrapped if it doesn't fit. Call from OnGUI.</summary>
         /// <param name="down">How far down the screen its middle is, from 0 to 1.</param>
         /// <param name="above">That is its bottom edge instead, so that however big it is it stays clear of a prompt below.</param>
-        /// <param name="clearOfDashboard">Kept narrow enough not to cover the DriverHud.</param>
+        /// <param name="clearOfDashboard">Kept narrow enough not to cover the DriverHud, or moved to the left on a screen that is too narrow for that.</param>
         public static void Prompt(string text, float down, bool above = false, bool clearOfDashboard = false)
         {
             // On every play the skin is new, and Unity only has one to copy from in OnGUI.
@@ -45,13 +45,24 @@ namespace Downhill.Menus
             prompt.wordWrap = false;
             var content = new GUIContent(text);
             Vector2 size = prompt.CalcSize(content);
-            float most = clearOfDashboard ? Mathf.Max(Screen.width * 0.35f, Screen.width - 2f * (DriverHud.Width + DriverHud.Margin) * Scale - 20f) : Screen.width * 0.9f;
+            float most = Screen.width * 0.9f, left = (Screen.width - size.x) * 0.5f;
+            if (clearOfDashboard)
+            {
+                float wide = size.x / Scale;
+                left = DashLayout.Beside(Screen.width / Scale, ref wide, 0.35f * Screen.width / Scale) * Scale;
+                most = wide * Scale + 0.5f; // or rounding would wrap a line that fits
+            }
             if (size.x > most)
             {
                 prompt.wordWrap = true;
                 size = new Vector2(most, prompt.CalcHeight(content, most));
+                if (!clearOfDashboard) left = (Screen.width - most) * 0.5f;
             }
-            GUI.Box(new Rect((Screen.width - size.x) * 0.5f, Screen.height * down - size.y * (above ? 1f : 0.5f), size.x, size.y), content, prompt);
+            // The connection box is at the bottom left, and reaches the middle of a narrow screen with big text.
+            float units = Scale, from = Screen.height * down - size.y * (above ? 1f : 0.5f);
+            Rect box = Networking.NetSession.Taken;
+            from = DashLayout.Over(new Box(left / units, from / units, size.x / units, size.y / units), new Box(box.x, box.y, box.width, box.height)) * units;
+            GUI.Box(new Rect(left, from, size.x, size.y), content, prompt);
         }
 
         /// <summary>Call first in OnGUI: Unity only has a skin to copy from in there.</summary>

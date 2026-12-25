@@ -132,7 +132,7 @@ namespace Downhill.Towing
             joint.breakTorque = Mathf.Infinity;
 
             Towed = other;
-            other.parked = false; // let a wreck roll once it's on the rope
+            other.parked = other.Held = false; // let a wreck roll once it's on the rope
             otherHitch = hitch;
             if (line != null) line.enabled = true;
             Attached?.Invoke(other);
@@ -170,6 +170,14 @@ namespace Downhill.Towing
         {
             Cut(joint);
             ClearState();
+        }
+
+        /// <summary>Another car's rope is tied to this one.</summary>
+        public static bool IsTowed(CarController car)
+        {
+            foreach (var other in CarController.All)
+                if (other != car && other.TryGetComponent(out TowRope rope) && rope.Towed == car) return true;
+            return false;
         }
 
         /// <summary>Lets go of every rope tied to this car, its own and other cars'.</summary>

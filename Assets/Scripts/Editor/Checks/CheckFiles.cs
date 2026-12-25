@@ -52,7 +52,7 @@ namespace Downhill.EditorTools.Checks
 
             // Goes by the files' times. Git gives a pulled script the time of the pull, so what was built before then shows up.
             string tow = Editor + "TowTestSceneBuilder.cs", mountain = Editor + "MountainSceneBuilder.cs", models = Editor + "Models.cs";
-            string body = "Assets/Scripts/Cars/BodyShape.cs", camp = "Assets/Scripts/World/CampShapes.cs";
+            string camp = "Assets/Scripts/World/CampShapes.cs";
             var old = new List<string>();
             void Compare(string made, params string[] by)
             {
@@ -60,7 +60,7 @@ namespace Downhill.EditorTools.Checks
                 var newest = by.Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
                 if (newest != null && File.GetLastWriteTimeUtc(newest) > File.GetLastWriteTimeUtc(made)) old.Add($"{Path.GetFileName(made)} is older than {Path.GetFileName(newest)}");
             }
-            foreach (string prefab in PrefabPaths()) Compare(prefab, tow, models, body);
+            foreach (string prefab in PrefabPaths()) Compare(prefab, tow, models);
             Compare(TowTest, tow, models);
             Compare(NetTest, tow, mountain, models, camp);
             Compare(MountainTest, mountain);
@@ -91,6 +91,7 @@ namespace Downhill.EditorTools.Checks
             Whole(report, "Prefabs", prefabs);
             Hats(report, "Prefabs", prefabs);
 
+            Bodies(report);
             foreach (string path in new[] { Car, NetCar })
             {
                 var car = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -131,17 +132,42 @@ namespace Downhill.EditorTools.Checks
                 "Run Downhill > Build Test Scenes. If it stays, TowTestSceneBuilder makes them wrong");
         }
 
+        /// <summary>Each body's measurements, in words, and whether both cars have the model that goes with them.</summary>
+        static void Bodies(CheckReport report)
+        {
+            var cars = new[] { Car, NetCar }.Select(AssetDatabase.LoadAssetAtPath<GameObject>).Select(p => p != null ? p.GetComponent<CarBody>() : null).Where(b => b != null).ToList();
+            var measured = new List<string>();
+            var models = new List<string>();
+            foreach (var which in CarBodies.All)
+            {
+                string name = CarBodies.NameOf(which);
+                foreach (var data in cars.Select(c => c.DataOf(which)).Where(d => d != null).Distinct())
+                {
+                    var wrong = new List<string>();
+                    data.Check(BodyShape.Of(which), wrong);
+                    measured.AddRange(wrong.Select(w => $"{name}: {w}"));
+                    if (data.model == null) models.Add($"{name}: no model in {data.name}");
+                }
+                foreach (var car in cars)
+                {
+                    if (car.DataOf(which) == null) measured.Add($"{name}: no measurements on {car.name}");
+                    if (CarBodies.IsOutdated(car, which)) models.Add($"{name}: {car.name} doesn't have the model in {car.DataOf(which).name} yet");
+                }
+                if (cars.Select(c => c.DataOf(which)).Distinct().Count() > 1) measured.Add($"{name}: the two car prefabs use different measurements");
+            }
+            report.Judge("Every car body's measurements are there and make sense", cars.Count * CarBodies.All.Count(), measured,
+                $"Put it right in {CarBodies.Folder}. If an asset is missing, run Downhill > Update Car Bodies. Until then the usual number is used for whatever is missing or makes no sense");
+            report.Judge("Both cars have the model that each body's measurements name", cars.Count * CarBodies.All.Count(), models, "Run Downhill > Update Car Bodies");
+        }
+
         static List<string> MissingFromCar(GameObject prefab)
         {
             var wrong = new List<string>();
             void Need(bool ok, string what) { if (!ok) wrong.Add(what); }
 
-            // CarEntrance opens them for people getting in and out.
-            foreach (var door in prefab.GetComponentsInChildren<ModelJoint>(true).Where(j => j.name == "Door_L" || j.name == "Door_R"))
-                Need(door.axes.Length > 0 && Mathf.Max(Mathf.Abs(door.axes[0].low), Mathf.Abs(door.axes[0].high)) > 20f, CheckEverything.PathOf(door.transform) + " can't open");
             if (prefab.TryGetComponent(out CarBody body))
             {
-                Need(body.own.Length == BodyShape.Own.boxes.Length + 1 && body.own.All(p => p != null), "its own body isn't whole");
+                Need(body.own.Length >= 2 && body.own.All(p => p != null), "its own body isn't whole"); // how many boxes there are is up to its measurements
                 var kinds = (LoanerBody[])Enum.GetValues(typeof(LoanerBody));
                 foreach (var kind in kinds)
                 {
@@ -149,9 +175,7 @@ namespace Downhill.EditorTools.Checks
                     Need(loaner != null, $"no {kind}");
                     if (loaner == null) continue;
                     Need(!loaner.activeSelf, $"the {kind} is switched on");
-                    foreach (string part in ModelRules.Parts(BodyShape.Of(kind).model)) Need(Named(loaner, part) != null, $"the {kind} has no {part}");
                 }
-                foreach (string part in ModelRules.Parts(BodyShape.Own.model)) Need(body.own.Any(p => p != null && Named(p, part) != null), $"no {part}");
             }
             else wrong.Add("no CarBody, so it is from before loaners had bodies");
 
@@ -170,13 +194,12 @@ namespace Downhill.EditorTools.Checks
             }
             else wrong.Add("no CarController");
             Need(prefab.TryGetComponent(out CarCargo cargo) && cargo.slots.Length == CargoPlaces.Count, $"it doesn't have {CargoPlaces.Count} places for cargo");
+            Need(prefab.TryGetComponent(out CarParts _), "no CarParts, so parts are only found by their names"); // CheckModels goes through them
             Need(prefab.TryGetComponent(out LoosePanels _), "no LoosePanels, so loose doors and bonnets do nothing");
             Need(prefab.TryGetComponent(out CarHorn _) && prefab.TryGetComponent(out CarSound _), "no CarHorn or CarSound, so it is silent");
             Need(prefab.TryGetComponent(out CarDriver driver) && driver.driver != null, "nobody is in the driver's seat");
             return wrong;
         }
-
-        internal static Transform Named(GameObject root, string name) => root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
 
         internal static IEnumerable<string> BadColliders(GameObject root)
         {

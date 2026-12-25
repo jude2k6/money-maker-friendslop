@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb8d391df6da40c187cb894b5c277a15, type: 3}
+  m_Name: MilkFloat
+  m_EditorClassIdentifier: Assembly-CSharp::Downhill.Cars.CarBodyData
+  model: {fileID: 919132149155446097, guid: c1a4ab1732935f3dfb6c535fabd8fc99, type: 3}
+  shape:
+    frontAxle: 1.3
+    rearAxle: -1.3
+    wheelSide: 0.95
+    wheelHeight: 0.5
+    boxes:
+    - name: Body
+      y: 0.66
+      z: -0.04
+      width: 1.8
+      height: 0.72
+      length: 3.92
+    - name: Cabin
+      y: 1.55
+      z: 1.2
+      width: 1.6
+      height: 1.06
+      length: 1.24
+    - name: Canopy
+      y: 2.02
+      z: -0.17
+      width: 1.8
+      height: 0.14
+      length: 3.6
+    frontHitch: 2.05
+    rearHitch: -2.1
+    hitchHeight: 0.55
+    seat: 0.9
+    passengerSeat: 0
+    eyeLift: 0
+    grip: 0.17
+    panels: 0
+    lampX: 0.6
+    lampY: 0.77
+    lampZ: -1.96
+    backLine: -1.2
+    bootHeight: 2.13
+    bootFront: -0.95
+    roofHeight: 2.13
+    roofMiddle: -0.5
+    roofBack: 0
+    cabinEnd: 0

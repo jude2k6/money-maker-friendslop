@@ -39,7 +39,6 @@ namespace Downhill.Cars
             public Flap flap;
         }
 
-        static readonly string[] AerialParts = { "Antenna", "Antenna2", "Antenna3" };
         static readonly float[] AerialRates = { 3.2f, 2.6f, 2.1f }; // swings a second, slower towards the tip
 
         CarController car;
@@ -59,31 +58,27 @@ namespace Downhill.Cars
 
         void FindParts()
         {
-            steeringWheel = null;
+            var parts = CarParts.Of(this);
+            steeringWheel = parts.steeringWheel != null ? parts.steeringWheel.GetComponent<ModelJoint>() : null;
+            if (steeringWheel != null && steeringWheel.axes.Length == 0) steeringWheel = null;
             panels.Clear();
-            System.Array.Clear(aerial, 0, aerial.Length);
-            foreach (var joint in CarBody.Parts<ModelJoint>(this))
+            AddPanel(parts, CarPanels.LeftDoor, Vector3.left, Vector3.back, 0.04f);
+            AddPanel(parts, CarPanels.RightDoor, Vector3.right, Vector3.back, 0.04f);
+            AddPanel(parts, CarPanels.Bonnet, Vector3.up, Vector3.forward, 0.3f);
+            AddPanel(parts, CarPanels.Boot, Vector3.up, Vector3.back, 0.03f);
+            AddPanel(parts, CarPanels.FrontBumper, Vector3.down, Vector3.right, 0f);
+            AddPanel(parts, CarPanels.RearBumper, Vector3.down, Vector3.right, 0f);
+            for (int i = 0; i < aerial.Length; i++)
             {
-                switch (joint.name)
-                {
-                    case "SteeringWheel": steeringWheel = joint; break;
-                    case "Door_L": AddPanel(joint, CarPanels.LeftDoor, Vector3.left, Vector3.back, 0.04f); break;
-                    case "Door_R": AddPanel(joint, CarPanels.RightDoor, Vector3.right, Vector3.back, 0.04f); break;
-                    case "Bonnet": AddPanel(joint, CarPanels.Bonnet, Vector3.up, Vector3.forward, 0.3f); break;
-                    case "Boot": AddPanel(joint, CarPanels.Boot, Vector3.up, Vector3.back, 0.03f); break;
-                    case "Bumper_F": AddPanel(joint, CarPanels.FrontBumper, Vector3.down, Vector3.right, 0f); break;
-                    case "Bumper_R": AddPanel(joint, CarPanels.RearBumper, Vector3.down, Vector3.right, 0f); break;
-                    default:
-                        int i = System.Array.IndexOf(AerialParts, joint.name);
-                        if (i >= 0 && joint.axes.Length == 2) aerial[i] = joint;
-                        break;
-                }
+                var whip = i < parts.aerial.Length ? parts.aerial[i] : null;
+                aerial[i] = whip != null && whip.axes.Length == 2 ? whip : null;
             }
         }
 
-        void AddPanel(ModelJoint joint, CarPanels flag, Vector3 outward, Vector3 along, float wind)
+        void AddPanel(BodyParts parts, CarPanels flag, Vector3 outward, Vector3 along, float wind)
         {
-            if (joint.axes.Length == 0) return;
+            var joint = parts.Panel(flag);
+            if (joint == null || joint.axes.Length == 0) return;
             var axis = joint.axes[0];
             joint.Set(0f); // it may have been open when the car last had this body
             panels.Add(new Panel

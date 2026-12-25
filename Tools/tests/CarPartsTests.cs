@@ -45,6 +45,7 @@ static class CarPartsTests
         Wheelbases();
         Places();
         LoanerBodies();
+        Measurements();
         WinchPull();
         Glass();
         Doors();
@@ -134,6 +135,59 @@ static class CarPartsTests
         Check(new CarBuild(0xF0000000).Checked(Config).packed == 0 && default(CarBuild).Loaner == null && BodyShape.Of(default(CarBuild)) == BodyShape.Own,
             "a body that doesn't exist is the stock car");
         Check(Near(stock.wheelbase, 2f * BodyShape.Own.axle), "and the stock car's wheels are where its model has them");
+    }
+
+    /// <summary>Every number of a body, by name, as plain text.</summary>
+    static string All(BodyShape shape)
+    {
+        string N(object v) => Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
+        return string.Join(" ", typeof(BodyShape).GetFields().Where(f => !f.IsStatic && f.Name != "boxes").Select(f => f.Name + "=" + N(f.GetValue(shape))))
+            + string.Concat(shape.boxes.Select(b => $" {b.name}({string.Join(",", new[] { b.y, b.z, b.width, b.height, b.length }.Select(v => N(v)))})"));
+    }
+
+    static void Measurements()
+    {
+        Console.WriteLine("A body's measurements, as its asset gives them");
+        var all = Enum.GetValues(typeof(LoanerBody)).Cast<LoanerBody?>().Prepend(null).Select(BodyShape.Of).ToList();
+        var none = new List<string>();
+        Check(all.All(usual => All(usual.Copy().Checked(usual, none)) == All(usual)) && none.Count == 0, "today's numbers come through untouched" + (none.Count == 0 ? "" : ": " + string.Join("; ", none)));
+        Check(all.All(usual => { var copy = usual.Copy(); copy.boxes[0].width = 9f; copy.seat = 9f; return usual.boxes[0].width < 2f && usual.seat < 1f; }), "changing a copy changes nothing else");
+
+        bool safe = true;
+        foreach (var usual in all)
+        {
+            var said = new List<string>();
+            var blank = new BodyShape().Checked(usual, said);
+            // These may well be 0, none or no.
+            (blank.seat, blank.eyeLift, blank.roofMiddle, blank.passengerSeat, blank.panels) = (usual.seat, usual.eyeLift, usual.roofMiddle, usual.passengerSeat, usual.panels);
+            safe &= All(blank) == All(usual.Checked(usual, none)) && said.Contains("no rear axle position") && said.Contains("no collider boxes") && said.Contains("no back line");
+        }
+        Check(safe, "an empty asset says what it lacks and gives the usual car");
+
+        var milk = BodyShape.Of(LoanerBody.MilkFloat);
+        (BodyShape got, List<string> said) With(Action<BodyShape> change, BodyShape of = null)
+        {
+            var (shape, said) = ((of ?? milk).Copy(), new List<string>());
+            change(shape);
+            return (shape.Checked(of ?? milk, said), said);
+        }
+        var (got, wrong) = With(s => { s.rearAxle = 0f; s.frontAxle = 1.6f; });
+        Check(wrong.SequenceEqual(new[] { "no rear axle position" }) && got.frontAxle == 1.3f && got.rearAxle == -1.3f, "without one axle both are the usual ones, and it says which is missing");
+        (got, wrong) = With(s => { s.rearAxle = 1.3f; s.grip = float.NaN; s.seat = float.PositiveInfinity; s.lampZ = 2f; });
+        Check(wrong.Count == 4 && All(got) == All(milk), "nor does one in front, or a number that isn't one, get through");
+        foreach (var change in new Action<BodyShape>[] { s => s.boxes[1].height = 0f, s => s.boxes[0].z = 80f, s => s.boxes[2].length = float.NaN, s => s.boxes = s.boxes.Take(1).ToArray(), s => s.boxes = null })
+        {
+            (got, wrong) = With(change);
+            safe &= wrong.Count == 1 && All(got) == All(milk);
+        }
+        Check(safe, "a box without a size, or miles away, or a body without a cabin, gives the usual boxes");
+        (got, wrong) = With(s => s.frontHitch = 1.5f);
+        Check(wrong.Count == 1 && got.frontHitch == 1.5f, "what is only odd is said, but used");
+        (got, wrong) = With(s => { s.frontAxle = 1.5f; s.rearAxle = -1.7f; s.boxes = s.boxes.Append(new BodyShape.Box("Bottle", 2.3f, 0f, 0.4f, 0.5f, 0.4f)).ToArray(); s.roofHeight = 2.6f; });
+        Check(wrong.Count == 0 && got.boxes.Length == 4 && got.frontAxle == 1.5f && got.rearAxle == -1.7f && Near(got.axle, 1.6f), "a changed body is used as it is");
+        Check(CargoPlaces.OnLoaner(CargoPlaces.Roof, LoanerBody.MilkFloat, got).y == 2.6f && CargoPlaces.OnLoaner(CargoPlaces.Boot, LoanerBody.GolfCart, got).name == null, "and its cargo goes on its own roof");
+        (got, wrong) = With(s => s.panels = (CarPanels)255, BodyShape.Own);
+        Check(wrong.Count == 0 && got.panels == CarPanels.All, "every panel is every panel there is");
     }
 
     static void WinchPull()

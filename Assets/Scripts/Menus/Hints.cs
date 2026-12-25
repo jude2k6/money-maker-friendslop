@@ -170,6 +170,7 @@ namespace Downhill.Menus
                 }
             }
 
+            if (walker != null && walker.Mount != null && walker.Mount.ByWeight) Matters(Hint.Ride);
             if (walker != null && !walker.Riding && !walker.Limp && OnItsSideNear(walker)) Matters(Hint.Right);
 
             var layout = run != null && run.IsSpawned && run.Mountain != null ? run.Mountain.Layout : null;
@@ -209,6 +210,8 @@ namespace Downhill.Menus
             float side = (width - MenuStyle.HudWidth) / 2f - 2f * Margin, across = Mathf.Clamp(side, Narrowest, Widest);
             var content = new GUIContent(words);
             taken = new Rect(width - Margin - across, side < Narrowest ? Screen.height / scale * 0.37f : Margin, across, style.CalcHeight(content, across));
+            var dashboard = DriverHud.Taken;
+            if (taken.Overlaps(dashboard)) taken.x = dashboard.x - across - DashLayout.Gap; // a full one reaches this far up a narrow screen
             shownFrame = Time.frameCount;
             GUI.Label(taken, content, style);
             GUI.matrix = before;

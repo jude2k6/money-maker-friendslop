@@ -12,7 +12,7 @@ namespace Downhill.Menus
     public static class DamageWords
     {
         /// <summary>Damage smaller than this can't be felt, and isn't mentioned. From the second on it is called bad.</summary>
-        public const float Least = 0.08f, Bad = 0.6f;
+        public const float Least = DashRules.Least, Bad = DashRules.Bad;
         /// <summary>Lines that fit on the dashboard.</summary>
         public const int MostLines = 6;
         /// <summary>How far the balance has to be from the empty car's before it is mentioned, as a share of the weight.</summary>

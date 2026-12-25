@@ -70,17 +70,8 @@ namespace Downhill.OnFoot
 
         void FindParts()
         {
-            driverSeat = pedals = wheel = mic = null;
-            foreach (var t in CarBody.Parts<Transform>(this))
-            {
-                switch (t.name)
-                {
-                    case "DriverSeat": driverSeat = t; break;
-                    case "Pedals": pedals = t; break;
-                    case "SteeringWheel": wheel = t; break;
-                    case "CBMic": mic = t; break;
-                }
-            }
+            var parts = CarParts.Of(this);
+            (driverSeat, pedals, wheel, mic) = (parts.driverSeat, parts.pedals, parts.steeringWheel, parts.radioMic);
             Place();
         }
 

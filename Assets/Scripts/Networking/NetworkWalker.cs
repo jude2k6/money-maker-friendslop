@@ -46,7 +46,7 @@ namespace Downhill.Networking
         readonly NetworkVariable<ushort> mount = new NetworkVariable<ushort>(); // the animal they are on: its id plus 1. Or one of the three below
         readonly NetworkVariable<NetworkObjectReference> sled = new NetworkVariable<NetworkObjectReference>();
         const ushort OnSled = ushort.MaxValue, InCar = OnSled - 1, OnRoof = OnSled - 2; // which one is in sled
-        readonly NetworkVariable<sbyte> lean = new NetworkVariable<sbyte>(); // a passenger's, in 1/127ths
+        readonly NetworkVariable<sbyte> lean = new NetworkVariable<sbyte>(); // a passenger's, in 1/127ths, or a sled rider's, from WeightMath.Pack
         readonly NetworkVariable<bool> grabbing = new NetworkVariable<bool>(); // the wheel
         readonly NetworkVariable<bool> roped = new NetworkVariable<bool>(); // holding on to a car's rope
         readonly NetworkVariable<NetworkObjectReference> ropeCar = new NetworkVariable<NetworkObjectReference>();
@@ -134,7 +134,7 @@ namespace Downhill.Networking
         void ShowMount()
         {
             Ridable on = null;
-            if (mount.Value == OnSled) { if (sled.Value.TryGet(out NetworkObject o) && o.TryGetComponent(out LoosePart part) && part.Shown && part.Rideable) on = part.Sled; }
+            if (mount.Value == OnSled) { if (sled.Value.TryGet(out NetworkObject o) && o.TryGetComponent(out LoosePart part) && part.Shown && part.Rideable) { on = part.Sled; part.Sled.ShowRemote(lean.Value); } }
             else if (mount.Value == InCar || mount.Value == OnRoof)
             {
                 if (sled.Value.TryGet(out NetworkObject lift) && lift.TryGetComponent(out CarBoarding boarding))
@@ -164,7 +164,7 @@ namespace Downhill.Networking
             tumble.Value = walker.Limp ? new TumbleSync { limp = true, x = v.x, y = v.y, z = v.z } : default;
             bool riding = walker.Mount is Sled && walker.Mount != null;
             var seat = walker.Mount as CarSeat;
-            lean.Value = (sbyte)(seat != null ? Mathf.RoundToInt(seat.Lean * 127f) : 0);
+            lean.Value = seat != null ? (sbyte)Mathf.RoundToInt(seat.Lean * 127f) : riding ? WeightMath.Pack(((Sled)walker.Mount).Weight) : (sbyte)0;
             grabbing.Value = seat != null && seat.Grabbing;
             riding |= seat != null;
             mount.Value = seat != null ? seat.OnRoof ? OnRoof : InCar : riding ? OnSled : walker.Mount is Animal animal && animal != null ? (ushort)(animal.Id + 1) : (ushort)0;
@@ -188,14 +188,14 @@ namespace Downhill.Networking
             if (IsServer) { walker.SetInput(s); return; }
 
             if (s.jumpPressed || s.usePressed) SubmitButtonsRpc(s.jumpPressed, s.usePressed);
-            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ || s.sprint != lastSent.sprint || s.useHeld != lastSent.useHeld || s.menu != lastSent.menu || s.facing != lastSent.facing;
+            bool changed = s.moveX != lastSent.moveX || s.moveZ != lastSent.moveZ || s.sprint != lastSent.sprint || s.useHeld != lastSent.useHeld || s.menu != lastSent.menu || s.byWeight != lastSent.byWeight || s.facing != lastSent.facing;
             if (!WalkMath.ShouldSend(changed, Time.unscaledTime - lastSendTime, inputResendInterval)) return; // a change that has to wait still counts as one next frame
-            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ, (byte)((s.sprint ? SprintHeld : 0) | (s.useHeld ? UseHeld : 0) | (s.menu ? InMenu : 0)), s.facing);
+            SubmitMoveRpc(++sendSequence, s.moveX, s.moveZ, (byte)((s.sprint ? SprintHeld : 0) | (s.useHeld ? UseHeld : 0) | (s.menu ? InMenu : 0) | (s.byWeight ? ByWeight : 0)), s.facing);
             lastSent = s;
             lastSendTime = Time.unscaledTime;
         }
 
-        const byte SprintHeld = 1, UseHeld = 2, InMenu = 4;
+        const byte SprintHeld = 1, UseHeld = 2, InMenu = 4, ByWeight = 8;
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
         void SubmitMoveRpc(ushort sequence, float x, float z, byte held, byte facing)
@@ -205,7 +205,7 @@ namespace Downhill.Networking
             receivedAny = true;
             lastReceivedSequence = sequence;
             silentFor = 0f;
-            lastSent = new WalkInputState { moveX = x, moveZ = z, sprint = (held & SprintHeld) != 0, useHeld = (held & UseHeld) != 0, menu = (held & InMenu) != 0, facing = facing };
+            lastSent = new WalkInputState { moveX = x, moveZ = z, sprint = (held & SprintHeld) != 0, useHeld = (held & UseHeld) != 0, menu = (held & InMenu) != 0, byWeight = (held & ByWeight) != 0, facing = facing };
             walker.SetInput(lastSent);
         }
 

@@ -156,6 +156,8 @@ namespace Downhill.Menus
             }
             float tall = lines * LineHeight;
             var rect = new Rect(Mathf.Clamp(x - Width / 2f, Mathf.Max(Edge, RouteStrip.Taken), width - Width - Edge), Mathf.Clamp(y - tall, TopClear, height - BottomClear), Width, tall);
+            var dashboard = DriverHud.Taken;
+            if (rect.Overlaps(dashboard)) rect.x = dashboard.x - Width - 2f;
             var chat = ChatList.Taken;
             if (rect.Overlaps(chat)) rect.y = chat.y - tall - 2f;
             var hint = Hints.Taken;

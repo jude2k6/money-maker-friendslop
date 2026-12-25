@@ -24,9 +24,10 @@ static class LampTests
         Check(LampRules.Of(1f, false, -5f) == Lamps.Brake, "forwards while rolling back brakes");
         Check(LampRules.Of(0f, true, 0f) == Lamps.Brake && LampRules.Of(0f, true, 20f) == Lamps.Brake, "the handbrake lights the brake lamps, moving or not");
         Check(LampRules.Of(-1f, true, 0f) == (Lamps.Brake | Lamps.Reverse), "both can be lit");
+        Check(LampRules.Of(-1f, false, 0f, true) == Lamps.Brake, "held down after braking to a stop, it still brakes");
         Check(LampRules.Of(-0.02f, false, 10f) == Lamps.None && LampRules.Of(-0.02f, false, 0f) == Lamps.None, "a resting trigger lights nothing");
         Check(LampRules.Of(0f, false, -5f) == Lamps.None, "rolling backwards with nothing pressed isn't reversing");
-        Check((byte)Lamps.Headlights == 1 && (byte)Lamps.Brake == 2 && (byte)Lamps.Reverse == 4, "the bits that are sent are fixed");
+        Check((byte)Lamps.Headlights == 1 && (byte)Lamps.Brake == 2 && (byte)Lamps.Reverse == 4 && (byte)Lamps.Held == 8 && (byte)Lamps.Handbrake == 16, "the bits that are sent are fixed");
         return failures;
     }
 }

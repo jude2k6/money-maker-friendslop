@@ -201,6 +201,7 @@ namespace Downhill.OnFoot
             if (!Car.Driverless) return false;
             who.Walker = null;
             SetDriver(who);
+            Car.Held = Car.parked; // or it would roll off as they sat down
             Car.parked = false;
             if (who.Remove != null) who.Remove(walker);
             else Destroy(walker.gameObject);
@@ -249,6 +250,7 @@ namespace Downhill.OnFoot
             if (!carGone && Car.Driverless)
             {
                 SetDriver(this);
+                Car.Held = Car.parked;
                 Car.parked = false;
             }
             else if (walkerPrefab != null) StandUp(carGone ? lastPlace + Vector3.up * 0.5f : FreeSpot(), Quaternion.identity, Vector3.zero);
@@ -260,12 +262,7 @@ namespace Downhill.OnFoot
         /// <summary>The last car this car's player was in, or was put down near.</summary>
         public CarBoarding LastCar { get => lastDriven != null ? lastDriven : this; set => lastDriven = value; }
 
-        bool BeingTowed()
-        {
-            foreach (var other in CarController.All)
-                if (other != Car && other.TryGetComponent(out TowRope rope) && rope.Towed == Car) return true;
-            return false;
-        }
+        bool BeingTowed() => TowRope.IsTowed(Car);
 
         /// <summary>Somewhere beside the car with ground and room to stand, or else its roof.</summary>
         /// <param name="passengerSide">Try that side first.</param>

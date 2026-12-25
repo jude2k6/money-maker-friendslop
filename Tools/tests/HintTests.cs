@@ -42,6 +42,8 @@ static class HintTests
         Check(HintRules.Words(Hint.Tow, a => null, false, 3f, true).Contains("no key set"), "a key, on a keyboard");
         Check(HintRules.Words(Hint.Throw, a => "<" + a + ">", false, 3f, true).Contains("<Throw>") && HintRules.Words(Hint.Ping, a => "<" + a + ">", false, 3f, true).Contains("<Ping>"), "so do those for throwing and pings");
         Check(HintRules.ByUrgency.Last() == Hint.Ping, "pings come last, as they matter on the whole way down");
+        string ride = HintRules.Words(Hint.Ride, a => "<" + a + ">", false, 3f, true), stick = HintRules.Words(Hint.Ride, a => null, true, 3f, true);
+        Check(ride.Contains("<Steer>") && ride.Contains("<Brake>") && stick.Contains("left stick") && !stick.Contains("no button"), "riding names the keys, or the stick that can't be rebound: " + stick);
         Check(HintRules.Words(Hint.Unstuck, a => "R", false, 3f, true).Contains("Hold R for 3 seconds"), "getting unstuck says how long to hold");
         Check(!HintRules.Words(Hint.Storm, a => null, false, 3f, false).Contains("bar"), "the route strip isn't pointed to when it is off");
         Check(HintRules.Read(HintRules.Write(new[] { Hint.Drive, Hint.Camp })).SetEquals(new[] { Hint.Drive, Hint.Camp }), "what was seen is remembered");

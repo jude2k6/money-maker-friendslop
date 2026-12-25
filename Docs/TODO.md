@@ -1,8 +1,8 @@
 # TODO
 
-In rough order. Design is in [DesignSpec.md](DesignSpec.md), tech decisions in [TechNotes.md](TechNotes.md).
+In rough order. Design is in [DesignSpec.md](DesignSpec.md), tech decisions in [TechNotes.md](TechNotes.md). What to judge by playing the rides and dashboard is in [Questions.md](Questions.md).
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## Now: first runs in Unity
 
@@ -29,10 +29,11 @@ Found and fixed in the first runs (2026-12-24):
 - The test slope shone like a mirror
 - Smaller: climbing never counted as over, errors about ramps in a build, and a warning about culling. URP can't cull by distance all round, so trees at the edge of sight may come and go when turning
 - In Check In Play Mode the player's car rolled into the cargo and broke a door, which spoiled two of its checks. It is held on the handbrake now
+- A car nobody had driven yet rolled off down the garage's slope. It now stays put until the gas or reverse, and parked cars no longer creep
+- Nothing kept a stopped car on a slope but getting out. Braking or handbraking to a stop now holds it (`StopHold`), and letting go of the gas brakes gently
 
 Noticed, not changed:
 
-- A car left alone at the garage rolls off down the slope, and can crash hard enough to lose a mod. In one test a new winch was gone, most likely that way
 - `com.unity.ai.inference`, which came with the AI Assistant, puts its shaders into every build (65 of them). If the game doesn't use it, removing it makes builds smaller and the first one quicker
 - A Linux build keeps its settings in `~/.config/unity3d/unknown/unknown/prefs`. Set the company name, and see whether that moves it
 
@@ -50,6 +51,9 @@ If you see this, from reading the code, none of it seen yet:
 - [x] Activate the Unity license and open the project (2026-12-23)
 - [x] Move from the deprecated built-in pipeline to URP, in linear colour (`RenderPipelineSetup`; compiles, not seen in Unity yet)
 - [x] Commit the work so far
+- [x] A list of parts on each car (`CarParts`), so new models can call theirs anything, and a check that says what a car model is missing
+- [x] Each body's measurements as an asset of its own (`Assets/CarBodies`, `CarBodyData`), with today's numbers to fall back on (run in Unity: every car the same as before to the last digit). How to swap a model is in the tech notes
+- [ ] Swap in a real new model, and see whether the steps in the tech notes are enough (E)
 
 ## Towing prototype (milestone 1)
 
@@ -179,8 +183,31 @@ If you see this, from reading the code, none of it seen yet:
 - [x] Shared cargo strapped between two cars: the log and the sofa (`CargoStraps`; compiles, rules tested, not run yet)
 - [ ] Try it with two cars: are the joints stable, does it hang clear of the ground, does it come off when a car is totalled or its player leaves, and does it pay both once? (P)
 - [ ] Check that two cars can get to the log behind the tents in a camp
-- [x] On foot: improvised sleds, being dragged behind a car (`Sled`, `RopeGrab`; compiles, sums tested, not run yet, placeholder numbers)
-- [ ] Ride a cart, a sled, a tray and a door, on the host and on a client, and hold a car's rope on foot and on a sled
+- [x] On foot: improvised sleds, being dragged behind a car (`Sled`, `RopeGrab`; run by script in Unity, placeholder numbers)
+- [x] Trolley, sled and tray physics: they no longer take themselves for the ground, the air and the rider's feet slow them sideways too, cars hit the rider, and a crash throws the rider at the speed they were going (`Sled`, `SledMath`; run by script in Unity: a car at 20 m/s throws the rider off all four)
+- [x] Hard landings count in full (`SledMath.Lands`, `landsAt`; run in Unity). Each runner only felt its half, and a trolley's landing was often softened away altogether. Off a mountain ramp at 10 to 12 m/s everyone stays on, at 14 or 16 too, and at 20 nobody does
+- [x] The trolley's own physics: its castors shimmy above 8 m/s, it tips over in hard turns, and it rolls away when left empty on a slope (`TrolleyMath`, `Sled`; run by script in Unity, placeholder numbers)
+- [x] Try the trolley in Unity, on the host and on a client, by script on a 12° slope: it leans past 6° after 1.4 s on a side key and throws the rider at 2.8 to 3 s, once. Brakes or the other key after 1.2 s save it. It can be ridden again, an empty one stops and sleeps, and those put out stay put
+- [ ] A side key held 1.3 s and let go still tips the trolley at 7 m/s on 10° and at 7 and 11 m/s on 14°. On a car's rope it tips in a half-steer bend, which the other three survive. Fair? (P)
+- [x] Steer the trolley, sled, tray and door by shifting weight, each with its own feel, with the rider's body leaning for everyone to see (`WeightMath`, `SledSpec`, `Sled.Pose`; run by script in Unity, placeholder numbers). Builds from before can't join
+- [x] Try it in Unity, on the host, a client and a third player watching, and for someone who joins late: the body leans the same for everyone, the camera stays behind, left and right are as on the screen, and no ride hops or catches on a ramp's edge any more
+- [ ] Judge by eye (P): do the feet look right on the ground when braking, and is first person steady enough?
+- [ ] Judge by playing (P): is the trolley fair with the keyboard (in the sums 0.7 seconds on a key at speed is safe, and holding it tips it after nearly 3; with 25 kg in their arms on the steepest trails only braking is sure to save it); is the tray fun or only annoying (with keys it holds the trail up to about 8 m/s; at 10 or more a side key for 0.8 seconds turns it sideways, and the other key alone now catches it); is the door too slow
+- [x] Ride a cart, a sled, a tray and a door as a client, and all four on the host. The rope was held from each ride on the host only
+- [ ] Hold a car's rope on foot, and from a ride as a client. Ride with real lag (`Tools/lag.sh` needs sudo)
+- [x] A tray turned sideways at 10 to 13 m/s is caught with the other key alone in 1.1 to 1.5 seconds. Holding that key for 2 more spins it the other way (`WeightMath`; run in Unity with real keys)
+- [x] A runaway trolley knocks people over from 4.5 m/s, once, and never whoever has just left it (`Sled.Bowls`, `TrolleyMath.KnocksOver`; run in Unity)
+- [x] Rides slide more on loose rock, off the trail and in icy weather, by the cars' own grip rules. On ice and loose rock a trolley slides out instead of tipping over, and nearly always on grass (`Sled.GripOn`, `SledMath.Footing`; run in Unity)
+- [x] Getting off a ride above 5 m/s ends in a tumble, as out of a car (`SledMath.BailSpeed`; run in Unity)
+- [x] On a client, an empty trolley that rolls is no longer drawn 4 cm too high (`NetworkLoosePart.loose`). Builds from before can't join
+- [x] The final checks on all of this (2026-12-25): Check Everything, Check In Play Mode, a new `Builds/Linux`, and by script on real mountains, dry and icy with Extra Modifiers. A build from before is turned away with "Different versions"
+- [x] No false throws at 15 to 20 m/s off the trail, along it or over the joins between stages. A tray was thrown at every join it crossed at 19 m/s, on level ground (`Sled.OnSeam`; fixed and run again in Unity)
+- [x] Landing with a crate in the arms: kept at 85% of the ride's limit, dropped at 99%, thrown off at 108%, on all four
+- [x] As a client: a hard landing on all four, jumping off at 9 m/s, catching a tray with the keys, and an empty rolling trolley, also for someone who joins while it rolls
+- [x] A tree throws by the speed it takes off a ride, not by the share each part feels (`SledMath.Lost`; run in Unity). Head-on at 7 m/s it throws only a trolley's rider, and at 12 everyone. Before, a trolley stopped dead from 12 with its rider still in it
+- [ ] Cars still count for less than they look, as each part of a ride only feels its share of the knock (P). Coming down on a car's roof at 8.5 m/s throws nobody, while the ground does from 6.7 to 7. Is that wanted?
+- [ ] A trolley left to itself at 15 to 20 m/s on a dry mountain often tips over within a few seconds, on level ground too, from its castors (P)
+- [ ] Judge by playing (P): is being bowled over by a trolley funny or only annoying, and is 4.5 m/s right; can the tray be saved too easily now; are the rides still fun on an icy mountain, where feet take over half as long again to stop them; and do landings throw you when you expect it?
 - [x] Checkpoint camps and the cargo board: scenes and UI (`CampShapes`, `RunScreens`; compiles, placing tested, not run yet)
 - [ ] Walk and drive round every camp: props on the ground, nothing in the way of cars or cargo
 - [ ] Use every screen by mouse, keyboard and gamepad, at several window sizes, on the host and a client. Opening one at speed puts the handbrake on: is that right?
@@ -204,8 +231,8 @@ If you see this, from reading the code, none of it seen yet:
 - [ ] Drive with an open door on each side and an open bonnet (Shift+F12), fast and through trees: can you feel each one and tell what it is, and does a hard snag tear the door off?
 - [x] Scavenging: pick up lost wheels, doors and mods, strip wrecks, fit or hand over spares (`LoosePart`, `TeamRun.Salvage`; compiles, rules tested, not run yet)
 - [ ] Try it with two players: take a part someone else lost, strip a wreck and a wrecked loaner, fit a wheel, and hand over a spare. Nothing may double or vanish, for someone who joined late too
-- [x] Animals in the world: where they appear, wandering, fleeing cars, being ridden (`MountainLife`, `AnimalMind`; compiles, tested, not run yet)
-- [ ] Ride each animal, alone and as a client: steering, getting off, being thrown, and riding into a camp with cargo
+- [x] Animals in the world: where they appear, wandering, fleeing cars, being ridden (`MountainLife`, `AnimalMind`; run by script in Unity)
+- [ ] Ride each animal, alone and as a client (goat, cow and pig get on, steer and get off by script, on the host): steering, getting off, being thrown, and riding into a camp with cargo
 - [x] Off-road surfaces that read at a glance: grass, scree, tree lines, cliffs (`GroundPaint`, `GroundCover`; compiles, sums tested, not seen yet)
 - [ ] Check them at speed, in fog and in a Linux build, and the frame rate with all the ground cover
 - [x] Save a Season or Endless run at the garage, and Continue (`RunSave`, `RunSaveFile`, `NetworkRun.Save`; compiles, tested, not run yet)
@@ -254,6 +281,13 @@ If you see this, from reading the code, none of it seen yet:
 - [ ] Try the camera on steep slopes, among trees, towing, and switching between first and third person. Does it cut when a car is rescued, but never while driving fast, falling or lagging?
 - [x] Dashboard for the car you are in, and a tag on your own car (`DriverHud`, `DamageWords`; compiles, words tested, not run yet). The debug overlay is off until F1
 - [ ] Check the dashboard as host, client and passenger, and in a borrowed car: right speed, damage, load and rope?
+- [x] One source for the car's instruments (`CarReadings`), and on the dashboard a rev counter with gear, slope and lean gauges, and lights for brakes, engine, loose wheel, headlights and handbrake. By script in a Linux build: host, client and passenger agree, and it fits at 1080p and 720p at both text sizes
+- [ ] Judge the instruments while driving: do the lights come on at the right time, do 25° and 40° suit the lean's warning, and is the rev counter worth its room? The numbers are in `DashRules`
+- [x] At 150% text size a prompt overlapped the connection box at the bottom left. It goes over it now
+- [x] Dashboard, prompts and hints at 1280x720, 1280x800, 1440x1080 and 1920x1080, at both text sizes: nothing overlaps or is cut off
+- [ ] At 150% on 1280x800, a five-line hint beside a full damage list is drawn over the player's own car
+- [x] The gauges in each loaner, a body swap with the lights on, and both doors gone, by script in a Linux build
+- [ ] Wheel dust, skid marks and engine smoke
 - [x] Names, colours that stay with the player, Rejoin, and why a connection ended (`PlayerNames`, `PlayerRoster`, `JoinRequest`, `ConnectionEnd`; compiles, tested, not run yet)
 - [ ] Leave and rejoin at the garage and mid-stage: same money, car, damage, name and colour? Does a late joiner see everyone's? Then a kick, the host quitting, a wrong address and an old build: is each box right?
 - [x] The host lets go of the controls of a player who drops out (`InputWatch`, `NetworkWalker`; compiles, tested, not run yet)
@@ -276,7 +310,7 @@ If you see this, from reading the code, none of it seen yet:
 - [x] Pings: look here, good line, avoid and need a tow, and six short phrases behind the same button (`PingRules`, `PingWheel`, `QuickChat`, `PingMarkers`; compiles, tested, not run yet, placeholder numbers)
 - [ ] Ping on foot, driving and as a passenger, in both views: does it land where you look, follow a car, stay readable in fog and at 150% text, and go at the end of the stage, on leaving and on Continue? Can a late joiner see it?
 - [ ] Use both wheels by mouse, stick and number keys. Muting someone must hide their pings and phrases, and the sounds must stay under voices
-- [x] Hints the first time something matters, with throwing, pings and righting a car among them (`HintRules`, `Hints`; compiles, tested, not run yet, placeholder times)
+- [x] Hints the first time something matters, with throwing, pings, righting a car and steering a sled among them (`HintRules`, `Hints`; compiles, tested, not run yet, placeholder times)
 - [ ] Play as a new player: does each hint come when it helps, once, with your own keys, and clear of prompts and markers at 150% text and on a 4:3 screen? Settings can show them all again
 - [x] Brake and reversing lamps (`LampRules`, `CarLights`; compiles, tested, not run yet)
 - [ ] Look at them by day and night on all four bodies and each wheelbase, the hearse above all, on a client and for a late joiner (P)

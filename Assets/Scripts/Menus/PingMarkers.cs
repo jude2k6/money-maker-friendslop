@@ -86,6 +86,8 @@ namespace Downhill.Menus
             foreach (var tag in TeammateTags.Shown) taken.Add(new Box(tag.x, tag.y, tag.width, tag.height));
             var chat = ChatList.Taken;
             if (chat.height > 0f) taken.Add(new Box(chat.x, chat.y, chat.width, chat.height));
+            var dashboard = DriverHud.Taken;
+            if (dashboard.height > 0f) taken.Add(new Box(dashboard.x, dashboard.y, dashboard.width, dashboard.height));
             var hint = Hints.Taken;
             if (hint.height > 0f) taken.Add(new Box(hint.x, hint.y, hint.width, hint.height));
 

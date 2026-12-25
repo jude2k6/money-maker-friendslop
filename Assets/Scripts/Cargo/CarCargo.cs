@@ -9,7 +9,7 @@ namespace Downhill.Cargo
 {
     /// <summary>
     /// Places on a car to stow cargo: the boot and the roof, one item each. A long car or a cargo rack opens more on
-    /// the roof (see CargoPlaces). Stowed cargo weighs the car down through CarLoad, takes a knock whenever the car
+    /// the roof (see CargoPlaces), and where they are comes from the body's BodyShape. Stowed cargo weighs the car down through CarLoad, takes a knock whenever the car
     /// does, and comes off in a hard enough crash. On a rack it also catches on branches (see CargoSnag).
     /// </summary>
     [RequireComponent(typeof(CarController), typeof(CarLoad))]
@@ -19,9 +19,7 @@ namespace Downhill.Cargo
         public struct Slot
         {
             public string name;
-            [Tooltip("Where the bottom of the item goes, on the car as modelled. On the roof only the height counts, and CargoPlaces does the rest.")]
-            public Vector3 position;
-            [Tooltip("The position is the item's front edge instead of its middle, so a deep one hangs off the back.")]
+            [Tooltip("The item's front edge goes there instead of its middle, so a deep one hangs off the back.")]
             public bool frontEdge;
             [Tooltip("Change in the car's speed that shakes an item off, m/s.")]
             public float holds;
@@ -29,13 +27,12 @@ namespace Downhill.Cargo
 
         public Slot[] slots =
         {
-            // Just clear of the car's colliders, so an item coming loose doesn't start inside them.
-            new Slot { name = "boot", position = new Vector3(0f, 1.08f, -1.28f), frontEdge = true, holds = 9f },
-            new Slot { name = "roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
-            new Slot { name = "left of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
-            new Slot { name = "right of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
-            new Slot { name = "front left of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
-            new Slot { name = "front right of the roof", position = new Vector3(0f, 1.7f, 0f), holds = 6f },
+            new Slot { name = "boot", frontEdge = true, holds = 9f },
+            new Slot { name = "roof", holds = 6f },
+            new Slot { name = "left of the roof", holds = 6f },
+            new Slot { name = "right of the roof", holds = 6f },
+            new Slot { name = "front left of the roof", holds = 6f },
+            new Slot { name = "front right of the roof", holds = 6f },
         };
         WorldCargo[] stowed;
         CarController car;
@@ -160,14 +157,16 @@ namespace Downhill.Cargo
 
         Vector3 StowPoint(int slot, Vector3 size)
         {
+            var shape = CarBody.ShapeOf(this, Build.Loaner);
             if (Build.Loaner is LoanerBody body)
             {
-                var place = CargoPlaces.OnLoaner(slot, body);
+                var place = CargoPlaces.OnLoaner(slot, body, shape);
                 return new Vector3(0f, place.y, place.frontEdge ? place.z - size.z * 0.5f : place.z);
             }
-            Vector3 p = slots[slot].position + Vector3.up * ModHeight(slots[slot].frontEdge);
-            if (slots[slot].frontEdge) p.z = Body.Map(p.z) - size.z * 0.5f;
-            else (p.x, p.z) = CargoPlaces.OnRoof(slot, Build, Body);
+            bool boot = slots[slot].frontEdge;
+            var p = new Vector3(0f, (boot ? shape.bootHeight : shape.roofHeight) + ModHeight(boot), shape.bootFront);
+            if (boot) p.z = Body.Map(p.z) - size.z * 0.5f;
+            else (p.x, p.z) = CargoPlaces.OnRoof(slot, Build, Body, shape);
             return p;
         }
 
@@ -212,7 +211,7 @@ namespace Downhill.Cargo
             if (fitter == null || !fitter.IsReady || (fitter.Stats.quirks & CarQuirks.CargoSnags) == 0) return;
             if (!Array.Exists(stowed, c => c != null && !slots[c.Slot].frontEdge)) return;
 
-            int count = Physics.OverlapSphereNonAlloc(transform.TransformPoint(slots[CargoPlaces.Roof].position), 4.5f, trees, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapSphereNonAlloc(transform.TransformPoint(0f, CarBody.ShapeOf(this).roofHeight, 0f), 4.5f, trees, ~0, QueryTriggerInteraction.Ignore);
             float speed = velocityBefore.magnitude;
             for (int t = 0; t < count; t++)
             {

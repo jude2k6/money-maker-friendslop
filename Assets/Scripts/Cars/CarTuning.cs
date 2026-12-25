@@ -30,6 +30,7 @@ namespace Downhill.Cars
         public float maxSpeed = 30f;
         public float brakeForce = 14000f;
         public float rollingResistance = 0.05f;
+        public float engineBraking = 0.08f;
 
         [Header("Grip")]
         public float lateralGrip = 9f;
@@ -71,6 +72,7 @@ namespace Downhill.Cars
                 maxSpeed = car.maxSpeed,
                 brakeForce = car.brakeForce,
                 rollingResistance = car.rollingResistance,
+                engineBraking = car.engineBraking,
                 lateralGrip = car.lateralGrip,
                 frictionCoefficient = car.frictionCoefficient,
                 handbrakeRearGrip = car.handbrakeRearGrip,
@@ -161,6 +163,7 @@ namespace Downhill.Cars
             car.maxSpeed = maxSpeed;
             car.brakeForce = brakeForce;
             car.rollingResistance = rollingResistance;
+            car.engineBraking = engineBraking;
             car.lateralGrip = lateralGrip;
             car.frictionCoefficient = frictionCoefficient;
             car.handbrakeRearGrip = handbrakeRearGrip;

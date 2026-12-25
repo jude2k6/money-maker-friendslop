@@ -139,11 +139,6 @@ namespace Downhill.Replay
                 leaveOut.Add(wheels[i]);
             }
             stretch = new BodyStretch(Root, leaveOut);
-            foreach (var joint in Root.GetComponentsInChildren<ModelJoint>(true))
-            {
-                int panel = System.Array.IndexOf(PanelNames, joint.name);
-                if (panel >= 0 && joint.axes.Length > 0) panels.Add(((CarPanels)(1 << panel), joint));
-            }
             if (seated != null)
             {
                 // The one thing with a script: it only moves its own joints.
@@ -158,25 +153,19 @@ namespace Downhill.Replay
             if (driver != null) driver.Dress(new PlayerLook(car.look).Checked(), CarPaint.FromRgb(car.driverColor));
         }
 
-        // In the order of CarPanels' bits.
-        static readonly string[] PanelNames = { "Door_L", "Door_R", "Bonnet", "Boot", "Bumper_F", "Bumper_R" };
-
         /// <summary>What CarFitter does, as far as it can be seen.</summary>
         void Fit(CarBuild to)
         {
             build = to.Checked(CarFitter.Config);
-            var stock = new CarBuildStats { wheelbase = numbers.wheels[0].localPosition.z - numbers.wheels[2].localPosition.z, wheelRadius = numbers.wheelRadius };
+            var own = CarBody.ShapeOf(prefab, null);
+            var stock = new CarBuildStats { wheelbase = own.frontAxle - own.rearAxle, wheelRadius = numbers.wheelRadius };
             CarTuning.Read(numbers).WriteTo(stock);
             var stats = CarFitter.Config.Stats(build, stock);
             (radius, rest) = (stats.wheelRadius, stats.restLength);
-            var shape = BodyShape.Of(build);
+            var shape = CarBody.ShapeOf(prefab, build.Loaner);
             grip = shape.grip;
-            var map = build.Loaner != null ? default : new StretchMap(numbers.wheels[0].localPosition.z, numbers.wheels[2].localPosition.z, stats.wheelbase / stock.wheelbase, prefab.behindDoors);
-            for (int i = 0; i < mounts.Length; i++)
-            {
-                mounts[i] = numbers.wheels[i].localPosition;
-                mounts[i].z = build.Loaner == null ? map.Map(mounts[i].z) : i < 2 ? shape.axle : -shape.axle;
-            }
+            var map = CarFitter.MapOf(build, shape, stats.wheelbase / stock.wheelbase);
+            for (int i = 0; i < mounts.Length; i++) mounts[i] = CarFitter.WheelMount(shape, map, i);
             stretch.Apply(map);
 
             if (prefab.TryGetComponent(out CarBody body))
@@ -187,13 +176,13 @@ namespace Downhill.Replay
             foreach (var m in prefab.modModels) Show(m.model, build.Has(m.kind));
             foreach (var wheel in prefab.stockWheels) Show(wheel, !build.Has(ModKind.BigTires));
 
-            Transform seat = steering = pedals = null;
-            foreach (var t in InUse())
-            {
-                if (t.name == "DriverSeat") seat = t;
-                else if (t.name == "SteeringWheel") steering = t;
-                else if (t.name == "Pedals") pedals = t;
-            }
+            var its = CarParts.Of(prefab, build.Loaner);
+            Transform Copied(Component original) => original != null && parts.TryGetValue(original.transform, out var copy) ? copy : null;
+            var seat = Copied(its.driverSeat);
+            (steering, pedals) = (Copied(its.steeringWheel), Copied(its.pedals));
+            panels.Clear();
+            foreach (CarPanels flag in new[] { CarPanels.LeftDoor, CarPanels.RightDoor, CarPanels.Bonnet, CarPanels.Boot, CarPanels.FrontBumper, CarPanels.RearBumper })
+                if (Copied(its.Panel(flag)) is Transform panel && panel.GetComponent<ModelJoint>() is ModelJoint joint && joint.axes.Length > 0) panels.Add((flag, joint));
             if (driver == null) return;
             driver.Seat = seat;
             if (seat == null || steering == null || pedals == null) driver.gameObject.SetActive(false);
@@ -202,22 +191,6 @@ namespace Downhill.Replay
         void Show(GameObject original, bool on)
         {
             if (original != null && parts.TryGetValue(original.transform, out var copy)) copy.gameObject.SetActive(on);
-        }
-
-        /// <summary>Parts that aren't on a body or mod it doesn't have.</summary>
-        IEnumerable<Transform> InUse()
-        {
-            var open = new Stack<Transform>();
-            open.Push(Root);
-            while (open.Count > 0)
-            {
-                foreach (Transform child in open.Pop())
-                {
-                    if (!child.gameObject.activeSelf || driver != null && child == driver.transform) continue;
-                    open.Push(child);
-                    yield return child;
-                }
-            }
         }
 
         /// <summary>A copy of a part that came off it, in the space CrashRecorder's poses are in. Null if the car never had it.</summary>

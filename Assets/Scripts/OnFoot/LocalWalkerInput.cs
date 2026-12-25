@@ -104,7 +104,8 @@ namespace Downhill.OnFoot
             float tip = s.lookY * mouseDegreesPerPixel + s.stickY * stickDegreesPerSecond * 0.6f * Time.deltaTime;
             if (turn != 0f || tip != 0f) lastLook = Time.time;
             var seat = InCar;
-            yaw += turn + TurnOfCar(seat);
+            var ride = seat == null && walker.Mount != null && walker.Mount.ByWeight ? walker.Mount : null;
+            yaw += turn + TurnOfCar(seat) + TurnOfRide(ride);
             if (!inside) pitch = Mathf.Clamp(pitch - tip, -35f, 70f);
             else if (seat != null && !seat.OnRoof)
             {
@@ -113,8 +114,9 @@ namespace Downhill.OnFoot
             }
             else pitch = ViewMath.FootPitch(pitch - tip);
             bool moving = s.right * s.right + s.forward * s.forward > 0.04f;
-            if (moving && !lookingBack && !inside && !walker.Limp && seat == null && SettingsRules.Recentres(GameSettings.RecentreDelay, Time.time - lastLook))
-                yaw = WalkMath.Recentre(yaw, walker.transform.eulerAngles.y, recentreSpeed, Time.deltaTime);
+            // On a sled it stays behind them even while they do nothing, as left and right are the sled's.
+            if ((moving || ride != null) && !lookingBack && !inside && !walker.Limp && seat == null && SettingsRules.Recentres(GameSettings.RecentreDelay, Time.time - lastLook))
+                yaw = WalkMath.Recentre(yaw, walker.transform.eulerAngles.y, recentreSpeed, Time.deltaTime, fromAhead: ride != null);
 
             float height = walker.transform.position.y;
             bool falling = lastHeight - height > FallingSpeed * Time.deltaTime && Time.deltaTime > 0f;
@@ -127,7 +129,8 @@ namespace Downhill.OnFoot
             // They turn to face where they are going to throw.
             if ((inside || charge.Winding) && !walker.Riding) state.facing = WalkMath.PackFacing(yaw);
             // A passenger leans to the car's left and right, whichever way they look.
-            WalkMath.Heading(seat != null ? carYaw : yaw, s.right, s.forward, out state.moveX, out state.moveZ);
+            state.byWeight = ride != null;
+            WalkMath.Heading(ride != null ? 0f : seat != null ? carYaw : yaw, s.right, s.forward, out state.moveX, out state.moveZ);
             send(state);
         }
 
@@ -145,6 +148,31 @@ namespace Downhill.OnFoot
             if (ahead.sqrMagnitude > 0.1f) carYaw = Quaternion.LookRotation(ahead).eulerAngles.y; // not while it stands on its nose
             return same ? Mathf.DeltaAngle(last, carYaw) : 0f;
         }
+
+        /// <summary>
+        /// How far to turn the view with a sled, in either view and even while they look round or back, as left and right are the
+        /// sled's. Eased, so that a trolley's shimmy doesn't shake it as much.
+        /// </summary>
+        float TurnOfRide(Ridable ride)
+        {
+            const float settles = 0.5f; // seconds
+            const float mostFromBehind = 140f; // degrees a second. More than any but a spinning tray turns, which would whirl the view round
+            bool same = ride != null && ride == wasRiding;
+            wasRiding = ride;
+            if (ride == null) return 0f;
+            Vector3 ahead = Vector3.ProjectOnPlane(ride.transform.forward, Vector3.up);
+            if (!same)
+            {
+                // It is about to be turned to face the way they did, a moment later still on a client. The view stays out of that.
+                rideYaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(walker.Facing, Vector3.up)).eulerAngles.y;
+                gotOnAt = Time.time;
+                lastLook = -10f; // from behind it, the view comes round at once
+            }
+            if (Time.time - gotOnAt < settles || ahead.sqrMagnitude < 0.1f) return 0f; // nor while it stands on its nose
+            return WalkMath.TurnWith(ref rideYaw, Quaternion.LookRotation(ahead).eulerAngles.y, inside ? 100000f : mostFromBehind, Time.deltaTime);
+        }
+        Ridable wasRiding;
+        float rideYaw, gotOnAt;
 
         /// <summary>Hold the button and let go to throw, or tap it to drop. The host decides. This is for showing it, and for telling the host.</summary>
         void Throwing()
@@ -285,7 +313,7 @@ namespace Downhill.OnFoot
             if (prompt == null) return;
             if (!isHint) prompt = $"{DriverControls.UseHelp()}: {prompt}";
             if (walker.Hands.CanThrow) prompt += Also(DriverControls.ThrowHelp(), "drop, or hold to throw") + Also(DriverControls.EmoteHelp(), "turn it");
-            MenuStyle.Prompt(prompt, PromptAt);
+            MenuStyle.Prompt(prompt, PromptAt, clearOfDashboard: DriverHud.Taken.height > 0f);
         }
     }
 }

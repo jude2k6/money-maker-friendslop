@@ -20,8 +20,8 @@ namespace Downhill.Cars
     /// </para>
     /// Every machine fits the build, but on network clients only the looks matter.
     /// <para>
-    /// A loaner is a build with another body, which CarBody swaps in. Its wheels and hitches go where BodyShape says,
-    /// and it is never stretched.
+    /// A loaner is a build with another body, which CarBody swaps in, and is never stretched. The wheels, hitches and
+    /// colliders of every body go where its BodyShape says, whatever the prefab has.
     /// </para>
     /// </summary>
     [RequireComponent(typeof(CarController), typeof(RocketMisfire), typeof(RocketEffects))]
@@ -42,9 +42,6 @@ namespace Downhill.Cars
         public ModModel[] modModels = new ModModel[0];
         [Tooltip("Hidden while big tires are fitted.")]
         public GameObject[] stockWheels = new GameObject[0];
-
-        [Tooltip("Where the cabin ends on the player's own body, behind the doors. Another wheelbase mostly changes what is behind this.")]
-        public float behindDoors = -0.35f;
 
         /// <summary>False until Awake has read the stock numbers, and always false on a prefab.</summary>
         public bool IsReady { get; private set; }
@@ -69,7 +66,6 @@ namespace Downhill.Cars
 
         CarTuning stockTuning;
         CarBuildStats stockRest; // what CarTuning doesn't cover
-        readonly float[] stockWheelZ = new float[4];
         int weightCount;
         readonly ModelJoint[] springs = new ModelJoint[4];
 
@@ -98,10 +94,16 @@ namespace Downhill.Cars
             body = GetComponent<CarBody>();
 
             stockTuning = CarTuning.Read(car);
-            for (int i = 0; i < stockWheelZ.Length; i++) stockWheelZ[i] = car.wheels[i].localPosition.z;
+            if (body != null && body.FitColliders() && TryGetComponent(out Rigidbody mass))
+            {
+                // Unity worked out how hard it is to turn from the boxes on the prefab. For a loaner it does so again by itself.
+                Physics.SyncTransforms();
+                mass.ResetInertiaTensor();
+            }
+            var own = CarBody.ShapeOf(this, null);
             stockRest = new CarBuildStats
             {
-                wheelbase = stockWheelZ[0] - stockWheelZ[2],
+                wheelbase = own.frontAxle - own.rearAxle,
                 wheelRadius = car.wheelRadius,
                 looseSurfaceGrip = car.looseSurfaceGrip,
                 rolloverResistance = car.rolloverResistance,
@@ -111,9 +113,7 @@ namespace Downhill.Cars
                 stockRest.damageMultiplier = damage.damageMultiplier;
                 stockRest.axleResistance = damage.axleResistance;
             }
-            foreach (var joint in GetComponentsInChildren<ModelJoint>(true))
-                for (int i = 0; i < springs.Length; i++)
-                    if (joint.name == "Spring_" + car.wheels[i].name) springs[i] = joint;
+            for (int i = 0; i < springs.Length; i++) springs[i] = CarParts.ModsOf(this).Spring(i);
 
             // The wheels follow the axles, the driver follows the seat, and loaners only come in one size.
             var leaveOut = new HashSet<Transform> { car.frontHitch, car.rearHitch };
@@ -144,13 +144,12 @@ namespace Downhill.Cars
             car.looseSurfaceGrip = Stats.looseSurfaceGrip;
             car.rolloverResistance = Stats.rolloverResistance;
             bool swapped = body != null && body.Show(build.Loaner);
-            var shape = BodyShape.Of(build);
-            Body = build.Loaner != null ? default : new StretchMap(stockWheelZ[0], stockWheelZ[2], Stats.wheelbase / stock.wheelbase, behindDoors);
-            for (int i = 0; i < stockWheelZ.Length; i++)
-                car.wheels[i].localPosition.z = build.Loaner == null ? Body.Map(stockWheelZ[i]) : i < 2 ? shape.axle : -shape.axle;
+            var shape = CarBody.ShapeOf(this, build.Loaner);
+            Body = MapOf(build, shape, Stats.wheelbase / stock.wheelbase);
+            for (int i = 0; i < car.wheels.Length; i++) car.wheels[i].localPosition = WheelMount(shape, Body, i);
             stretch.Apply(Body);
-            if (car.frontHitch != null) car.frontHitch.localPosition = new Vector3(0f, BodyShape.HitchHeight, Body.Map(shape.frontHitch));
-            if (car.rearHitch != null) car.rearHitch.localPosition = new Vector3(0f, BodyShape.HitchHeight, Body.Map(shape.rearHitch));
+            if (car.frontHitch != null) car.frontHitch.localPosition = new Vector3(0f, shape.hitchHeight, Body.Map(shape.frontHitch));
+            if (car.rearHitch != null) car.rearHitch.localPosition = new Vector3(0f, shape.hitchHeight, Body.Map(shape.rearHitch));
             if (swapped) OnSwapped();
 
             if (damage != null)
@@ -163,6 +162,14 @@ namespace Downhill.Cars
             ShowMods();
             Refitted?.Invoke();
         }
+
+        /// <summary>How a body bends to its wheelbase. Loaners only come in one size.</summary>
+        public static StretchMap MapOf(CarBuild build, BodyShape shape, float stretch) =>
+            build.Loaner != null ? default : new StretchMap(shape.frontAxle, shape.rearAxle, stretch, shape.cabinEnd);
+
+        /// <summary>Where a wheel's spring is fixed: front left, front right, rear left, rear right.</summary>
+        public static Vector3 WheelMount(BodyShape shape, StretchMap map, int wheel) =>
+            new Vector3(wheel % 2 == 0 ? -shape.wheelSide : shape.wheelSide, shape.wheelHeight, map.Map(wheel < 2 ? shape.frontAxle : shape.rearAxle));
 
         /// <summary>The car has become another one, where it stands.</summary>
         void OnSwapped()

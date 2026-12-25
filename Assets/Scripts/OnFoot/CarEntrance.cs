@@ -51,13 +51,9 @@ namespace Downhill.OnFoot
 
         void FindDoors()
         {
-            leftDoor.joint = rightDoor.joint = null;
-            foreach (var joint in CarBody.Parts<ModelJoint>(this))
-            {
-                if (joint.axes.Length == 0) continue;
-                if (joint.name == "Door_L") leftDoor.joint = joint;
-                else if (joint.name == "Door_R") rightDoor.joint = joint;
-            }
+            ModelJoint Hinge(ModelJoint door) => door != null && door.axes.Length > 0 ? door : null;
+            var parts = CarParts.Of(this);
+            (leftDoor.joint, rightDoor.joint) = (Hinge(parts.leftDoor), Hinge(parts.rightDoor));
         }
 
         /// <summary>The car has been here long enough for what happens to it to be news.</summary>

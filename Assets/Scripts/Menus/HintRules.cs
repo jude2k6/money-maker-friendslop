@@ -8,14 +8,14 @@ namespace Downhill.Menus
     /// Something a new player is told the first time it matters. They are saved by name. To add one: a value here, its place in HintRules.ByUrgency, its words in HintRules.Words, and in
     /// Hints.Look when it matters and when the player has done it.
     /// </summary>
-    public enum Hint { Drive, Tow, PickUp, Load, Flip, Unstuck, Storm, Camp, Throw, Ping, Right, Hand }
+    public enum Hint { Drive, Tow, PickUp, Load, Flip, Unstuck, Storm, Camp, Throw, Ping, Right, Hand, Ride }
 
     /// <summary>What the hints say. Plain C#, so it is tested. Which shows when is HintBoard's.</summary>
     public static class HintRules
     {
         /// <summary>Most urgent first.</summary>
         public static readonly Hint[] ByUrgency =
-            { Hint.Flip, Hint.Unstuck, Hint.Storm, Hint.Load, Hint.PickUp, Hint.Right, Hint.Hand, Hint.Tow, Hint.Throw, Hint.Camp, Hint.Drive, Hint.Ping };
+            { Hint.Flip, Hint.Unstuck, Hint.Storm, Hint.Ride, Hint.Load, Hint.PickUp, Hint.Right, Hint.Hand, Hint.Tow, Hint.Throw, Hint.Camp, Hint.Drive, Hint.Ping };
 
         /// <summary>These can't wait for the pause between hints, and push a lesser one aside.</summary>
         public static bool Urgent(Hint hint) => hint == Hint.Flip || hint == Hint.Unstuck || hint == Hint.Storm;
@@ -75,6 +75,12 @@ namespace Downhill.Menus
                     break;
                 case Hint.Hand:
                     words = $"Your teammate could use a hand. Hold {Key("Use", "giving a hand")} to help them up, on to their feet or over a steep edge.";
+                    break;
+                case Hint.Ride:
+                    // On foot and on these the left stick is read directly, and wins over the triggers.
+                    words = pad
+                        ? "Lean left and right with the left stick to steer. Hold it back to brake."
+                        : $"Lean left and right with {Key("Steer", "steering")} to steer. Hold {Key("Brake", "braking")} to lean back and brake.";
                     break;
                 default: return "";
             }

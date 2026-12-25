@@ -60,14 +60,10 @@ namespace Downhill.Radio
 
         void FindParts()
         {
-            lamp = null;
-            handMic = null;
+            var parts = CarParts.Of(this);
+            lamp = parts.radioLamp;
+            handMic = parts.radioMic != null ? parts.radioMic.GetComponent<ModelJoint>() : null;
             lift = 0f;
-            foreach (var t in CarBody.Parts<Transform>(this))
-            {
-                if (t.name == "CBLamp") lamp = t.GetComponent<Renderer>();
-                if (t.name == "CBMic") handMic = t.GetComponent<ModelJoint>();
-            }
         }
 
         /// <summary>Call every frame on the car this machine drives.</summary>

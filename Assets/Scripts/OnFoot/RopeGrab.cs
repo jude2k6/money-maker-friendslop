@@ -97,6 +97,18 @@ namespace Downhill.OnFoot
         /// <summary>Where the rope ends, in their hands.</summary>
         public Vector3 HeldAt => walker.Riding ? transform.position + transform.up * 0.9f + transform.forward * 0.5f : transform.position + Vector3.up + transform.forward * 0.35f;
 
+        /// <summary>The way it pulls them, where they are simulated: 1 long once it is stretched out, and nothing while it hangs loose.</summary>
+        public Vector3 Pull
+        {
+            get
+            {
+                if (joint == null || Car == null) return Vector3.zero;
+                const float loose = 0.7f; // share of its length
+                Vector3 to = Car.rearHitch.position - HeldAt;
+                return to.normalized * Mathf.InverseLerp(loose * limit, limit, to.magnitude);
+            }
+        }
+
         void FixedUpdate()
         {
             if (!walker.Simulate || joint == null && Car == null) return;

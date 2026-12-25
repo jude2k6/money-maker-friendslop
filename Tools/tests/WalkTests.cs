@@ -1,5 +1,6 @@
 // Tests for walking about (Assets/Scripts/OnFoot/WalkMath.cs) and rattling parts (Animation/Swing.cs).
 using System;
+using System.Linq;
 using Downhill.Animation;
 using Downhill.OnFoot;
 
@@ -27,6 +28,13 @@ static class WalkTests
         return yaw;
     }
 
+    static float Ahead(float gap)
+    {
+        float yaw = -gap;
+        for (float t = 0; t < 5; t += 1 / 60f) yaw = WalkMath.Recentre(yaw, 0, 100f, 1 / 60f, fromAhead: true);
+        return yaw - 360f * (float)Math.Round(yaw / 360f);
+    }
+
     public static int Run()
     {
         Console.WriteLine("On foot");
@@ -43,6 +51,17 @@ static class WalkTests
         Check(Math.Abs(Settle(350, 20, 8) - 380) < 1, "the short way round");
         Check(Math.Abs(Settle(0, 180, 1)) < .01f, "but not for someone walking straight at it");
         Check(Math.Abs(WalkMath.Recentre(0, 10, 100, 5) - 10) < 1e-3, "and never overshoots on a slow frame");
+        Check(new[] { 180f, 179.9f, -170f, 150f, 20f }.All(from => Math.Abs(Ahead(from)) < 1), "on a ride it comes round from straight ahead too");
+        // A ride that turns twice round one way, and then a little back over north.
+        float followed = 350, turned = 0, heading = 350;
+        for (int i = 0; i < 600; i++)
+        {
+            heading += i < 480 ? 1.5f : i < 500 ? -1f : 0f;
+            turned += WalkMath.TurnWith(ref followed, (heading % 360f + 360f) % 360f, 140f, 1 / 60f);
+        }
+        Check(Math.Abs(turned - 700) < 0.5f, "and the view turns just as far as the ride does");
+        followed = 0;
+        Check(Math.Abs(WalkMath.TurnWith(ref followed, 90, 140f, 0.02f)) < 2.81f && WalkMath.TurnWith(ref followed, 350, 140f, 0.02f) < 0f, "no faster than it is let, and the short way");
 
         Check(!WalkMath.ShouldGetUp(.5f, 0) && WalkMath.ShouldGetUp(2, .1f) && !WalkMath.ShouldGetUp(3, 4) && WalkMath.ShouldGetUp(6, 9),
             "gets up once still, or after 5 seconds whatever happens");

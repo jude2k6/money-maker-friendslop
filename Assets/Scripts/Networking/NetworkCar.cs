@@ -101,7 +101,10 @@ namespace Downhill.Networking
         // Steering, so clients can turn the wheels they see. 8 bits is plenty for a visual.
         readonly NetworkVariable<sbyte> steer = new NetworkVariable<sbyte>();
 
-        readonly NetworkVariable<byte> lamps = new NetworkVariable<byte>(); // Cars.Lamps: headlights, brake and reversing
+        // What the driver's foot does, as steer: the engine goes by it, which everyone hears and everyone aboard can read.
+        readonly NetworkVariable<sbyte> pedal = new NetworkVariable<sbyte>();
+
+        readonly NetworkVariable<byte> lamps = new NetworkVariable<byte>(); // Cars.Lamps: headlights, brake, reversing and the handbrake
         readonly NetworkVariable<byte> playerColor = new NetworkVariable<byte>(); // which of playerColors
         readonly NetworkVariable<ulong> paintJob = new NetworkVariable<ulong>(); // PaintJob.packed
         readonly NetworkVariable<ulong> playerLook = new NetworkVariable<ulong>(); // PlayerLook.packed
@@ -122,6 +125,7 @@ namespace Downhill.Networking
         RocketMisfire rocket;
         Winch winch;
         CarHorn horn;
+        CarReadings readings;
 
         const ulong Nobody = ulong.MaxValue;
         /// <summary>Every player's own car on this machine, by client.</summary>
@@ -156,6 +160,7 @@ namespace Downhill.Networking
             rocket = GetComponent<RocketMisfire>();
             winch = GetComponent<Winch>();
             horn = GetComponent<CarHorn>();
+            readings = CarReadings.Of(car);
         }
 
         bool IsPlayers => NetworkObject.IsPlayerObject;
@@ -164,6 +169,7 @@ namespace Downhill.Networking
         {
             if (IsPlayers) ofPlayer[OwnerClientId] = this;
             if (IsServer) PlaceBody();
+            if (IsServer && IsPlayers) car.Held = true;
             // Fill in state before the spawn goes out, so joiners see damage that already exists
             // (for example the wreck's missing wheel) as already there, not happening now.
             if (IsServer) damage.Value = DamageSync.From(car.damage);
@@ -398,6 +404,7 @@ namespace Downhill.Networking
             }
             if (IsServer && !IsOwner && watch.WentQuiet(Time.unscaledTime)) LetGo();
             if (!IsServer) car.CurrentSteer = steer.Value / 127f;
+            if (!IsServer) readings.ShowRemote(pedal.Value / 127f);
             if (!IsServer && winch != null) winch.ShowRemote(winchOut.Value, winchHook.Value);
             // The towed car may not have spawned here yet when the rope state arrived.
             if (!IsServer && towing.Value && rope != null && !rope.IsAttached) ApplyTowVisual();
@@ -421,6 +428,7 @@ namespace Downhill.Networking
                 winchHook.Value = winch.Hook;
             }
             steer.Value = (sbyte)Mathf.RoundToInt(Mathf.Clamp(car.CurrentSteer, -1f, 1f) * 127f);
+            pedal.Value = (sbyte)Mathf.RoundToInt(Mathf.Clamp(car.Input.throttle, -1f, 1f) * 127f);
             bool tied = rope != null && rope.IsAttached && rope.Towed != null && rope.Towed.TryGetComponent(out NetworkObject towed) && towed.IsSpawned;
             towing.Value = tied;
             if (tied)

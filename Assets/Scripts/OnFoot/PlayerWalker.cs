@@ -142,6 +142,8 @@ namespace Downhill.OnFoot
             if (!Simulate) return;
             offGround = Grounded || Limp || Riding ? 0f : offGround + Time.fixedDeltaTime;
             Emotes.Tick(Time.fixedDeltaTime, EmoteBlocks());
+            // For a moment after they get on or off, a client may still push the other way.
+            if (input.byWeight != (Riding && Mount != null && Mount.ByWeight)) input.moveX = input.moveZ = 0f;
             bool jump = input.jumpPressed, use = input.usePressed;
             input.jumpPressed = input.usePressed = false;
             if (Hand.HelpedBy != null && (jump || PullsAway(Hand.HelpedBy.transform.position))) Hand.Refuse();
@@ -604,6 +606,12 @@ namespace Downhill.OnFoot
             // Before they can be knocked over, because dropped cargo is safe for a moment.
             if (Hands.Held != null && Hands.IsHeldShape(collision.GetContact(0).thisCollider)) Hands.Held.Knock(change);
             if (IsPushedGently(collision)) return;
+            if (collision.rigidbody != null && collision.rigidbody.TryGetComponent(out Sled trolley))
+            {
+                Vector3 towards = collision.GetContact(0).normal;
+                if (trolley.Bowls(this, towards, Mathf.Abs(Vector3.Dot(collision.relativeVelocity, towards)), out Vector3 thrown, out bool spared)) KnockDown(thrown);
+                if (spared || Limp) return;
+            }
             // Landing on a moving roof is a landing, not being run over.
             bool fromTheSide = Mathf.Abs(collision.GetContact(0).normal.y) < 0.6f;
             float hitBy = fromTheSide && collision.rigidbody != null ? collision.rigidbody.linearVelocity.magnitude : 0f;

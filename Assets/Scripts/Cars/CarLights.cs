@@ -50,18 +50,21 @@ namespace Downhill.Cars
             {
                 if (value == Lit) return;
                 on = (value & Lamps.Headlights) != 0;
-                driven = value & (Lamps.Brake | Lamps.Reverse);
+                driven = value & (Lamps.Brake | Lamps.Reverse | Lamps.Held | Lamps.Handbrake);
                 Apply();
             }
         }
 
         public bool Braking => (driven & Lamps.Brake) != 0;
+        /// <summary>The driver's car stays where it stopped, until the gas. No lamp: the dashboard says so.</summary>
+        public bool Held => (driven & Lamps.Held) != 0;
         public bool Reversing => (driven & Lamps.Reverse) != 0;
 
         void FixedUpdate()
         {
             if (!car.Simulate) return;
-            Lit = LampRules.Of(car.Input.throttle, car.Input.handbrake, car.ForwardSpeed) | (on ? Lamps.Headlights : Lamps.None);
+            Lit = LampRules.Of(car.Input.throttle, car.Input.handbrake, car.ForwardSpeed, car.Braking)
+                | (car.Held && !car.Driverless ? Lamps.Held : Lamps.None) | (car.Input.handbrake || car.parked ? Lamps.Handbrake : Lamps.None) | (on ? Lamps.Headlights : Lamps.None);
         }
 
         void Awake()
@@ -78,7 +81,7 @@ namespace Downhill.Cars
                 beam.color = new Color(1f, 0.93f, 0.75f);
                 beams[i] = beam;
             }
-            if (TryGetComponent(out CarBody body)) body.Changed += Place;
+            if (TryGetComponent(out CarBody body)) body.Changed += () => { Place(); Apply(); };
             AddReversingLamps(body);
             Place();
             Apply();
@@ -86,13 +89,14 @@ namespace Downhill.Cars
 
         void Place()
         {
+            var parts = CarParts.Of(this);
             for (int i = 0; i < 2; i++)
             {
                 var beam = beams[i].transform;
                 beam.SetParent(transform, false);
                 beam.localPosition = new Vector3(i == 0 ? -0.65f : 0.65f, 0.7f, 2.05f);
-                foreach (var t in CarBody.Parts<Transform>(this))
-                    if (t.name == (i == 0 ? "LightPoint_L" : "LightPoint_R")) beam.SetParent(t, false); // moves with the nose
+                var at = i == 0 ? parts.leftBeam : parts.rightBeam;
+                if (at != null) beam.SetParent(at, false); // moves with the nose
                 if (beam.parent != transform) beam.localPosition = Vector3.zero;
                 beam.localRotation = Quaternion.Euler(dip, 0f, 0f);
             }
@@ -106,38 +110,30 @@ namespace Downhill.Cars
         void AddReversingLamps(CarBody body)
         {
             if (body == null) return;
-            Material lens = null;
-            foreach (var r in GetComponentsInChildren<Renderer>(true))
-                foreach (var m in r.sharedMaterials)
-                    if (lens == null && m != null && m.name.StartsWith(Glow.Headlight)) lens = m;
+            var lens = CarParts.LensOf(this);
             if (lens == null) return;
 
-            // Behind each body's rear panel, between its tail lights. From Tools/blender/vehicles.py.
-            Add(body.own, 0.55f, 0.8f, -1.96f);
-            for (int i = 0; i < body.loaners.Length; i++)
-            {
-                var at = (Rules.Garage.LoanerBody)i == Rules.Garage.LoanerBody.MilkFloat ? new Vector3(0.6f, 0.77f, -1.96f)
-                    : (Rules.Garage.LoanerBody)i == Rules.Garage.LoanerBody.GolfCart ? new Vector3(0.26f, 0.7f, -1.34f)
-                    : new Vector3(0.6f, 0.72f, -2.555f);
-                Add(new[] { body.loaners[i] }, at.x, at.y, at.z);
-            }
+            Add(null, body.own);
+            for (int i = 0; i < body.loaners.Length; i++) Add((Rules.Garage.LoanerBody)i, new[] { body.loaners[i] });
 
-            void Add(GameObject[] parts, float x, float y, float z)
+            void Add(Rules.Garage.LoanerBody? which, GameObject[] parts)
             {
+                var its = CarParts.Of(this, which);
+                var shape = body.ShapeWith(which);
                 // The model, which is what has the lamps: the colliders beside it are hidden.
                 Transform model = null;
                 foreach (var part in parts)
                     if (part != null)
                         foreach (var r in part.GetComponentsInChildren<MeshRenderer>(true))
                             foreach (var m in r.sharedMaterials)
-                                if (model == null && m != null && m.name.StartsWith(Glow.Headlight)) model = part.transform;
+                                if (model == null && its.IsHeadlight(m)) model = part.transform;
                 if (model == null) return;
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var lamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     DestroyImmediate(lamp.GetComponent<Collider>()); // now, or the car would feel it, and CarFitter would take it for one of the body's boxes
                     lamp.name = ReverseLamp;
-                    lamp.transform.SetPositionAndRotation(transform.TransformPoint(side * x, y, z), transform.rotation);
+                    lamp.transform.SetPositionAndRotation(transform.TransformPoint(side * shape.lampX, shape.lampY, shape.lampZ), transform.rotation);
                     lamp.transform.localScale = new Vector3(0.11f, 0.07f, 0.04f);
                     lamp.transform.SetParent(model, true);
                     var renderer = lamp.GetComponent<MeshRenderer>();
@@ -157,12 +153,13 @@ namespace Downhill.Cars
         {
             if (beams[0] == null) return; // Awake applies it
             foreach (var beam in beams) beam.enabled = on;
-            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            var parts = CarParts.Of(this);
+            foreach (var r in CarBody.Parts<Renderer>(this))
             {
                 // The radio's own lamp and the reversing lamps use the same material.
-                if (r.name == "CBLamp" || r.name == ReverseLamp) continue;
-                Glow.Set(r, on ? HeadGlow : Color.black, Glow.Headlight);
-                Glow.Set(r, Braking ? BrakeGlow : on ? TailGlow : Color.black, Glow.Taillight);
+                if (r == parts.radioLamp || r.name == ReverseLamp) continue;
+                Glow.Set(r, on ? HeadGlow : Color.black, parts.IsHeadlight);
+                Glow.Set(r, Braking ? BrakeGlow : on ? TailGlow : Color.black, parts.IsTaillight);
             }
             foreach (var r in reversing) Glow.Set(r, Reversing ? ReverseGlow : Color.black);
         }

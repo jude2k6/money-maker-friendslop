@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb8d391df6da40c187cb894b5c277a15, type: 3}
+  m_Name: GolfCart
+  m_EditorClassIdentifier: Assembly-CSharp::Downhill.Cars.CarBodyData
+  model: {fileID: 919132149155446097, guid: 7842065a2a40c413988dee0f37e3128f, type: 3}
+  shape:
+    frontAxle: 0.9
+    rearAxle: -0.9
+    wheelSide: 0.95
+    wheelHeight: 0.5
+    boxes:
+    - name: Body
+      y: 0.6
+      z: 0
+      width: 1.3
+      height: 0.6
+      length: 2.8
+    - name: Cabin
+      y: 1.5
+      z: -0.2
+      width: 1.3
+      height: 1.24
+      length: 1.4
+    frontHitch: 1.5
+    rearHitch: -1.5
+    hitchHeight: 0.55
+    seat: -0.3
+    passengerSeat: 1
+    eyeLift: -0.1
+    grip: 0.15
+    panels: 0
+    lampX: 0.26
+    lampY: 0.7
+    lampZ: -1.34
+    backLine: -0.9
+    bootHeight: 0
+    bootFront: 0
+    roofHeight: 2.16
+    roofMiddle: -0.22
+    roofBack: 0
+    cabinEnd: 0

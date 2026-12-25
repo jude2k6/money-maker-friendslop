@@ -11,6 +11,8 @@ namespace Downhill.OnFoot
     {
         /// <summary>World direction to go, at most 1 long. Less than 1 is slower.</summary>
         public float moveX, moveZ;
+        /// <summary>That direction is to the right of what they ride and ahead of it instead, for shifting weight. See Ridable.ByWeight.</summary>
+        public bool byWeight;
         /// <summary>Held.</summary>
         public bool sprint;
         /// <summary>Which way to face even when standing still, from WalkMath.PackFacing. 0 is whichever way they go.</summary>
@@ -67,12 +69,29 @@ namespace Downhill.OnFoot
         /// Swings the camera round behind a walker. Quickest when they walk across the screen, and not at all when
         /// they walk straight at it, so holding "back" doesn't spin the view.
         /// </summary>
-        public static float Recentre(float yaw, float heading, float degreesPerSecond, float dt)
+        /// <param name="fromAhead">Comes round from straight ahead of them too, for a ride: seen from there, its left is on the right.</param>
+        public static float Recentre(float yaw, float heading, float degreesPerSecond, float dt, bool fromAhead = false)
         {
             float gap = heading - yaw;
             gap -= 360f * (float)Math.Floor((gap + 180f) / 360f);
-            float turn = (float)Math.Sin(gap / Deg) * degreesPerSecond * dt;
+            float share = (float)Math.Sin(gap / Deg);
+            if (fromAhead && Math.Abs(gap) > 150f) share = gap < 0f ? -0.5f : 0.5f; // as at 150 degrees
+            float turn = share * degreesPerSecond * dt;
             return yaw + (Math.Abs(turn) > Math.Abs(gap) ? gap : turn);
+        }
+
+        /// <summary>One step of a view turning along with something, eased. At most this many degrees a second.</summary>
+        /// <param name="followed">How far round it has been followed, which goes the short way towards <paramref name="heading"/>.</param>
+        /// <returns>How far to turn the view, degrees.</returns>
+        public static float TurnWith(ref float followed, float heading, float most, float dt)
+        {
+            const float follows = 6f; // shares a second of what it is behind by
+            float gap = heading - followed;
+            gap -= 360f * (float)Math.Floor((gap + 180f) / 360f);
+            float turn = gap * (1f - (float)Math.Exp(-follows * dt));
+            turn = Math.Max(-most * dt, Math.Min(most * dt, turn));
+            followed += turn;
+            return turn;
         }
 
         /// <summary>Whether someone knocked over gets up: once they have stopped tumbling, or have been down for long enough.</summary>

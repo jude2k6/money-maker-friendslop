@@ -383,6 +383,7 @@ namespace Downhill.Networking
             car.Body.position = position;
             car.Body.rotation = rotation;
             car.parked = car.Driverless;
+            car.Held = !car.Driverless;
             Place(car, position, rotation);
         }
 

@@ -109,7 +109,7 @@ A totalled driver keeps playing on foot until the next checkpoint, where a loane
 - **Climb.** Jump at a ledge up to about chest height to pull yourself up. Ravine walls can't be climbed.
 - **Give a hand.** Pull a teammate up a ledge or bank of up to 2 m, or help one who is lying down up sooner. Walking away or jumping lets go.
 - **Weight matters.** The heavier the item, the slower they walk and turn, the lower they jump and the sooner they stumble or fall.
-- **Improvised sleds.** Ride whatever is lying around: a shopping cart, a sled, a tea tray, a car door.
+- **Improvised sleds.** Ride whatever is lying around: a shopping cart, a sled, a tea tray, a car door. Steer by shifting your weight: to a side to turn, forward to tuck in or paddle, back to put your feet down. A sled is precise, a tray drifts and can spin, a door is slow to answer, and a cart tips over unless you lean into the turn and know when to stop.
 - **Dragged behind a car.** Grab a teammate's tow rope and get pulled down on your feet or on a door.
 - **Getting in and out.** Shown as a half-second move, on and off the roof too. Control still passes at once.
 - **Passengers.** Ride beside a teammate or on their roof. A passenger's weight counts, so leaning helps or hurts, and they can grab the wheel for a moment. Hard hits throw people off the roof.

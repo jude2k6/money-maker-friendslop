@@ -46,7 +46,9 @@ namespace Downhill.Menus
         {
             stunts.RemoveAll(n => Time.unscaledTime > n.until);
             if (stunts.Count == 0) return;
-            GUILayout.BeginArea(new Rect((width - MenuStyle.HudWidth) / 2f, height * 0.62f, MenuStyle.HudWidth, 200f));
+            float across = MenuStyle.HudWidth, left = (width - across) / 2f;
+            if (DriverHud.Taken.height > 0f) left = DashLayout.Beside(width, ref across, 420f);
+            GUILayout.BeginArea(new Rect(left, height * 0.62f, across, 200f));
             var before = GUI.contentColor;
             GUI.contentColor = MenuStyle.Focus;
             GUILayout.Label(string.Join("\n", stunts.Select(n => n.text)), MenuStyle.Hud);

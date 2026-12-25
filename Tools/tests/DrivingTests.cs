@@ -28,6 +28,7 @@ static class DrivingTests
         failures = 0;
         Flipping();
         Handbrake();
+        Stopping();
         Keys();
         Camera();
         Jumps();
@@ -102,6 +103,50 @@ static class DrivingTests
         Check(Held(15f, 1200f, rope: 9000f).speed > 1f, "a car pulling as hard as it can does");
         Check(Stands(Held(15f, 1200f, pull: t => t < 5f ? 3500f * (float)Math.Abs(Math.Sin(t * 9f)) : 0f)), "jerks on the rope don't set it rocking");
         Check(HandbrakeMath.Hold(float.NaN, 1f, 0f, 1f) == 0f && HandbrakeMath.Creep(0f, float.NaN, 1f, Dt) == 0f, "broken numbers do nothing");
+    }
+
+    static void Stopping()
+    {
+        Console.WriteLine("Stopping and staying there");
+        var s = new StopHold();
+        void Do(float throttle, float speed, bool handbrake = false, bool free = false) => s.Tick(throttle, handbrake, speed, Math.Abs(speed), free);
+        Do(-1f, 10f);
+        bool early = s.On;
+        Do(-1f, 0.5f);
+        Check(!early && s.On && s.Braking, "braking to a stop holds the car");
+        for (int i = 0; i < 100; i++) Do(-1f, 0f);
+        Check(s.On && s.Braking, "and holding the pedal doesn't back up");
+        Do(0f, 0f);
+        Check(s.On && !s.Braking, "it stays with the pedal let go");
+        Do(-1f, 0f);
+        Check(!s.On && !s.Braking, "pressing it again reverses");
+        Do(-1f, -4f);
+        Check(!s.On && !s.Braking, "and goes on reversing");
+        Do(0f, 0f, handbrake: true);
+        Do(0f, 0f);
+        Check(s.On, "so does a stop on the handbrake");
+        Do(0.02f, 0f);
+        bool resting = s.On;
+        Do(0.5f, 0f);
+        Check(resting && !s.On, "until the gas, but a resting trigger isn't gas");
+        Do(1f, 0.2f, handbrake: true);
+        Check(!s.On, "gas and handbrake together don't hold it");
+        Do(0f, 0f);
+        Check(!s.On, "coasting to a stop doesn't either");
+        Do(0f, 12f, handbrake: true);
+        Do(0f, 12f);
+        Check(!s.On, "nor a handbrake turn");
+        Do(-1f, 5f, free: true);
+        Do(-1f, 0f, free: true);
+        Check(!s.On && s.Braking, "nor braking in the air or on a rope, though it doesn't reverse there");
+        s = new StopHold { On = true };
+        Do(0f, 0f);
+        Check(s.On, "a car just put down waits");
+        Do(-1f, 0.2f);
+        Do(-1f, 3f);
+        Check(s.Braking, "the pedal brakes once the car rolls forwards, whenever it was pressed");
+        Do(float.NaN, float.NaN);
+        Check(!s.On && !s.Braking, "broken numbers do nothing");
     }
 
     static void Keys()

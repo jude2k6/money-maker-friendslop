@@ -301,15 +301,16 @@ static class SoundTests
         e.Step(0.02f, own, flat);
         Check(!float.IsNaN(e.Pitch + e.Smooth + e.Strained + e.Clatter), "nonsense from the physics doesn't stick");
 
-        // What a client works out against what is really going on: 7.5 m/s^2 at a standstill.
-        float Guess(float throttle, float uphill, float speed)
-        {
-            float pace = speed / 30f, moving = throttle * 7.5f * (1f - pace) - 9.81f * uphill - 0.05f * speed;
-            return EngineSound.GuessPush(moving, uphill, speed, pace, 0.05f, 7.5f);
-        }
-        Check(Math.Abs(Guess(1f, 0f, 10f) - 1f) < 0.02f && Math.Abs(Guess(0.5f, 0.2f, 10f) - 0.5f) < 0.02f && Guess(0f, -0.3f, 15f) < 0.02f,
-            "other machines can tell the throttle from how a car moves, and coasting downhill from driving");
-        Check(EngineSound.GuessPush(-10f, 0f, 20f, 0.6f, 0.05f, 7.5f) == 0f && EngineSound.GuessPush(-6f, 0f, -3f, 0.1f, 0.05f, 7.5f) > 0.8f, "braking isn't pushing, but reversing is");
+        Check(EngineSound.Asked(0.6f, 10f, false) == 0.6f && EngineSound.Asked(-1f, 0f, false) == 1f && EngineSound.Asked(-0.5f, -4f, false) == 0.5f, "the gas makes it push, and so does reversing");
+        Check(EngineSound.Asked(-1f, 10f, false) == 0f && EngineSound.Asked(1f, -5f, false) == 0f && EngineSound.Asked(-1f, 0f, true) == 0f && EngineSound.Asked(float.NaN, 0f, false) == 0f, "braking doesn't, nor holding the car at a stop");
+        e = new EngineSound(1);
+        bool before = e.Turning;
+        e.Step(0.02f, own, idle);
+        bool runs = e.Turning;
+        e.Step(0.02f, own, default);
+        bool off = !e.Turning;
+        e.Step(0.02f, own, idle);
+        Check(!before && runs && off && !e.Turning, "it says when it is turning, which it isn't while it starts");
     }
 
     // ---------- Damage ----------

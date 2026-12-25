@@ -12,8 +12,10 @@ namespace Downhill.Cars
     /// <summary>
     /// What a car sounds like: its engine, tyres, suspension, everything that is broken or hanging off it, its rope, its
     /// cargo and its horn. Every machine works it out for every car, from how the car moves and what state it is in. The
-    /// horn and a snapping rope come from CarHorn. The sums are in EngineSound and CarNoise, and SoundStage plays it all.
+    /// horn and a snapping rope come from CarHorn. The engine is CarReadings', the sums are in
+    /// EngineSound and CarNoise, and SoundStage plays it all.
     /// </summary>
+    [DefaultExecutionOrder(6)] // after CarReadings, whose engine starts, stops and bangs for one frame only
     [RequireComponent(typeof(CarController))]
     public class CarSound : MonoBehaviour
     {
@@ -22,15 +24,14 @@ namespace Downhill.Cars
         CarController car;
         CarDamage damage;
         CarBoarding boarding;
-        CarHaptics haptics;
         CarBody body;
         CarAnimator animator;
         CarCargo cargo;
         CarHorn horn;
         TowRope rope;
 
+        CarReadings readings;
         EngineKind kind;
-        EngineSound engine;
         readonly JoltWatch jolts = new JoltWatch();
         SoundLoop smooth, strained, clatter, steam, roll, slide, grind, loose, load, creak, honk;
         SoundLoop[] all;
@@ -39,8 +40,7 @@ namespace Downhill.Cars
         bool wasWrecked, wasJammed;
         int snaps;
         float steamLeft, heldFor, settledAt;
-        Vector3 lastVelocity;
-        float push, acceleration, shake, sideways, tension;
+        float shake, sideways, tension;
         readonly float[] compression = new float[CarDamageState.WheelCount], still = new float[CarDamageState.WheelCount];
         float nextKnock, nextSlam, lastCrash, lastCrashTime = -1f;
         float nextLook;
@@ -53,13 +53,12 @@ namespace Downhill.Cars
             car = GetComponent<CarController>();
             damage = GetComponent<CarDamage>();
             boarding = GetComponent<CarBoarding>();
-            haptics = GetComponent<CarHaptics>();
             body = GetComponent<CarBody>();
             animator = GetComponent<CarAnimator>();
             cargo = GetComponent<CarCargo>();
             horn = GetComponent<CarHorn>();
             rope = GetComponent<TowRope>();
-            engine = new EngineSound((ulong)Random.Range(1, int.MaxValue));
+            readings = CarReadings.Of(car);
             OnBodyChanged();
         }
 
@@ -103,7 +102,6 @@ namespace Downhill.Cars
         void OnBodyChanged()
         {
             kind = EngineKind.Of(body != null ? body.Loaner : null);
-            engine.Reset();
             settledAt = Time.time + 0.5f; // it is about to be given that body's damage
         }
 
@@ -116,7 +114,6 @@ namespace Downhill.Cars
             snaps = horn != null ? horn.State.Snaps : 0;
             wasJammed = horn != null && horn.State.Jammed;
             settledAt = Time.time + 0.5f;
-            lastVelocity = car.Velocity;
             jolts.Reset();
             for (int i = 0; i < compression.Length; i++) compression[i] = car.wheels[i].compression;
         }
@@ -129,9 +126,9 @@ namespace Downhill.Cars
             HearDamage();
             Vector3 velocity = car.Velocity;
             float speed = velocity.magnitude, onGround = car.GroundedWheelCount / (float)CarDamageState.WheelCount;
-            float wear = CarNoise.EngineWear(car.damage);
+            float wear = readings.Wear;
             Suspension(dt, speed);
-            Engine(dt, velocity, wear);
+            Engine(dt, wear);
             Road(dt, velocity, speed, onGround);
             Rope(dt);
             Load();
@@ -238,34 +235,9 @@ namespace Downhill.Cars
             if (loaded && hardest > 0.3f) Shot(SoundId.ThumpWood + (int)stuff, hardest * 0.5f, 50f);
         }
 
-        void Engine(float dt, Vector3 velocity, float wear)
+        void Engine(float dt, float wear)
         {
-            float forward = car.ForwardSpeed, uphill = transform.forward.y;
-            float blend = 1f - Mathf.Exp(-6f * dt);
-            acceleration = Mathf.Lerp(acceleration, Mathf.Clamp(Vector3.Dot(velocity - lastVelocity, transform.forward) / dt, -40f, 40f), blend);
-            lastVelocity = velocity;
-
-            float mass = car.Body.mass, weight = mass / Mathf.Max(1f, car.emptyMass);
-            float pace = forward >= 0f ? forward / car.maxSpeed : -forward / car.maxReverseSpeed / kind.gears;
-            bool grounded = car.GroundedWheelCount > 0;
-            float asked;
-            if (car.Simulate || haptics != null && haptics.locallyDriven)
-            {
-                float throttle = car.Simulate ? car.Input.throttle : DriverControls.Read().throttle;
-                asked = throttle < 0f && forward > 1f || throttle > 0f && forward < -1f ? 0f : Mathf.Abs(throttle);
-                if (!grounded) pace = Mathf.Max(pace, asked); // nothing to hold it back
-            }
-            else asked = !grounded || Mathf.Abs(forward) < 0.5f ? 0f
-                : EngineSound.GuessPush(acceleration, uphill, forward, pace, car.rollingResistance, car.motorForce / mass);
-            push = Mathf.Lerp(push, asked * car.EnginePower, 1f - Mathf.Exp(-8f * dt));
-
-            engine.Step(dt, kind, new EngineWork
-            {
-                running = !car.Driverless && !wasWrecked,
-                pace = pace, push = push, wear = wear,
-                labour = EngineSound.Labour(forward >= 0f ? uphill : -uphill, weight, tension),
-                tone = car.motorForce / mass / 7.5f, // the stock car's
-            });
+            var engine = readings.Engine;
             smooth.Set(kind.smooth, engine.Smooth, engine.Pitch);
             strained.Set(kind.strained, engine.Strained, engine.Pitch);
             clatter.Set(SoundId.Clatter, engine.Clatter, 0.8f + 1.6f * engine.Revs);

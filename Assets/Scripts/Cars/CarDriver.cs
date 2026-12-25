@@ -46,18 +46,10 @@ namespace Downhill.Cars
 
         void FindSeat()
         {
-            Transform seat = wheel = mic = pedals = null;
+            var parts = CarParts.Of(this);
+            var seat = parts.driverSeat;
+            (wheel, mic, pedals) = (parts.steeringWheel, parts.radioMic, parts.pedals);
             gripRadius = CarBody.ShapeOf(this).grip;
-            foreach (var t in CarBody.Parts<Transform>(this))
-            {
-                switch (t.name)
-                {
-                    case "DriverSeat": seat = t; break;
-                    case "Pedals": pedals = t; break;
-                    case "SteeringWheel": wheel = t; break;
-                    case "CBMic": mic = t; break;
-                }
-            }
             canSit = driver != null && seat != null && pedals != null && wheel != null;
             if (canSit) driver.Seat = seat;
             Show();
