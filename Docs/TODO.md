@@ -285,7 +285,8 @@ If you see this, from reading the code, none of it seen yet:
 - [ ] Judge the instruments while driving: do the lights come on at the right time, do 25° and 40° suit the lean's warning, and is the rev counter worth its room? The numbers are in `DashRules`
 - [x] At 150% text size a prompt overlapped the connection box at the bottom left. It goes over it now
 - [x] Dashboard, prompts and hints at 1280x720, 1280x800, 1440x1080 and 1920x1080, at both text sizes: nothing overlaps or is cut off
-- [ ] At 150% on 1280x800, a five-line hint beside a full damage list is drawn over the player's own car
+- [x] At 150% on 1280x800 and 1440x1080, a hint beside a full damage list was drawn over the player's own car. It goes on the left now, and stays there while it is up (`HintRules.Place`; compiles, tested, not run yet)
+- [ ] Look at a long hint beside a full damage list at 150% on 1280x800, 1440x1080 and in a 960x540 window, where its letters are smaller: readable, and clear of the car, the route strip, the prompts and quick chat?
 - [x] The gauges in each loaner, a body swap with the lights on, and both doors gone, by script in a Linux build
 - [ ] Wheel dust, skid marks and engine smoke
 - [x] Names, colours that stay with the player, Rejoin, and why a connection ended (`PlayerNames`, `PlayerRoster`, `JoinRequest`, `ConnectionEnd`; compiles, tested, not run yet)
@@ -303,7 +304,8 @@ If you see this, from reading the code, none of it seen yet:
 - [ ] Climb rocks, crates, cars and a car's roof, with and without cargo, under a roof, beside a wall and in a ravine. Then be hit, get unstuck, get in a car or leave half-way up. Does everyone see a climb, not a jump? (P)
 - [x] Getting in and out of cars, and on and off the roof, shown as a half-second move with the door opening. Control still passes at once (`CarEntrance`, `BoardingMoves`; compiles, timing tested, not run yet, placeholder numbers)
 - [ ] Get in and out of each body from both sides, slide over from the passenger's seat, and use the roof, in both views, as host and as a client with lag. Then bail out, be wrecked, be put elsewhere and fit a roll cage half-way: nobody may be left hanging and no door left open. A late joiner should see no old moves (P)
-- [ ] Known: a client never sees the door open for a passenger who gets out on the left
+- [x] The door opens on the side a passenger gets out on, on clients too, and none for someone put behind the car or on its roof (`CarEntrance`, `BoardingMoves.DoorSide`; compiles, tested, not run yet)
+- [ ] Get out as a passenger on the left (block the right side), on the right, and with both sides blocked, parked and at 3 to 4 m/s in a turn, in the long car too, seen by the host, by that client and by another, also with `Tools/lag.sh on 60`: does the right door open, and soon enough? A late joiner should see none, and nor should anyone with the car on its side
 - [x] Giving a teammate a hand by holding Use: up a ledge or bank of up to 2 m, or on to their feet sooner (`HelpingHand`, `HelpMath`; compiles, tested, not run yet, placeholder numbers)
 - [ ] Pull someone up a ledge and a bank, empty-handed and carrying, as host and client with lag. Is there room often enough, do both poses, the prompt and the hint fit, and does walking away or jumping let go? It must not work on ravine or edge rock. Let go half-way: they drop up to 2 m (P)
 - [ ] Help up someone who lies on the ground: are they on their feet clearly sooner?

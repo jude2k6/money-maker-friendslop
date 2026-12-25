@@ -25,6 +25,8 @@ namespace Downhill.OnFoot
         CarAnimator panels;
         readonly Door leftDoor = new Door { flag = CarPanels.LeftDoor }, rightDoor = new Door { flag = CarPanels.RightDoor };
         readonly List<PlayerAnimator> moving = new List<PlayerAnimator>();
+        PlayerWalker leaving; // the passenger who has just got out, until it shows through which door
+        float leftAt;
         Vector3 lastPlace;
         float madeAt;
 
@@ -103,19 +105,34 @@ namespace Downhill.OnFoot
             if (!Calm(walker) || !TryGetComponent(out CarDriver seat) || seat.driver == null || seat.driver.Seat == null) return;
             // Only through a door. Where they have to be put behind the car or on top of it, they are just there.
             Vector3 at = transform.InverseTransformPoint(walker.transform.position), from = transform.InverseTransformPoint(seat.driver.Seat.position);
-            if (Mathf.Abs(at.x) < HalfWidth || Mathf.Abs(at.z - from.z) > BoardingMoves.NearDoor || Mathf.Abs(at.y) > 1.5f) return;
+            int side = BoardingMoves.DoorSide(at.x, at.y, at.z - from.z, HalfWidth, transform.up.y, out _);
+            if (side == 0) return;
             Go(walker.model);
             walker.model.StepOut(transform, BoardingWay.Door, seat.driver.Seat, seat.driver);
-            Open(at.x < 0f);
+            Open(left: side < 0);
         }
 
-        /// <summary>A passenger has got out, or someone has let go of the roof. Clients don't know yet where that takes them, and the model just follows.</summary>
+        /// <summary>A passenger has got out, or someone has let go of the roof. Clients don't know yet where that takes them, so the model just follows, and the door waits until it shows.</summary>
         internal void ShowRiderOut(PlayerWalker walker, CarSeat seat)
         {
             if (!Calm(walker)) return;
             Go(walker.model);
             walker.model.StepOut(transform, seat.OnRoof ? BoardingWay.Roof : BoardingWay.Door, seat.Saddle, walker.model);
-            if (!seat.OnRoof) Open(left: walker.Simulate && transform.InverseTransformPoint(walker.transform.position).x < 0f);
+            if (seat.OnRoof) return;
+            (leaving, leftAt) = (walker, Time.time);
+            OpenForLeaving();
+        }
+
+        /// <summary>Opens the door the passenger went out by, at once on the host. A client sees them move a moment after it hears that they got out.</summary>
+        void OpenForLeaving()
+        {
+            if (leaving == null) return;
+            if (leaving.Riding || leaving.Limp || Time.time - leftAt > BoardingMoves.News) { leaving = null; return; }
+            Vector3 at = transform.InverseTransformPoint(leaving.transform.position);
+            int side = BoardingMoves.DoorSide(at.x, at.y, at.z - boarding.Passenger.Saddle.localPosition.z, HalfWidth, transform.up.y, out bool elsewhere);
+            if (side == 0 && !elsewhere) return;
+            leaving = null;
+            if (side != 0 && Mathf.Abs(at.x) < TooFar) Open(left: side < 0); // or they have been put somewhere else
         }
 
         // A client can hear of the fall a moment after it sees them outside, and goes by the car's speed until then.
@@ -150,6 +167,7 @@ namespace Downhill.OnFoot
         {
             foreach (var model in moving) if (model != null) model.EndBoarding();
             moving.Clear();
+            leaving = null;
             Shut(leftDoor);
             Shut(rightDoor);
         }
@@ -166,8 +184,9 @@ namespace Downhill.OnFoot
             Vector3 place = transform.position;
             bool jumped = (place - lastPlace).magnitude > 3f + boarding.Car.Velocity.magnitude * Time.deltaTime * 2f;
             lastPlace = place;
-            if (moving.Count > 0 && (jumped || boarding.Wrecked)) Stop();
+            if ((moving.Count > 0 || leaving != null) && (jumped || boarding.Wrecked)) Stop();
             moving.RemoveAll(m => m == null || !m.IsBoarding);
+            OpenForLeaving();
             Swing(leftDoor);
             Swing(rightDoor);
         }

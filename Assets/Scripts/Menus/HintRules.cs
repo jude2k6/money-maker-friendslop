@@ -87,6 +87,37 @@ namespace Downhill.Menus
             return missing ? words + " You can set it in Controls." : words;
         }
 
+        const float Margin = 14f, Widest = 420f, Narrowest = 260f;
+        /// <summary>The size of its letters, and what it goes down to where there is no room for that.</summary>
+        public const int Letters = 19, SmallLetters = 16;
+
+        /// <summary>
+        /// Where the hint goes, in MenuStyle's units: at the top right, beside the run's lines at the top. On a narrow screen
+        /// under them, and under PingControls' note at 0.3. If a full dashboard reaches up to there, it goes on the left
+        /// instead, as in the middle it would cover the player's own car.
+        /// </summary>
+        /// <param name="linesWide">How wide the run's lines are, which are in the middle.</param>
+        /// <param name="stripWide">What the route strip takes of the left side.</param>
+        /// <param name="dashboard">Empty without one.</param>
+        /// <param name="tallAt">How high the words are in a box this wide, with letters of this size.</param>
+        /// <param name="left">It is on the left. Give it back for as long as the same hint is up: lines on the dashboard come and go, and it mustn't jump about while it is read.</param>
+        public static Box Place(float screenWide, float screenTall, float linesWide, float stripWide, in Box dashboard, Func<float, int, float> tallAt, ref bool left, out int letters)
+        {
+            letters = Letters;
+            float side = (screenWide - linesWide) / 2f - 2f * Margin, across = Math.Max(Narrowest, Math.Min(Widest, side));
+            var right = new Box(screenWide - Margin - across, side < Narrowest ? screenTall * 0.37f : Margin, across, tallAt(across, letters));
+            left = dashboard.tall > 0f && (left || right.Overlaps(dashboard));
+            if (!left) return right;
+
+            // Between the route strip and where MenuStyle.Prompt puts a wide prompt beside the dashboard.
+            float prompt = screenWide, from = Math.Max(Margin, stripWide);
+            across = Math.Min(Widest, DashLayout.Beside(screenWide, ref prompt, 0.35f * screenWide) - DashLayout.Gap - from);
+            // And between the ping note, which reaches 36 below its middle, and the stunts at 0.62.
+            float top = screenTall * 0.3f + 36f, bottom = screenTall * 0.62f - DashLayout.Gap, tall = tallAt(across, letters);
+            if (tall > bottom - top) tall = tallAt(across, letters = SmallLetters);
+            return new Box(from, Math.Max(top, Math.Min(screenTall * 0.37f, bottom - tall)), across, tall);
+        }
+
         public static string Write(IEnumerable<Hint> seen) => string.Join(",", seen);
 
         /// <summary>Whatever isn't a hint this version knows is left out.</summary>

@@ -99,9 +99,9 @@ static class DashTests
             float stunt = 700f;
             float left = DashLayout.Beside(wide, ref stunt, 420f);
             bool beside = left >= 92f && left + stunt <= at.all.x && stunt >= 420f; // the route strip is 92 wide
-            // A prompt wider than there is room for, as MenuStyle.Prompt places it, and a hint moved beside the dashboard.
+            // A prompt wider than there is room for, as MenuStyle.Prompt places it.
             float prompt = 1000f, promptLeft = DashLayout.Beside(wide, ref prompt, 0.35f * wide);
-            beside &= promptLeft >= 0f && promptLeft + prompt <= at.all.x && prompt >= 0.35f * wide - 0.01f && at.all.x - DashLayout.Gap - 260f >= 92f;
+            beside &= promptLeft >= 0f && promptLeft + prompt <= at.all.x && prompt >= 0.35f * wide - 0.01f;
             if (!apart || !inside || !fits || !beside) Check(false, $"at {w}x{h} with {text:P0} text: apart {apart}, inside {inside}, fits {fits}, pop-ups beside it {beside}");
         }
         Check(true, "nothing overlaps and all of it fits, on seven screens at both text sizes");

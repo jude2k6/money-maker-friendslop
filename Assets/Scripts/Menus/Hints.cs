@@ -15,14 +15,14 @@ using UnityEngine;
 namespace Downhill.Menus
 {
     /// <summary>
-    /// Short advice the first time something matters, at the top right, clear of the dashboard, the prompts and the
+    /// Short advice the first time something matters, at the top right, or on the left if there is no room, clear of the dashboard, the prompts and the
     /// route strip. It takes no input and pauses nothing, and is gone while a menu, a screen or the replay is up.
     /// Settings switches it off or starts it over. It adds itself to every scene. What it says and when is HintRules
     /// and HintBoard; this only looks at what the player on this machine is doing.
     /// </summary>
     public class Hints : MonoBehaviour
     {
-        const float LookEvery = 0.2f, Margin = 14f, Widest = 420f, Narrowest = 260f;
+        const float LookEvery = 0.2f;
         /// <summary>Throttle against a car that hasn't moved for this long, seconds, is being stuck.</summary>
         const float StuckAfter = 6f, Still = 1f;
         /// <summary>How near a car on its side has to be, metres from its middle.</summary>
@@ -47,6 +47,8 @@ namespace Downhill.Menus
         WorldCargo carried;
         string words = "";
         GUIStyle style;
+        Hint? placed; // the one that onLeft is about
+        bool onLeft;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -202,16 +204,21 @@ namespace Downhill.Menus
             GUI.depth = 1; // behind every menu and prompt
             if (Event.current.type != EventType.Repaint || hidden || board.Showing == null || DriverControls.MenuOpen) return;
             MenuStyle.Prepare();
-            if (style == null || style.normal.background == null) style = new GUIStyle(MenuStyle.Hud) { alignment = TextAnchor.MiddleLeft, fontSize = 19 };
+            if (style == null || style.normal.background == null) style = new GUIStyle(MenuStyle.Hud) { alignment = TextAnchor.MiddleLeft };
             var before = GUI.matrix;
-            float scale = MenuStyle.Scale, width = Screen.width / scale;
+            float scale = MenuStyle.Scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            // Beside the run's lines at the top. On a narrow screen under them, and under PingControls' note at 0.3.
-            float side = (width - MenuStyle.HudWidth) / 2f - 2f * Margin, across = Mathf.Clamp(side, Narrowest, Widest);
             var content = new GUIContent(words);
-            taken = new Rect(width - Margin - across, side < Narrowest ? Screen.height / scale * 0.37f : Margin, across, style.CalcHeight(content, across));
             var dashboard = DriverHud.Taken;
-            if (taken.Overlaps(dashboard)) taken.x = dashboard.x - across - DashLayout.Gap; // a full one reaches this far up a narrow screen
+            if (placed != board.Showing) (placed, onLeft) = (board.Showing, false);
+            float Tall(float across, int size)
+            {
+                style.fontSize = size;
+                return style.CalcHeight(content, across);
+            }
+            taken = DashGauges.ToRect(HintRules.Place(Screen.width / scale, Screen.height / scale, MenuStyle.HudWidth, RouteStrip.Taken,
+                new Box(dashboard.x, dashboard.y, dashboard.width, dashboard.height), Tall, ref onLeft, out int letters));
+            style.fontSize = letters;
             shownFrame = Time.frameCount;
             GUI.Label(taken, content, style);
             GUI.matrix = before;

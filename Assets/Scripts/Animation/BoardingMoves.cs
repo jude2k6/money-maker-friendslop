@@ -30,6 +30,21 @@ namespace Downhill.Animation
         /// </summary>
         public const float News = 0.5f;
 
+        /// <summary>
+        /// Which door someone who has left a seat went out by, from where they are now in the car's space: -1 left, 1 right, or
+        /// 0 for neither, or not yet. On a client they are still in the seat at first.
+        /// </summary>
+        /// <param name="ahead">Metres in front of the seat.</param>
+        /// <param name="halfWidth">The body's.</param>
+        /// <param name="up">How upright the car is, as transform.up.y. On its side a door would swing into the ground.</param>
+        /// <param name="elsewhere">They were put behind the car or on top of it, or it lies on its side, so it won't be by a door however they move now.</param>
+        public static int DoorSide(float x, float y, float ahead, float halfWidth, float up, out bool elsewhere)
+        {
+            const float mostHigh = 1.5f, leastUp = 0.5f;
+            elsewhere = !(Math.Abs(ahead) <= NearDoor && Math.Abs(y) <= mostHigh && up >= leastUp); // NaN too
+            return elsewhere ? 0 : x >= halfWidth ? 1 : x <= -halfWidth ? -1 : 0;
+        }
+
         /// <summary>Along the ground.</summary>
         public static float Over(BoardingWay way, float t) =>
             way == BoardingWay.Roof ? Smooth((t - 0.45f) / 0.55f) : way == BoardingWay.Slide ? Smooth(t) : Smooth((t - 0.12f) / 0.78f);

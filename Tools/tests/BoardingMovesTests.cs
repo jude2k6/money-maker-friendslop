@@ -1,7 +1,13 @@
 // Tests for how getting in and out of a car looks (Assets/Scripts/Animation/BoardingMoves.cs).
 using System;
+using System.IO;
+using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Downhill.Animation;
+using Downhill.Cars;
+using Downhill.EditorTools.Checks;
+using Downhill.Rules.Garage;
 
 static class BoardingMovesTests
 {
@@ -67,6 +73,62 @@ static class BoardingMovesTests
         return (twitch, below);
     }
 
+    /// <summary>The door that opens for someone seen at these places in turn, as CarEntrance asks: until there is a door, or there can't be one.</summary>
+    static int Opens(float half, float up, params Vector3[] places)
+    {
+        foreach (var at in places)
+        {
+            int side = BoardingMoves.DoorSide(at.X, at.Y, at.Z, half, up, out bool elsewhere);
+            if (side != 0 || elsewhere) return side;
+        }
+        return 0;
+    }
+
+    /// <summary>As a client sees someone who is moved: over a few frames.</summary>
+    static Vector3[] Slide(params Vector3[] by) =>
+        by.Zip(by.Skip(1), (a, b) => Enumerable.Range(0, 11).Select(i => Vector3.Lerp(a, b, i / 10f))).SelectMany(p => p).ToArray();
+
+    static void Doors()
+    {
+        const float Exit = 1.5f; // CarBoarding.FreeSpot's
+        var garage = new GarageConfig();
+        var builds = new[] { Wheelbase.Short, Wheelbase.Medium, Wheelbase.Long }.Select(w => new CarBuild { Wheelbase = w })
+            .Concat(((LoanerBody[])Enum.GetValues(typeof(LoanerBody))).Select(CarBuild.Of));
+        foreach (var build in builds)
+        {
+            var shape = BodyShape.Of(build);
+            var stock = new CarBuildStats();
+            StretchMap map = build.Loaner != null ? default : new StretchMap(shape.frontAxle, shape.rearAxle, garage.Stats(build, stock).wheelbase / stock.wheelbase, shape.cabinEnd);
+            var model = FbxFile.Read(File.ReadAllBytes(Path.Combine(Folder(), shape.model + ".fbx"))).Find("DriverSeat");
+            // Places are from the seat along the car, which moves with the wheelbase. Where they get out doesn't.
+            float half = shape.boxes[0].width / 2f, seatX = (float)Math.Abs(model.x), seatZ = map.Map((float)model.z), beside = shape.seat - seatZ;
+            float behind = map.Map(shape.boxes[0].Back) - 0.75f - seatZ, ahead = map.Map(shape.boxes[0].Front) + 0.85f - seatZ;
+            var seat = new Vector3(seatX, 0f, 0f);
+            bool normal = true, not = true;
+            foreach (int side in new[] { 1, -1 })
+            {
+                foreach (float lean in new[] { 0f, 20f, -20f }) // standing on level ground beside a car that leans
+                {
+                    float a = lean * MathF.PI / 180f;
+                    var to = new Vector3(side * Exit * MathF.Cos(a), -side * Exit * MathF.Sin(a), beside);
+                    normal &= Opens(half, MathF.Cos(a), to) == side && Opens(half, MathF.Cos(a), Slide(seat, to)) == side;
+                }
+                foreach (var put in new[] { new Vector3(0f, 0f, behind), new Vector3(0f, 0f, ahead), new Vector3(0f, 2.2f, -seatZ) })
+                {
+                    var off = new Vector3(side * 1.6f, 0f, 0f); // a few steps to beside the door, or down from the roof
+                    not &= Opens(half, 1f, Slide(put, new Vector3(off.X, put.Y, put.Z), off)) == 0 && Opens(half, 1f, Slide(seat, put, new Vector3(off.X, put.Y, put.Z), off)) == 0;
+                }
+                not &= Opens(half, 0.05f, new Vector3(side * 0.95f, 1.4f, beside)) == 0;
+            }
+            string name = build.Loaner?.ToString() ?? build.Wheelbase + " car";
+            Check(normal, $"{name}: out on either side opens that door, on the host and as a client sees it ({beside:0.00} m from the seat along the car)");
+            Check(not, "  but none for someone put behind it, in front or on the roof who then walks to the side, nor with the car on its side");
+        }
+        Check(Opens(.9f, 1f, new Vector3(.36f, 0f, 0f), new Vector3(-.7f, 0f, 0f)) == 0 && Opens(.9f, 1f, new Vector3(float.NaN, 0f, 0f)) == 0, "still on their way out, it is neither yet");
+    }
+
+    static string Folder([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here), "../../Assets/Art/Models/Vehicles");
+
     public static int Run()
     {
         Console.WriteLine("Getting in and out of cars");
@@ -84,6 +146,8 @@ static class BoardingMovesTests
         Check(all, "on to the roof they go up before they go across, and off it the other way round");
         Check(BoardingMoves.Door(0) == 0 && BoardingMoves.Door(BoardingMoves.DoorSeconds) < 1e-5f && BoardingMoves.Door(.15f) > .99f && BoardingMoves.Door(BoardingMoves.Seconds * .9f) > .9f, "the door is open for all of it, and shut at the end");
         Check(BoardingMoves.Lift(true, 0) == 0 && Math.Abs(BoardingMoves.Lift(false, 1)) < 1e-5f, "both feet end up down");
+
+        Doors();
 
         foreach (var (way, side, seat, yaw, what) in new[]
         {
