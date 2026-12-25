@@ -225,6 +225,16 @@ Sources:
 - Spare wheels and doors are only counted, up to two of each per player. They are worth no money.
 - `Leftovers` decides what is cleared away. Never anything within 60 m of a player.
 
+## Dust, skid marks and engine smoke
+
+- **`DriveEffects`** makes them for every car on every machine, and nothing is sent. It goes only by what clients have too: how the car moves, `CarLights.Lit` (brake lamps and handbrake) and `CarReadings.Wear`, which also lights the engine light. Don't use the pedals the host knows, or it would see other marks than its clients. The sums are in `WheelTracks` and `EngineSmoke`, all with placeholder numbers.
+- **Wheels never lock in the driving itself**, so "locked" is worked out for looks: the handbrake, or braking harder than a share of the brakes' force.
+- **It makes itself**, like `SoundStage`, so no prefab or scene has to be built again. All cars share two particle systems and one mesh with a fixed number of pieces. The presets set how many (`puffShare`, `skidPieces`).
+- **Ground under a wheel moves in physics steps** on the machine that simulates the car, not in frames. Anything that looks for jumps in it must allow for a step (`TrackLine.Jumped`).
+- **In first person** the smoke of the car you are in is a few faint wisps ahead of the windscreen, on your machine only (`EngineSmoke.FromInside`, `FirstPerson.Eyes`).
+- **Only on terrain.** Ramps, props and anything that moves take no marks and give no dust. A mark goes when the ground under it does, and nobody sees marks made before they joined.
+- **Its material is `Resources/Effects/Puff.mat`**, a copy of `Storm.mat`, so that a build keeps the see-through shader. It is unlit, so `MountainWeather.Daylight` darkens it at night and in the storm.
+
 ## Models and paint
 
 - **Export axes:** `kit.py` builds in FBX axes and exports with `use_space_transform=False`. Blender's own axis conversion twisted parts nested two or more deep.

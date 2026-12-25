@@ -30,7 +30,7 @@ SOURCES=(
   "$ROOT/Assets/Scripts/Cars/SurfaceGrip.cs"
   "$ROOT"/Assets/Scripts/Cars/{FlipRules,HandbrakeMath,LampRules,StopHold,DashRules,CarPartNames}.cs
   "$ROOT"/Assets/Scripts/Cars/{StretchMap,BodyShape,CrackPattern,RocketState,RocketSound,Leftovers}.cs
-  "$ROOT"/Assets/Scripts/Cars/{EngineSound,CarNoise,HornState}.cs
+  "$ROOT"/Assets/Scripts/Cars/{EngineSound,CarNoise,HornState,WheelTracks}.cs
   "$ROOT"/Assets/Scripts/Sound/{Synth,SoundRecipes,SoundMix,FootNoise}.cs
   "$ROOT"/Assets/Scripts/Cargo/{CargoPlaces,CargoSnag,HandOver}.cs
   "$ROOT/Assets/Scripts/Towing/WinchMath.cs"

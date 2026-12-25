@@ -384,12 +384,13 @@ static class CrewTests
         var all = (QualityPreset[])Enum.GetValues(typeof(QualityPreset));
         var looks = all.Select(QualityRules.For).ToList();
         Check(looks.All(l => l.treeDistance == 0f || l.treeDistance >= QualityRules.LeastTreeDistance), "no preset culls trees near enough to matter");
-        Check(looks.All(l => l.shadowCascades >= 2 && l.renderScale >= 0.75f && l.renderScale <= 1f && l.snowShare > 0f && l.coverShare > 0f && l.shadowDistance > 0f),
+        Check(looks.All(l => l.shadowCascades >= 2 && l.renderScale >= 0.75f && l.renderScale <= 1f && l.snowShare > 0f && l.coverShare > 0f && l.shadowDistance > 0f && l.puffShare > 0f && l.skidPieces > 0),
             "none turns anything off altogether");
         var high = QualityRules.For(QualityPreset.High);
-        Check(high.renderScale == 1f && high.treeDistance == 0f && high.coverShare == 1f && high.snowShare == 1f && !high.restMainCamera, "High draws as the project did");
+        Check(high.renderScale == 1f && high.treeDistance == 0f && high.coverShare == 1f && high.snowShare == 1f && high.puffShare == 1f && !high.restMainCamera, "High draws as the project did");
         QualityLook low = QualityRules.For(QualityPreset.Low), medium = QualityRules.For(QualityPreset.Medium);
-        Check(low.renderScale < medium.renderScale && low.shadowDistance < medium.shadowDistance && low.coverShare < medium.coverShare && low.treeDistance < medium.treeDistance,
+        Check(low.renderScale < medium.renderScale && low.shadowDistance < medium.shadowDistance && low.coverShare < medium.coverShare && low.treeDistance < medium.treeDistance
+              && low.puffShare < medium.puffShare && low.skidPieces < medium.skidPieces && looks.All(l => l.skidPieces <= high.skidPieces),
             "Low draws less than Medium");
         Check(QualityRules.IsSteamDeck("1", null) && QualityRules.IsSteamDeck(null, "Jupiter (Valve)") && QualityRules.IsSteamDeck("", "Galileo") && !QualityRules.IsSteamDeck(null, "B550"),
             "a Steam Deck is known by Steam or its name");

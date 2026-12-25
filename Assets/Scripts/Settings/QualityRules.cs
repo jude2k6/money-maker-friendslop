@@ -20,6 +20,10 @@ namespace Downhill.Settings
         public float treeDistance;
         /// <summary>Stop the game's camera drawing while the replay's covers it.</summary>
         public bool restMainCamera;
+        /// <summary>Share of the usual puffs of dust and smoke, each bigger to make up for it.</summary>
+        public float puffShare;
+        /// <summary>How many pieces of skid mark there are for all cars together, about 0.4 m each.</summary>
+        public int skidPieces;
     }
 
     /// <summary>The presets, and which one a machine starts with. Placeholder numbers. Free of Unity, so tested.</summary>
@@ -37,13 +41,13 @@ namespace Downhill.Settings
             switch (preset)
             {
                 case QualityPreset.Low:
-                    return new QualityLook { shadowDistance = 50f, shadowCascades = 2, antiAliasing = 1, renderScale = 0.75f, coverShare = 0.5f, snowShare = 0.4f, treeDistance = LeastTreeDistance, restMainCamera = true };
+                    return new QualityLook { shadowDistance = 50f, shadowCascades = 2, antiAliasing = 1, renderScale = 0.75f, coverShare = 0.5f, snowShare = 0.4f, treeDistance = LeastTreeDistance, restMainCamera = true, puffShare = 0.45f, skidPieces = 400 };
                 case QualityPreset.Medium:
-                    return new QualityLook { shadowDistance = 90f, shadowCascades = 2, antiAliasing = 2, renderScale = 0.9f, coverShare = 0.75f, snowShare = 0.7f, treeDistance = 400f, restMainCamera = true };
+                    return new QualityLook { shadowDistance = 90f, shadowCascades = 2, antiAliasing = 2, renderScale = 0.9f, coverShare = 0.75f, snowShare = 0.7f, treeDistance = 400f, restMainCamera = true, puffShare = 0.75f, skidPieces = 900 };
                 case QualityPreset.SteamDeck:
-                    return new QualityLook { shadowDistance = 60f, shadowCascades = 2, antiAliasing = 2, renderScale = 0.9f, coverShare = 0.65f, snowShare = 0.6f, treeDistance = 300f, restMainCamera = true };
+                    return new QualityLook { shadowDistance = 60f, shadowCascades = 2, antiAliasing = 2, renderScale = 0.9f, coverShare = 0.65f, snowShare = 0.6f, treeDistance = 300f, restMainCamera = true, puffShare = 0.6f, skidPieces = 600 };
                 case QualityPreset.High: // as the project is set up
-                    return new QualityLook { shadowDistance = float.MaxValue, shadowCascades = 4, antiAliasing = 8, renderScale = 1f, coverShare = 1f, snowShare = 1f };
+                    return new QualityLook { shadowDistance = float.MaxValue, shadowCascades = 4, antiAliasing = 8, renderScale = 1f, coverShare = 1f, snowShare = 1f, puffShare = 1f, skidPieces = 1500 };
                 default: throw new ArgumentOutOfRangeException(nameof(preset));
             }
         }

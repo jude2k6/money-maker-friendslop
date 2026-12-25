@@ -19,6 +19,9 @@ namespace Downhill.CameraRig
         static bool mouseHeld;
         static int pointedFrame = -10;
 
+        /// <summary>The player whose eyes this machine's camera looks through, driving, riding along or on foot, or null in every other view.</summary>
+        public static PlayerAnimator Eyes => headless;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {

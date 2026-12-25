@@ -24,6 +24,9 @@ namespace Downhill.World
         public float moonIntensity = 0.15f;
         public Color nightAmbient = new Color(0.07f, 0.08f, 0.13f);
 
+        /// <summary>How bright things without lighting of their own should be, 0..1: dust, smoke and skid marks. 1 on a clear day.</summary>
+        public static float Daylight { get; private set; } = 1f;
+
         MountainBuilder mountain;
         MountainStorm storm;
         Color sunColor;
@@ -44,6 +47,8 @@ namespace Downhill.World
             ambientIntensity = RenderSettings.ambientIntensity;
             Show(null, MountainModifiers.None, default);
         }
+
+        void OnDisable() => Daylight = 1f;
 
         /// <summary>
         /// The weather goes with whoever is looking, not with the mountain: online the team waits on another slope
@@ -82,6 +87,8 @@ namespace Downhill.World
                 sun.color = night ? moonColor : sunColor;
                 sun.intensity = (night ? moonIntensity : sunIntensity) * Mathf.Lerp(1f, storm.sunlight, effect.Sky);
             }
+
+            Daylight = night ? 0.3f : Mathf.Lerp(1f, storm.ambient, effect.Sky);
 
             // Fog doesn't cover the sky, so without this the mountain would fade out against a clear blue one.
             if (cam == null) cam = Camera.main;

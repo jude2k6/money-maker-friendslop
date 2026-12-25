@@ -146,6 +146,16 @@ namespace Downhill.EditorTools.Checks
             }
         }
 
+        /// <summary>What is wrong with a material that has to blend over what is behind it, tinted by its vertices.</summary>
+        static List<string> SolidProblems(Material m)
+        {
+            var wrong = new List<string>();
+            if (m.shader == null || m.shader.name != RenderPipelineSetup.ParticleShader) wrong.Add("it doesn't have URP's particle shader");
+            else if (!m.IsKeywordEnabled(Transparent) || m.GetFloat("_Surface") != 1f || m.GetFloat("_ZWrite") != 0f || m.renderQueue < (int)RenderQueue.Transparent
+                || m.GetFloat("_DstBlend") != (float)BlendMode.OneMinusSrcAlpha) wrong.Add("it is set up as solid");
+            return wrong;
+        }
+
         // ---------- What a build keeps ----------
 
         internal static void Builds(CheckReport report)
@@ -158,6 +168,10 @@ namespace Downhill.EditorTools.Checks
             bool shipped = font != null && AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(font)) is TrueTypeFontImporter letters && letters.includeFontData;
             report.Judge("The menus' font goes into a build, letters and all", 1, shipped ? new string[0] : new[] { font == null ? $"there is no Resources/{Menus.MenuFont.Path}" : "Include Font Data is off" },
                 "Without it a build shows no text at all. Look at MenuFont");
+
+            var puff = Resources.Load<Material>(DriveEffects.MaterialPath);
+            report.Judge("The material of dust, smoke and skid marks is see-through, and in Resources for a build to keep", 1,
+                puff == null ? new List<string> { $"there is no Resources/{DriveEffects.MaterialPath}" } : SolidProblems(puff), "Get Assets/Resources/Effects back from git");
 
             var scenes = BuildScenes();
             if (scenes.Count == 0) { report.Skip("Which shaders a build keeps", "no scenes are in the build", CheckFiles.BuildScenes); return; }
@@ -205,11 +219,7 @@ namespace Downhill.EditorTools.Checks
             report.Judge("The terrain's shaders go into the build with the catalogue", 1, ground, "Run Downhill > Build Mountain Scene");
 
             var storm = catalogue.stormMaterial;
-            var clear = new List<string>();
-            if (storm == null) clear.Add("the catalogue has no storm material, so the storm would only be fog, light and wind");
-            else if (storm.shader == null || storm.shader.name != RenderPipelineSetup.ParticleShader) clear.Add("it doesn't have URP's particle shader");
-            else if (!storm.IsKeywordEnabled(Transparent) || storm.GetFloat("_Surface") != 1f || storm.GetFloat("_ZWrite") != 0f || storm.renderQueue < (int)RenderQueue.Transparent
-                || storm.GetFloat("_DstBlend") != (float)BlendMode.OneMinusSrcAlpha) clear.Add("it is set up as solid");
+            var clear = storm == null ? new List<string> { "the catalogue has no storm material, so the storm would only be fog, light and wind" } : SolidProblems(storm);
             report.Judge("The storm's material is see-through, and in the catalogue for a build to keep", 1, clear,
                 (storm == null ? "Run" : $"Delete {AssetDatabase.GetAssetPath(storm)} and run") + " Downhill > Build Mountain Scene");
 

@@ -381,15 +381,16 @@ namespace Downhill.EditorTools.Checks
             One<SettingsScreen>();
             One<DriverHud>();
             One<SoundStage>();
+            One<DriveEffects>();
             One<Hints>();
 #if ENABLE_INPUT_SYSTEM
             One<DeviceWatch>();
             One<ControlsScreen>();
-            const int made = 7;
+            const int made = 8;
 #else
-            const int made = 5;
+            const int made = 6;
 #endif
-            report.Judge("The menu, the settings, the controls, the dashboard, the hints and the sound made themselves, once each", made, screens, "Look at the method marked RuntimeInitializeOnLoadMethod in the one that is wrong");
+            report.Judge("The menu, the settings, the controls, the dashboard, the hints, the sound and the dust made themselves, once each", made, screens, "Look at the method marked RuntimeInitializeOnLoadMethod in the one that is wrong");
             report.Judge("Cars on their wheels can't be flipped", cars.Count, cars.Where(c => c.GroundedWheelCount == 4 && c.transform.up.y > 0.7f && c.CanFlip == FlipAnswer.Ok).Select(c => c.name).ToList(), "Look at FlipRules");
             report.Judge("Cargo isn't damaged by being put down", WorldCargo.All.Count, WorldCargo.All.Where(c => c.item.condition < 0.999f).Select(c => $"{c.name} is at {c.item.condition:P0}").ToList(), PlayIt, CheckResult.Warn);
             report.Note("Frame time on the test slope", frames.Describe() + ", in the editor, with VSync if it is on");

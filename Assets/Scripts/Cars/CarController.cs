@@ -331,7 +331,7 @@ namespace Downhill.Cars
         }
 
         /// <summary>The direction the wheel rolls, in world space, including steering and damage.</summary>
-        Vector3 WheelForward(int i)
+        public Vector3 WheelForward(int i)
         {
             Wheel w = wheels[i];
             float angle = 0f;

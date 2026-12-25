@@ -288,7 +288,12 @@ If you see this, from reading the code, none of it seen yet:
 - [x] At 150% on 1280x800 and 1440x1080, a hint beside a full damage list was drawn over the player's own car. It goes on the left now, and stays there while it is up (`HintRules.Place`; compiles, tested, not run yet)
 - [ ] Look at a long hint beside a full damage list at 150% on 1280x800, 1440x1080 and in a 960x540 window, where its letters are smaller: readable, and clear of the car, the route strip, the prompts and quick chat?
 - [x] The gauges in each loaner, a body swap with the lights on, and both doors gone, by script in a Linux build
-- [ ] Wheel dust, skid marks and engine smoke
+- [x] Wheel dust, skid marks and engine smoke (`DriveEffects`, `WheelTracks`, `SkidMarks`; compiles, rules tested, not run yet, placeholder numbers)
+- [ ] Look at the dust and marks on every surface and on ice: rolling, sliding, on the handbrake and braking hard. Do marks lie flat on the ground, fade, and stop at jumps, a flip, getting unstuck, a body swap and a lost wheel, as host and as a client with lag?
+- [ ] Slide at top speed and with the rocket, as host, with VSync off: are the marks unbroken?
+- [ ] Batter the engine on all four bodies: does the smoke begin with the engine light, come out ahead of the cab, and end after a repair? In first person, as driver and passenger, also while accelerating hard: is it noticed, and can you still drive? Then total a car, and join late
+- [ ] Look at them at night, in fog, in the storm and in a Linux build (nothing pink), and check the frame rate with four cars on Low and a Steam Deck
+- [ ] Run Check Everything and Check In Play Mode again: they now look for the dust's material and for `DriveEffects`
 - [x] Names, colours that stay with the player, Rejoin, and why a connection ended (`PlayerNames`, `PlayerRoster`, `JoinRequest`, `ConnectionEnd`; compiles, tested, not run yet)
 - [ ] Leave and rejoin at the garage and mid-stage: same money, car, damage, name and colour? Does a late joiner see everyone's? Then a kick, the host quitting, a wrong address and an old build: is each box right?
 - [x] The host lets go of the controls of a player who drops out (`InputWatch`, `NetworkWalker`; compiles, tested, not run yet)
